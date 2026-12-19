@@ -8,9 +8,10 @@ Supersedes for review purposes: ARCHITECTURE_V2.txt (preserve V2 as history)
 1. PURPOSE, SCOPE, AND NON-GOALS
 ======================================================================
 
-This document consolidates the approved product decisions, the available
-Claude review findings C1-C15, the targeted source audit, and the latest
-administrator UI requirements.
+This document consolidates approved product decisions, Claude's V3 review,
+and an independently re-run targeted source/build audit. Reviewer proposals
+remain proposals until explicitly adopted below; unresolved product decisions
+remain open contracts.
 
 It is an architecture proposal only. It does not claim that planned features
 are implemented. No implementation should begin until this document receives
@@ -46,16 +47,19 @@ Preserve companionUuid and all record-backed state. Prevent two active
 entities during the transition.
 
 D3 — DEATH / DROP POLICY
-Death behavior is configurable per world/server. Do not hardcode always-keep
-or always-drop. The policy determines whether Companion-owned inventory is
-retained for recovery or dropped according to a defined DropPlan.
+Death behavior is configurable per world/server. The selected policy is
+snapshotted into the death operation as appliedDropPolicy; later config changes
+do not alter an in-progress death transaction.
 
-Do NOT promise mathematically exact once-only drops across SavedData and
-chunk/entity storage. These are not one atomic transactional database. Use
-durable operation IDs, write-ahead intent, idempotent processing, and
-reconciliation. Document the residual crash window and recovery behavior.
-Prefer no silent loss or duplication; if an ambiguous operation is detected,
-quarantine/recover safely and log diagnostics rather than replaying blindly.
+KEEP_FOR_RECOVERY retains the record-owned inventory for recovery. DROP_ON_DEATH
+uses a durable DropPlan. SavedData and item-entity/chunk storage are not one
+atomic database, so mathematically exact once-only drops cannot be promised.
+
+Ambiguous SPAWN_REQUESTED recovery uses a no-loss bias: retain the item snapshot
+in quarantined escrow marked AMBIGUOUS, do not automatically spawn it again,
+expose an admin diagnostic and player-facing status, and require explicit
+resolution. If an administrator elects to replay an ambiguous snapshot,
+possible duplication is accepted and recorded. Never silently discard escrow.
 
 D4 — OWNERSHIP TRANSFER POLICY
 Server/world configuration selects:
@@ -113,8 +117,9 @@ identifies one entity instance only.
 
 3.2 One authoritative record
 CompanionRecord is the source of truth for persistent Companion state.
-Entity NBT stores only companionUuid and generation, plus strictly
-non-authoritative technical fields if explicitly justified.
+Entity NBT stores companionUuid and generation only. No owner, mode, target,
+inventory, or other mutable gameplay state is authoritative in entity NBT.
+Any additional technical field requires explicit architecture approval.
 
 3.3 Server authority
 All state changes execute on the logical server. GUI, commands, packets, and
@@ -132,10 +137,17 @@ explicit state transitions, operation IDs, durable intent, and reconciliation.
 Friendly/not-friendly status never grants access. Roles govern permissions.
 
 3.7 Secret isolation
-Provider API keys are server-side secrets. They must never be included in
-client packets, synced config, GUI responses, logs, crash reports, or public
-diagnostics. The client may receive only masked status such as configured /
-not configured and provider/model labels where safe.
+Provider API keys are stored only in a dedicated server-side secret file outside
+the world save and outside every Forge-synchronized config, or supplied through
+a server environment variable/secret manager. Never store keys in SavedData,
+world/serverconfig, Forge SERVER config, client-synced config, command
+arguments, Git, or a client-readable file. Never return keys to clients or put
+them in logs, crash reports, exceptions, packets, or diagnostics. The client
+may receive only configured/not-configured status and safe provider/model
+labels. In-game credential submission is disabled unless the connection is
+singleplayer/integrated-server or online-mode=true; reject it when online-mode
+is false. Verify exact Forge connection security before shipping this path.
+Dedicated server console/environment/file remains the supported fallback.
 
 ======================================================================
 4. HIGH-LEVEL COMPONENTS
@@ -209,36 +221,34 @@ Proposed fields:
 
 5.2 Owner index and uniqueness
 SavedData may remain a map keyed by companionUuid. Add a derived ownerUuid
-index or query that returns a collection of Companion records per owner.
-Do not encode a global one-record-per-owner assumption in the storage model.
+index or query returning a collection of Companion records per owner. Do not
+encode a global one-record-per-owner assumption in storage.
 
-STRICT_SINGLE enforces at most one owned Companion per owner.
-ALLOW_MULTIPLE permits a collection. All create and transfer operations
-validate against the active policy under a server-side lock / serialized
-transaction boundary.
+STRICT_SINGLE enforces at most one owned Companion; ALLOW_MULTIPLE permits a
+collection. All record mutations run only on the server thread. Use a per-record
+pendingOp guard and optimistic revision checks for stale requests; background
+AI/HTTP threads must never mutate SavedData. At transfer acceptance, re-check
+the recipient's owned count and policy against the latest revision; first valid
+acceptance wins.
 
 5.3 Entity projection
-Entity NBT should contain only:
-- companionUuid
-- generation
-
-Remove duplicated mutable authoritative fields such as ownerId, mode, and
-followTargetId from entity NBT, or document a cache strategy with explicit
-revision/invalidation rules. Preferred design is record lookup as source of
-truth.
+Entity NBT contains only companionUuid and generation. The entity is a runtime
+projection; ownerUuid, mode, followTargetId, health policy, equipment and
+inventory are resolved from the authoritative record. No duplicated mutable
+fields are retained as a cache in this architecture.
 
 5.4 Inventory authority
-CompanionRecord owns inventory and equipment. Suppress vanilla entity
-equipment/loot/XP drops that would duplicate record-owned items. Do not
-serialize the same authoritative inventory both in entity NBT and record.
-Owner inventory is never read or consumed without explicit authorized
-handoff.
+CompanionRecord owns inventory and equipment. Suppress vanilla equipment,
+loot and XP drops that would duplicate record-owned items. Also prevent vanilla
+Mob equipment tags from being serialized/restored as a second authority, and
+account for other mods' entity-drop event listeners. Test with a test listener
+that injects a foreign drop. Do not serialize the same authoritative inventory
+in both entity NBT and record. Owner inventory is never read or consumed
+without explicit authorized handoff.
 
 5.5 Dialogue runtime state
-Short-lived cooldown timers and recent-line deduplication should normally be
-runtime memory, not persistent record writes every time dialogue is evaluated.
-Persist only durable user settings and any minimal event dedupe marker needed
-for restart correctness.
+Short-lived cooldown timers and recent-line deduplication live in runtime
+memory only. Persist durable user settings, not cooldown/dedupe counters.
 
 ======================================================================
 6. LIFECYCLE STATE MACHINE AND CRASH RECOVERY
@@ -257,50 +267,71 @@ States:
 6.1 Creation ordering
 1. Validate owner and configured ownership policy.
 2. Allocate companionUuid and operationId.
-3. Persist record in CREATING with pendingSpawn intent.
-4. Resolve safe spawn.
-5. Create and insert entity with companionUuid and generation.
-6. Persist activeEntityUuid and ACTIVE only after successful insertion.
-7. Reconcile any interrupted operation on restart.
+3. Persist record in CREATING with pendingSpawn intent; synchronously flush
+   SavedData before entity insertion (confirm exact Forge 47.4.5 flush API).
+4. Resolve a safe spawn in an already-loaded chunk; fail safely if none exists.
+5. Create and insert entity with companionUuid and generation = prior + 1.
+6. Persist activeEntityUuid and ACTIVE after successful insertion.
+7. Reconcile interrupted operations on restart.
 
-Do not add the entity before its authoritative record/pending intent exists.
+CREATING counts toward STRICT_SINGLE while pending. On the owner's next login,
+resume idempotently; after a bounded timeout, expose an admin-visible rollback
+path. Do not add an entity before the intent is durably flushed.
 
 6.2 Logout / login
-Logout: persist park intent and PARKED state before retiring entity, with
-reconciliation for a crash between record update and entity removal.
-Login: reconcile loaded entities and record first, resolve safe spawn, then
-restore one valid entity. Never spawn solely because an entity is not found
-inside an unloaded chunk.
+Logout: persist park intent and PARKED state before retiring the entity.
+Login: reconcile record and loaded entities, resolve safe spawn, then restore
+one valid entity. Never spawn solely because an entity is not found inside an
+unloaded chunk.
 
-6.3 Dimension change
-Use one controlled mechanism: record TRANSFERRING with destination and
-operationId, retire old instance, create destination instance, then commit
-activeEntityUuid and ACTIVE. Increment generation for every new entity
-instance (restore, dimension recreation, death recovery, transfer) according
-to one finalized rule; never increment merely when binding an existing entity.
-No two active instances may be accepted.
+OWNER-OFFLINE SWEEP (unconditional): whenever a Companion entity joins a level
+or its chunk loads, resolve companionUuid to the record. If its owner is not
+currently online, retire the entity regardless of whether the record says
+ACTIVE, PARKED or another recoverable state. Preserve the record for restoration
+when the owner returns. This closes the crash window where ACTIVE was saved but
+the entity remained in a chunk after the owner disconnected.
+
+6.3 Dimension change and generation
+Use one idempotent ensureActive(owner, reason) lifecycle entry point for owner
+dimension change, respawn, End exit, portal transfer, administrative/vanilla
+cross-dimension teleport and recovery after a left-behind threshold. Ordinary
+movement (ender pearls, vehicles, elytra) uses movement/follow logic, not a new
+entity generation.
+
+Every newly created entity instance (initial spawn, restore, dimension
+recreation, recovery, transfer) increments generation exactly +1. Binding an
+existing valid entity never increments it. Persist and synchronously flush the
+pending operation before insertion. During reconciliation, generation ==
+record.generation + 1 may be accepted as a crash-skew candidate only after
+identity, lifecycle and duplicate checks; log and advance the record. Lower
+generations are stale. Confirm the SavedData flush mechanism against Forge
+47.4.5 before implementation. Never accept two active instances.
 
 6.4 Death and DropPlan
-Persist DEATH_COMMITTED and a unique death operation before irreversible
-actions. Branch by configured policy:
-- KEEP_FOR_RECOVERY: record remains authoritative; suppress vanilla drops.
-- DROP_ON_DEATH: create a durable DropPlan with operationId and item snapshot,
-  then process it idempotently.
+At death, persist DEATH_COMMITTED, a unique death operation ID, immutable item
+snapshot and appliedDropPolicy before irreversible actions. The policy is
+snapshotted once and is not reread from live config during recovery.
 
-Because item spawning and SavedData persistence cannot be atomically committed
-together, define crash reconciliation for PREPARED / SPAWN_REQUESTED /
-COMMITTED states. Never claim impossible cross-store exactly-once semantics.
-If the system cannot prove whether a drop operation completed, use a
-conservative recovery/quarantine path and diagnostic record rather than
-blindly spawning the same items again.
+KEEP_FOR_RECOVERY: record remains authoritative; suppress vanilla equipment,
+loot and XP drops.
+DROP_ON_DEATH: use PREPARED, SPAWN_REQUESTED, COMMITTED or AMBIGUOUS states.
+Retain the snapshot until COMMITTED. If a crash occurs after spawn request but
+before commit, do not blindly spawn again: mark AMBIGUOUS, retain escrow, notify
+the player and expose an admin diagnostic/resolution action. This biases toward
+no silent loss; if an admin chooses replay, possible duplication is accepted
+and logged. No exactly-once guarantee is claimed across SavedData and world
+storage.
 
 6.5 Reconciliation
 - Entity without a record: discard safely and log.
 - Matching companionUuid + generation + activeEntityUuid: bind as canonical.
 - Duplicate entities: retain one canonical instance and retire others.
 - Lower generation: stale; retire.
-- Higher generation: accept only if matching a persisted pending operation;
-  otherwise quarantine/recover, never blindly trust it.
+- generation == record.generation + 1: candidate crash-skew recovery only
+  after identity, lifecycle and duplicate checks; log and reconcile the record.
+  Any larger jump is quarantined.
+- Owner offline: unconditional sweep from 6.2 retires entity regardless of
+  record state.
 - PARKED / DEATH_COMMITTED with old entity: retire stale entity.
 - Unloaded chunk: UNKNOWN, not MISSING.
 - ACTIVE record absent after relevant worlds/chunks have been checked:
@@ -311,32 +342,41 @@ blindly spawning the same items again.
 
 6.6 Transfer
 Only transfer from stable ACTIVE or PARKED states. Validate recipient and
-policy at offer and acceptance. Retire/park old entity, persist owner change,
-carry forward only explicitly defined Companion-owned data, then restore.
-No overwrite/merge. The previous owner role after transfer must be defined by
-the transfer policy and shown in the confirmation UI.
+policy at offer and acceptance. At acceptance, use latest recipient-owned
+count/revision; under STRICT_SINGLE, first valid acceptance wins and later
+conflicting offers fail. Retire/park old entity, persist owner change, carry
+forward only explicitly defined Companion-owned data, then restore. No
+overwrite/merge. Previous-owner access after transfer remains an explicit
+open product decision; do not silently retain or revoke it.
 
 ======================================================================
 7. TARGET POLICY AND RELATIONSHIPS
 ======================================================================
 
-All autonomous target selection and combat-related goals must consult one
-server-side TargetPolicy. No goal may independently infer hostility.
+All autonomous target selection, target assignment, canAttack checks and
+pre-damage checks must consult one server-side TargetPolicy. No goal may
+independently infer hostility. Until the minimal chokepoint exists, feature-gate
+disabling autonomous defensive/combat target goals; do not leave existing
+goals running outside the policy.
 
 Inputs:
-- player UUID disposition
-- entity type disposition
+- player UUID disposition (FRIENDLY, NEUTRAL, HOSTILE)
+- entity type disposition (FRIENDLY, IGNORED, HOSTILE; UNKNOWN is default)
 - optional entity override
-- global autonomous-engagement enabled/disabled policy
+- global autonomous-engagement enabled/disabled policy (default OFF)
+- server PvP/gamerule policy
 - current Companion mode and explicit task
 - owner command / STOP priority
+- non-configurable safety floor for owner, Companion members and FRIENDLY players
 
 Rules:
-- FRIENDLY players are never autonomous hostile targets.
+- Owner, Companion members and FRIENDLY players are never selected.
 - IGNORED entities are not selected.
-- HOSTILE classification alone does not necessarily authorize engagement;
-  engagement must also be enabled by server/world policy.
+- HOSTILE classification alone does not authorize engagement; global
+  engagement switch and server PvP policy must also permit it.
 - UNKNOWN / NEUTRAL defaults to no autonomous engagement.
+- Entity classification must not rely only on Monster inheritance; use a
+  reviewed entity-category/Enemy mapping with explicit exceptions.
 - explicit STOP and authorized owner commands override autonomous behavior.
 - Friendship never implies access permission.
 
@@ -370,25 +410,33 @@ OP with Companion ownership.
 ======================================================================
 
 9.1 OP Admin UI (server-wide)
-Visible and usable only to players with OP permission, validated server-side
-for every packet/action. Sections:
-- AI Provider: provider selection and provider connection status
-- Credentials: set/replace/remove API key; masked display only; never return
-  the full key after save
-- Model: provider-supported model identifier and parameters
-- Test Connection: server-side test with timeout and redacted result
-- Bot Behavior: AI enablement, dialogue generation, intent parsing toggles
+Visible and usable only to authorized administrators, validated server-side
+for every packet/action. P4 includes non-secret policy controls only:
 - Companion Policies: STRICT_SINGLE / ALLOW_MULTIPLE, death/drop policy,
   transfer policy, autonomous engagement, default relations
-- Dialogue: frequency, contexts, mute and privacy defaults
+- Dialogue defaults and privacy defaults
 - Diagnostics: sanitized status and configuration validation
 
-API key entry from an in-game OP screen is permitted only as a one-way
-credential submission over the authenticated server connection. The packet
-must be size-limited, never logged, never echoed, and immediately handed to
-the server-side secret store. Prefer server console/environment/secret-file
-configuration as a secure fallback. Do not send secrets back to any client.
-A local same-machine setup does not remove the need for authentication.
+Credential management and provider/model configuration are deferred to P6,
+behind an explicit AI feature flag. The credential UI is not built before the
+secret store and provider adapter are ready.
+
+Credential storage rules (P6): use a dedicated server-side secret file outside
+the world folder and outside Forge-synchronized config, or an environment
+variable/secret manager. Never use SavedData, Forge SERVER config,
+world/serverconfig, command arguments, Git, or a client-readable file. Never
+permit arbitrary provider URLs: use a provider allowlist, HTTPS only, reject
+private/loopback/link-local addresses and unsafe redirects. Changing provider
+or endpoint clears the stored key and requires re-entry. No custom endpoint by
+default.
+
+In-game credential submission is allowed only in singleplayer/integrated-server
+or when online-mode=true; reject it when online-mode=false. Confirm exact Forge
+47.4.5 connection security behavior before enabling remote submission. Use a
+masked, size-limited, rate-limited packet excluded from logging/toString/debug
+dumps; clear the client field on close. Never echo the secret. Dedicated server
+console/environment/secret-file configuration is the fallback. Never expose
+a key through a command argument.
 
 9.2 Companion GUI (per Companion)
 Tabs:
@@ -406,10 +454,12 @@ and has priority over routine tasks. This GUI cannot display or edit API keys
 or server-wide AI secrets.
 
 9.3 Configuration scope
-Server-wide policies belong to server configuration. Per-world/per-Companion
-settings belong to the appropriate world save / CompanionRecord. Define
-precedence explicitly: server-enforced security and hard limits cannot be
-overridden by a Companion owner.
+P-1 adds a non-secret configuration skeleton before features consume it.
+Separate server-process defaults from per-world settings; document whether
+each policy is server-wide or world-scoped, how defaultconfigs seed worlds,
+how reloads apply, and precedence. Server security limits and hard safety
+floors always win. Companion owners cannot override them. Never put credentials
+in any Forge config scope.
 
 ======================================================================
 10. COMMAND, NETWORK, AND AI SECURITY
@@ -423,13 +473,21 @@ All entry points use CommandService:
 - optional AI adapter
 
 Every request validates sender, role/OP status, target, parameters, range,
-rate limit, lifecycle state, and request/revision context. Packet handlers
-enqueue work on the server thread. Client-only classes must not load on a
-dedicated server.
+rate limit, lifecycle state, and request/revision context. Recheck OP status on
+every Admin packet; revocation while a screen is open sends a revoked response
+and closes it. S2C admin data goes only to the requesting administrator.
+Packet handlers enqueue mutations on the server thread. Provider calls run on
+a bounded background executor and return through server.execute; never block
+the server thread. Sanitize exception messages and URLs. Client-only classes
+must not load on a dedicated server. Declare a network protocol version and
+define mismatch rejection behavior.
 
 AI is optional and untrusted:
 - provider output is data, never instructions to the server
 - AI can only propose typed allowlisted intents
+- each AI intent is attributed to the requesting player and evaluated using
+  that player's current role and permissions
+- AI cannot call AdminService or perform administrator actions
 - all proposed actions pass CommandService authorization
 - significant actions require explicit expiring confirmation
 - STOP cancels pending routine tasks and invalidates stale AI responses
@@ -454,8 +512,11 @@ Server-authoritative locomotion states:
 IDLE, WALK, RUN, CROUCH, SWIM, CLIMB, FALL, JUMP.
 
 Use navigation, repath intervals, and hysteresis. No routine teleporting.
-Animation is client presentation only. Explicit orders and STOP outrank idle
-behavior. Owner offline always means PARKED under D1.
+LEFT_BEHIND recovery from 6.5 is an explicit teleport exception only after a
+configured distance threshold, cooldown and per-hour cap; exact values remain
+implementation contracts to test. Animation is client presentation only.
+Explicit orders and STOP outrank idle behavior. Owner offline always means
+PARKED under D1.
 
 Follow targets that disconnect must fall back to a defined safe state (default
 STAY_GUARD or PARKED if the target is the owner). Exact formation spacing,
@@ -483,14 +544,22 @@ Add Forge GameTests / integration tests for:
 - logout parks; login restores one same companionUuid
 - dimension change preserves state and never duplicates
 - death under each configured policy
-- restart during create, park, transfer, death, and recovery
+- lifecycle transition behavior within one server session
 - stale and duplicate entity cleanup
 - unloaded chunks do not trigger false MISSING
 - strict and allow-multiple ownership transfer
 - friendly players and ignored entities are not selected
 - non-OP Admin UI requests are rejected server-side
 - API key never appears in client sync, logs, or diagnostics
+- sentinel-secret scan of server logs, crash reports, S2C payloads and
+  forced-exception output after credential submission
+- foreign entity-drop listener does not duplicate record-owned inventory
 - dedicated-server startup and smoke test
+
+External process-level crash harness (not a GameTest): start Dedicated Server,
+run a deterministic scenario, force-kill the process at each persisted crash
+point, restart it, and assert record/entity/inventory invariants. Add pure-core
+crash-point exhaustion tests for every write/side-effect boundary.
 
 Manual multiplayer tests:
 - invitation, role changes, revocation while GUI open
@@ -521,27 +590,45 @@ Acceptance invariants:
 13. IMPLEMENTATION ROADMAP (PROPOSED)
 ======================================================================
 
-P0 — Identity, Record Authority, and Reconciliation
-- CompanionRecord schema/versioning
+P-1 — Baseline and Source Verification (required before feature implementation)
+- full source audit with file SHAs and line references
+- pure-core source set and JUnit test job in CI
+- fixtures from current build: SavedData plus chunk containing legacy entity
+- non-secret server/world config skeleton and documented precedence proposal
+- decide whether existing defensive goal is feature-gated until TargetPolicy
+- separate development run directories; exclude run/ and secrets from Git
+- tighten dependency version ranges only after compatibility review
+
+P0 — Identity, Record Authority, Migration, and Reconciliation
+- Add the minimum TargetPolicy chokepoint in P0 before any existing autonomous
+  target goal is allowed to run; full relationship controls remain P3.
+- CompanionRecord schema/versioning and idempotent legacy migration
+- back up existing SavedData before migration; dual-read legacy entity NBT keys
+  for one migration release, then remove legacy reads after fixture validation
 - owner index and configured uniqueness policy
 - entity projection cleanup
-- create ordering and pending operations
-- crash-safe reconciliation
-- unit tests
+- create ordering, write-ahead pending operations and flush-before-add
+- unconditional owner-offline sweep and CREATING recovery
+- generation +1 reconciliation rule
+- minimal TargetPolicy chokepoint around every existing autonomous target goal
+- pure-core tests and fixture migration tests
 
 P1 — Lifecycle and Core Commands
-- auto-spawn and safe spawn
-- owner logout park / login restore
-- dimension follow
+- auto-spawn and loaded-chunk safe spawn
+- owner logout park / login restore and LEFT_BEHIND recovery exception
+- dimension follow through ensureActive(owner, reason)
+- snapshot entity-held equipment and required vitals/effects before park
 - CommandService, STOP, core movement
 - lifecycle GameTests
 
 P2 — Inventory and Death Transaction Foundation
 - record-owned inventory/equipment
-- vanilla drop suppression
+- vanilla equipment NBT and drop-event suppression
 - inventory transaction IDs
-- DropPlan and both keep/drop policy branches
-- crash/restart tests
+- P2a retain-only path first
+- P2b DROP_ON_DEATH only after ambiguity semantics and player/admin UX are
+  approved; snapshot appliedDropPolicy and preserve ambiguous escrow
+- pure-core crash-point tests and external kill/restart harness
 
 P3 — TargetPolicy, Relations, and Membership
 - player/entity dispositions
@@ -549,11 +636,11 @@ P3 — TargetPolicy, Relations, and Membership
 - OWNER/MANAGER/MEMBER/VIEWER action matrix
 - invites/revocation and transfer policy
 
-P4 — Companion GUI and OP Admin UI
+P4 — Companion GUI and OP Admin UI (non-secret controls only)
 - role-aware Companion GUI
-- OP-only Admin UI
-- server-side OP checks
-- server configuration and safe credential submission/storage
+- OP-only Admin UI for non-secret server/world policies
+- server-side OP checks and revocation behavior
+- config precedence/reload behavior
 - UI/network authorization tests
 
 P5 — Personality, Dialogue, and Approved Memory
@@ -562,12 +649,14 @@ P5 — Personality, Dialogue, and Approved Memory
 - personality settings and privacy controls
 - approved memory model
 
-P6 — Optional AI Provider Adapter
+P6 — Optional AI Provider Adapter and Secret Management
 - provider abstraction and server-side client
-- provider/model configuration
-- credential test and redaction
+- allowlisted provider/model configuration
+- external secret file/environment integration and credential UI
+- gated in-game credential submission under approved connection conditions
+- credential test, redaction, endpoint-change key clearing
 - AI dialogue and constrained typed-intent proposals
-- timeout/cancellation/stale-response tests
+- timeout/cancellation/stale-response and sentinel-secret tests
 
 Roadmap order may be refined after implementation design, but P0/P2 data
 integrity and TargetPolicy prerequisites must not be bypassed for convenience.
@@ -583,11 +672,12 @@ Verified build configuration:
   bodyguard_companion.
 - .github/workflows/build.yml runs Gradle build, dedicated-server launch smoke
   test, and artifact upload.
-- Latest inspected GitHub Actions run (run 47, commit
-  b8303f495b9f59049ab58e1ca3266adbd62e0c3c) completed successfully for build
-  and dedicated-server smoke test. This is not a full gameplay test.
+- GitHub Actions run #47 (commit b8303f495b9f59049ab58e1ca3266adbd62e0c3c)
+  completed successfully. Run #48 (V3 draft commit f37f64c0e50e4db546e85f1bcdce2107ac04f01a)
+  also completed successfully. The workflow runs build and dedicated-server
+  launch smoke test; this is not a full gameplay test.
 
-Targeted source audit previously verified:
+Targeted source audit independently re-fetched and verified in this pass:
 - BodyguardEntity stores companionId, ownerId, generation, mode, and
   followTargetId in entity NBT; this conflicts with the preferred projection.
 - OwnerDefenseTargetGoal exists and targets Monster entities already targeting
@@ -609,36 +699,54 @@ Audit scope is targeted, not exhaustive. Re-check current source before
 implementation; files may have changed since the inspected commit. Do not
 infer absence of functionality from uninspected files.
 
+
+Source evidence manifest (GitHub main, re-fetched 2026-12-19):
+- build.gradle — ForgeGradle 6 plugin range and Java 17 toolchain. Blob SHA: 7da89b1a3e725a9fe97befe780e1da3ec526e390.
+- src/main/resources/META-INF/mods.toml — Forge and Minecraft dependencies declare side=BOTH. Blob SHA: 69c8290e3618f13213c8fde7107485910e4a9dbe.
+- .github/workflows/build.yml — Gradle build, Dedicated Server launch smoke test and artifact upload; no JUnit/GameTest task. Blob SHA: 7925edc14f2a827273227f4ba408e4b307ba8365.
+- src/main/java/com/konthaikoi/bodyguard/entity/BodyguardEntity.java — NBT saves CompanionId, OwnerId, EntityGeneration, CompanionMode, FollowTargetId; registers MeleeAttackGoal and OwnerDefenseTargetGoal. Blob SHA: 65d406c9a5210d7c3f2a7e3c31623d2d7d8781bc.
+- src/main/java/com/konthaikoi/bodyguard/service/CompanionLifecycleService.java — createForOwner adds entity before putProfile; owner uniqueness loop; mode/follow target update both profile and entity. Blob SHA: cb7274e236638d8b7ea98c691be5fbebeefaa06b.
+- src/main/java/com/konthaikoi/bodyguard/data/CompanionProfile.java — profile contains owner, generation, active entity, revive time, mode and follow target. Blob SHA: 56bd0d1e18e9821445f02670aae52fec1d2bce88.
+- src/main/java/com/konthaikoi/bodyguard/data/CompanionSavedData.java — map keyed by companion UUID; exposes profile collection; SavedData persistence. Blob SHA: dce83be6a5d67904af24fe38c88174807b3386a6.
+- src/main/java/com/konthaikoi/bodyguard/entity/ai/OwnerDefenseTargetGoal.java — NearestAttackableTargetGoal<Monster>; filter checks Monster targeting owner. Blob SHA: 3e03e0bfa3b6a42550d1eb26ed2fac2cc1e4b5f8.
+- src/main/java/com/konthaikoi/bodyguard/entity/ai/OwnerFollowGoal.java — same-dimension ServerLevel player lookup; no dimension teleport. Blob SHA: afdc70f546c4317938b39890e4738fc77eb09429.
+- src/main/java/com/konthaikoi/bodyguard/entity/ai/CompanionWanderGoal.java — WANDER-gated random stroll goal. Blob SHA: fef97e0b2df8ca4346becf673a4fb7c5ac6b0517.
+- src/main/java/com/konthaikoi/bodyguard/data/CompanionMode.java — FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, PASSIVE. Blob SHA: e85f62bb434c841f8918b53ea07794a775cabea1.
+
 ======================================================================
 15. OPEN CONTRACTS BEFORE SIGNOFF
 ======================================================================
 
 The following decisions/technical contracts remain open and must be resolved
 before implementation:
-1. Exact server OP threshold and whether console-only administration is also
-   supported; default is Forge permission level 2 unless owner specifies
-   otherwise.
-2. Credential storage mechanism and whether in-game credential submission is
-   accepted for remote multiplayer servers; secure console/file fallback is
-   required.
+1. Exact server admin permission model: provisional proposal is Dedicated
+   Server OP level 4 plus server-console administration; verify Forge permission
+   semantics. In singleplayer, the integrated-server host is administrator.
+2. In-game credential submission: provisional gate is singleplayer or
+   online-mode=true only; disabled for online-mode=false. Confirm exact 1.20.1
+   connection security before enabling it. External file/env remains fallback.
 3. Exact role/action matrix, especially inventory permissions for MANAGER and
-   MEMBER.
-4. Whether previous owner becomes MANAGER after transfer or loses access;
-   this must be a configurable or explicit policy, not assumed.
-5. Exact DropPlan ambiguity recovery and player-visible outcome when a crash
-   occurs after item spawn but before operation commit.
-6. Safe spawn search radius, fallback, and failure handling.
-7. Generation increment and pending-operation protocol for every entity
-   recreation.
-8. Server-wide config vs world config precedence and reload behavior.
-9. Provider API compatibility, model identifiers, timeout, and billing/rate
-   limit UX must be verified against the chosen provider at implementation
-   time; do not hardcode unverified model names.
-10. Whether OP override can administer a Companion they do not own; default
-    proposal is no implicit ownership, with a separately audited admin action
-    only if explicitly enabled.
+   MEMBER; member removal side effects and relationship edit rights.
+4. Whether previous owner becomes MANAGER after transfer or loses access.
+5. DropPlan ambiguity UX: player-facing wording, admin resolution choices and
+   whether possible duplication on explicit replay is accepted.
+6. Safe spawn search radius, fallback and failure handling; loaded chunk only.
+7. Confirm synchronous SavedData flush API and generation crash-skew protocol
+   against Forge 47.4.5.
+8. Server-wide vs world config ownership, defaultconfigs seeding and reload.
+9. Provider/model compatibility, timeout, billing/rate-limit UX; endpoint
+   allowlist and HTTPS validation must be tested. No arbitrary endpoint by default.
+10. Whether OP override may administer a Companion they do not own; no
+    implicit ownership is granted.
+11. LEFT_BEHIND threshold, cooldown and per-hour cap.
+12. Recovery timer semantics (offline/server-stopped time), restore vitals
+    policy (snapshot vs full heal), and dialogue audience.
+13. Owner UUID reassignment after online-mode changes/server migration, and
+    retention/cleanup for banned or removed owners.
+14. Exact Forge hooks for dimension triggers, drop suppression, chunk-load
+    sweep and singleplayer/admin detection must be verified before implementation.
 
-No implementation is authorized by this draft. Next step is review this V3
-draft, close the open contracts, then obtain explicit architecture signoff.
+No implementation is authorized by this draft. Next step is to close the
+remaining product contracts, then obtain explicit architecture signoff.
 
 END OF ARCHITECTURE V3 DRAFT
