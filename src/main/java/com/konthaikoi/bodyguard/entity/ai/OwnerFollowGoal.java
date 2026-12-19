@@ -42,6 +42,11 @@ public final class OwnerFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        Player resolvedTarget = findOwner();
+        if (resolvedTarget == null || owner == null
+                || !resolvedTarget.getUUID().equals(owner.getUUID())) {
+            return false;
+        }
         if ((companion.getMode() != CompanionMode.FOLLOW_OWNER
                 && companion.getMode() != CompanionMode.FOLLOW_PLAYER
                 && companion.getMode() != CompanionMode.PASSIVE)
