@@ -18,8 +18,8 @@
 - API keys remain server-side and are never committed.
 
 ## Planned phases
-0. Foundation: registration, entity shell, profile model and saved data.
-1. Core companion lifecycle and owner binding.
+0. Foundation: registration, entity shell, profile model and saved data. **Implemented and CI-validated.**
+1. Core companion lifecycle and owner binding. **Initial server-side implementation present; in-game interaction test pending.**
 2. Target policy, combat and relationship.
 3. Inventory, needs, death and revival.
 4. Groq chat provider with bounded asynchronous execution.
@@ -27,4 +27,4 @@
 6. Constrained gather, lighting and build-assist tasks.
 7. Compatibility and polish.
 
-The scaffold is not considered complete until CI compiles it and a server launch test is performed.
+The current CI validates compilation and dedicated-server startup. It does not replace a manual Minecraft client test of entity rendering and player interactions.
