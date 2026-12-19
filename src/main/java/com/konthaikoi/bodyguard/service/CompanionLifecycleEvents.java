@@ -25,6 +25,7 @@ public final class CompanionLifecycleEvents {
         CompanionProfile profile = CompanionSavedData.get(level)
                 .getProfile(companion.getCompanionId());
         if (profile != null) {
+            companion.setFollowTargetId(profile.getFollowTargetId());
             companion.setMode(profile.getMode());
         }
     }
