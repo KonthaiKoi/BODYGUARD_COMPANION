@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +24,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
+        this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
     }
 
@@ -51,8 +53,9 @@ public class BodyguardEntity extends PathfinderMob {
 
     public void setMode(CompanionMode mode) {
         this.mode = mode == null ? CompanionMode.FOLLOW_OWNER : mode;
-        if (this.mode == CompanionMode.STAY_GUARD) {
-            this.getNavigation().stop();
+        this.getNavigation().stop();
+        if (this.mode == CompanionMode.PASSIVE) {
+            this.setTarget(null);
         }
     }
 
