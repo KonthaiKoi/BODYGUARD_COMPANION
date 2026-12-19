@@ -33,6 +33,47 @@
 | Schema migration and crash recovery | Current profile/entity data is simpler than the proposed CompanionRecord and transaction model. Migration/crash harness is absent. | SOURCE AUDIT CONFIRMED; NOT IMPLEMENTED | Versioned fixtures for old saves; crash injection at every pendingOp transition; duplicate-generation and ambiguous escrow recovery tests. |
 | Automated gameplay tests | Current workflow performs Gradle build and Dedicated Server launch smoke test; no JUnit/GameTest suite is configured. | SOURCE AUDIT CONFIRMED | Add unit tests for pure policies and Forge GameTests/integration tests for lifecycle, permissions, inventory, drops, movement and multiplayer. |
 
+
+## Forge 1.20.1 source snapshot review
+
+A source-level review was performed against the MinecraftForge/MinecraftForge `1.20.1` branch commit:
+
+- Commit: `f4e8c6b67efe15ea76721ae384dc877e89d51202`
+- Commit timestamp: 2025-08-01 20:25:26 UTC.
+- Forge's official 1.20.1 download index lists Forge `47.4.5` on 2025-08-01.
+- This is a date-aligned source snapshot, not a cryptographic proof that the public source commit is byte-for-byte identical to the published `47.4.5` binary. Therefore exact artifact/classpath verification remains open.
+
+### Confirmed from the dated source snapshot
+
+| Area | Source-level finding | Consequence |
+|---|---|---|
+| EntityJoinLevelEvent | The class is cancellable, fired on the main Forge event bus on both logical sides, exposes `loadedFromDisk()`, and explicitly warns that it may run before the chunk reaches `ChunkStatus.FULL`. The matching `ForgeEventFactory.onEntityJoinLevel(...)` dispatch method exists. | Handler must be server-side guarded and defer chunk-dependent work. The precise invocation callsite/order in the pinned release artifact remains to be proven. |
+| Player login/logout/respawn | `PlayerEvent` defines PlayerLoggedInEvent, PlayerLoggedOutEvent and PlayerRespawnEvent. The dated PlayerList patch posts login after the connection/player initialization path, logout at the start of the removal path, and respawn after the replacement player is reinserted and health is restored. | Hooks exist, but handlers must remain idempotent; logout is not a substitute for crash recovery. |
+| Player dimension change | `PlayerEvent.PlayerChangedDimensionEvent` exposes from/to keys. The dated ServerPlayer patch posts it after the player is placed in the destination and player-list dimension updates complete, in both the teleporter-based and direct dimension-change paths. | Use it as a notification hook, not as the only recovery mechanism. Teleports and crash windows still require reconciliation. |
+| Item death drops | The dated LivingEntity patch captures item drops, runs the equipment-drop and experience-drop paths, then posts LivingDropsEvent. If the event is canceled, the captured item entities are not added to the level. `ForgeHooks.onLivingDrops` returns the event-bus cancellation result. | Item suppression can be implemented at this hook for the captured vanilla path. Other mods and alternate/custom drop paths still require integration tests. |
+| XP death drops | The dated LivingEntity patch routes XP through `ForgeEventFactory.getExperienceDrop`. The dated event class is cancellable and exposes `getOriginalExperience()`, `getDroppedExperience()`, `setDroppedExperience(int)`, and nullable `getAttackingPlayer()`. The factory returns zero when canceled, otherwise the event's adjusted XP amount. | XP suppression is separate from item suppression. Handle both independently. |
+| Item/XP event order | In the dated LivingEntity patch, the XP routine (`m_21226_()`) is called before the captured item collection is dispatched through LivingDropsEvent. | Do not assume item-drop cancellation also prevents XP. The two policy hooks must be coordinated and tested together. |
+
+Dated source references:
+- [Forge 1.20.1 branch commit f4e8c6b](https://github.com/MinecraftForge/MinecraftForge/commit/f4e8c6b67efe15ea76721ae384dc877e89d51202)
+- [EntityJoinLevelEvent.java](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/src/main/java/net/minecraftforge/event/entity/EntityJoinLevelEvent.java)
+- [PlayerEvent.java](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/src/main/java/net/minecraftforge/event/entity/player/PlayerEvent.java)
+- [ForgeEventFactory.java](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/src/main/java/net/minecraftforge/event/ForgeEventFactory.java)
+- [LivingExperienceDropEvent.java](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/src/main/java/net/minecraftforge/event/entity/living/LivingExperienceDropEvent.java)
+- [LivingDropsEvent.java](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/src/main/java/net/minecraftforge/event/entity/living/LivingDropsEvent.java)
+- [LivingEntity.java.patch](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/patches/minecraft/net/minecraft/world/entity/LivingEntity.java.patch)
+- [ServerPlayer.java.patch](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/patches/minecraft/net/minecraft/server/level/ServerPlayer.java.patch)
+- [PlayerList.java.patch](https://github.com/MinecraftForge/MinecraftForge/blob/f4e8c6b67efe15ea76721ae384dc877e89d51202/patches/minecraft/net/minecraft/server/players/PlayerList.java.patch)
+- [Forge 1.20.1 release index](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html)
+
+### Still not source-verified
+
+- Vanilla `DimensionDataStorage.save()` implementation and filesystem durability semantics. Forge's public JavaDocs establish the method signature only.
+- Exact invocation callsite for EntityJoinLevelEvent in the dated Forge snapshot.
+- Exact event-bus listener ordering relative to all other mods and priorities.
+- Full dedicated-server classloading behavior of this mod.
+- Runtime behavior under forced termination, filesystem errors, other-mod listeners, and multi-dimension lifecycle races.
+
 ## Source and evidence limits
 
 1. The repository baseline above is the exact main-branch commit inspected for this matrix. The source audit found a small existing implementation, not the proposed full Companion system.
