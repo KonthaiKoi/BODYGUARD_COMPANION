@@ -669,10 +669,10 @@ integrity and TargetPolicy prerequisites must not be bypassed for convenience.
 14. REPOSITORY AUDIT NOTES AND KNOWN GAPS
 ======================================================================
 
-The following audit was re-fetched from GitHub main at architecture revision
-commit b95da1f4654732d3d021d77fb83ee1fdbf862b4d on 2026-12-19. File blob
-SHAs and line anchors are listed in the source evidence manifest below. This
-is a targeted audit, not an exhaustive review; re-check if files change.
+The following source files were re-fetched from GitHub main during this review
+on 2026-12-19. Their blob SHAs and line anchors are listed in the source
+evidence manifest below; those SHAs identify the exact audited file snapshots.
+This is a targeted audit, not an exhaustive review; re-check if files change.
 
 Verified build configuration:
 - build.gradle uses ForgeGradle 6 and Java toolchain 17.
@@ -709,8 +709,7 @@ implementation; files may have changed since the inspected commit. Do not
 infer absence of functionality from uninspected files.
 
 
-Source evidence manifest (GitHub main at architecture revision commit
-b95da1f4654732d3d021d77fb83ee1fdbf862b4d, re-fetched 2026-12-19):
+Source evidence manifest (GitHub main, re-fetched 2026-12-19):
 - build.gradle — ForgeGradle 6 plugin range (line 4) and Java 17 toolchain (line 14). Blob SHA: 7da89b1a3e725a9fe97befe780e1da3ec526e390.
 - src/main/resources/META-INF/mods.toml — Forge and Minecraft dependencies declare side=BOTH (lines 17 and 24). Blob SHA: 69c8290e3618f13213c8fde7107485910e4a9dbe.
 - .github/workflows/build.yml — Gradle build, Dedicated Server launch smoke test and artifact upload (build line 29, smoke test line 30); no JUnit/GameTest task. Blob SHA: 7925edc14f2a827273227f4ba408e4b307ba8365.
