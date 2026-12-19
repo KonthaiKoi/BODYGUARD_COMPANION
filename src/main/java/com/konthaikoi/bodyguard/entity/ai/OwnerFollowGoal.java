@@ -30,7 +30,8 @@ public final class OwnerFollowGoal extends Goal {
     @Override
     public boolean canUse() {
         owner = findOwner();
-        if (companion.getMode() != CompanionMode.FOLLOW_OWNER) {
+        if (companion.getMode() != CompanionMode.FOLLOW_OWNER
+                && companion.getMode() != CompanionMode.PASSIVE) {
             return false;
         }
         double distance = owner == null ? 0.0D : companion.distanceToSqr(owner);
@@ -40,7 +41,8 @@ public final class OwnerFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (companion.getMode() != CompanionMode.FOLLOW_OWNER
+        if ((companion.getMode() != CompanionMode.FOLLOW_OWNER
+                && companion.getMode() != CompanionMode.PASSIVE)
                 || owner == null || !owner.isAlive() || owner.isSpectator()) {
             return false;
         }
