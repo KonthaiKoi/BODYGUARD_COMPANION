@@ -1,5 +1,6 @@
 package com.konthaikoi.bodyguard.entity.ai;
 
+import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,7 +23,9 @@ public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Mo
 
     @Override
     public boolean canUse() {
-        return companion.getOwnerId() != null && super.canUse();
+        return companion.getOwnerId() != null
+                && companion.getMode() != CompanionMode.PASSIVE
+                && super.canUse();
     }
 
     private static boolean isThreateningOwner(BodyguardEntity companion, LivingEntity target) {
