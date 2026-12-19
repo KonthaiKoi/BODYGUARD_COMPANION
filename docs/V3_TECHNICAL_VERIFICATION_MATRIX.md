@@ -137,6 +137,32 @@ Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555673022
 
 The compile probe is intentionally never invoked and contains no production gameplay logic. The latest successful workflow for commit `99ed29c004224e4ba7395813d46ad6dbba4ca144` is run #69; both the Build mod step (including test-source compilation) and Dedicated Server launch smoke test completed successfully. This confirms the compile-only probe against the configured Forge 47.4.5 dependency and a startup smoke test, not lifecycle/drop/crash correctness. Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555382481
 
+
+## Journal format harness (test-only)
+
+A JDK-only executable test harness now exists at
+`src/test/java/com/konthaikoi/bodyguard/verification/JournalFormatHarness.java`.
+The Gradle `check` lifecycle runs it through `verifyJournalFormat`.
+
+The harness currently checks:
+- Record envelope encode/decode and CRC32C validation.
+- Detection of a partial final record, byte-identical backup before truncation,
+  and forced truncation only to the last verified boundary.
+- Fail-closed handling of a complete record with a bad checksum.
+- Fail-closed handling of a non-contiguous sequence.
+- FileChannel force, snapshot temp-file validation and atomic replacement.
+
+**Evidence boundary:** this is a test-only reference implementation of the file
+format and selected filesystem primitives. It does not exercise a production
+journal (none exists yet), Minecraft world storage, entity/chunk persistence,
+event ordering, foreign mod listeners, actual process termination, or Windows
+filesystem behavior. Passing it is necessary groundwork, not proof that the
+Companion journal is implemented or crash-safe. Production journal writes
+remain unauthorized until architecture signoff and the full runtime test suite.
+
+The next verification run must report the harness result separately from the
+existing Dedicated Server startup smoke test.
+
 ## Source and evidence limits
 
 1. The repository baseline above is the exact main-branch commit inspected for this matrix. The source audit found a small existing implementation, not the proposed full Companion system.
