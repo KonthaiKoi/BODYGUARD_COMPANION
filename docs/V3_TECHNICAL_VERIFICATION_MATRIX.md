@@ -23,7 +23,8 @@
 | Player login/logout/respawn/dimension hooks | PlayerEvent JavaDocs list the relevant events; dimension event exposes from/to dimension accessors. | DOC CONFIRMED; TARGET VERSION UNVERIFIED | Verify signatures in exact 47.4.5 dependency; integration-test login, logout, death/respawn, portal travel, End return, commands/other-mod teleports and server stop. |
 | Entity join and chunk-load timing | EntityJoinLevelEvent and ChunkEvent.Load JavaDocs warn callbacks may occur before ChunkStatus.FULL; EntityJoinLevelEvent exposes loadedFromDisk(). | DOC CONFIRMED; TARGET VERSION UNVERIFIED | Verify exact-target signatures; defer chunk-dependent work; test loaded-from-disk, fresh spawn, partially promoted chunks and duplicate reconciliation. |
 | Item death drops | LivingDropsEvent is cancellable; cancellation prevents its item drops. Current source has no complete Companion death transaction. | DOC CONFIRMED; NOT IMPLEMENTED | Test own handler with vanilla drops, equipment, loot tables and other-mod listeners; prove no duplication/loss through every death-policy branch. |
-| XP death drops | LivingExperienceDropEvent is a separate event and JavaDocs describe cancellation as preventing XP drops. | DOC CONFIRMED; TARGET VERSION UNVERIFIED | Verify exact-target event and test XP suppression separately from item drops, including other-mod listeners. |
+| Death preflight | The dated LivingEntity patch calls ForgeHooks.onLivingDeath at the start of die(); LivingDeathEvent is cancellable and its source documentation says cancellation prevents death. | SOURCE SNAPSHOT CONFIRMED; EXACT ARTIFACT STILL NEEDS TEST | Compile the event hook on Forge 47.4.5; test journal failure, cancellation, health restoration and foreign listeners. |
+| XP death drops | LivingExperienceDropEvent is a separate event and JavaDocs describe cancellation as preventing XP drops. | DOC CONFIRMED; SOURCE SNAPSHOT CONFIRMED | Test XP suppression separately from item drops, including other-mod listeners. |
 | Event ordering / lifecycle idempotency | Event existence is documented, but docs do not establish the complete ordering needed for park/restore, death, transfer and duplicate reconciliation. | RUNTIME TEST REQUIRED | Build an event trace harness and test crash/restart at each transaction boundary; every handler must be idempotent. |
 | Current combat safety chokepoint | Current BodyguardEntity registers MeleeAttackGoal and OwnerDefenseTargetGoal; no single TargetPolicy governs target selection, assignment, canAttack and pre-damage checks. | SOURCE AUDIT CONFIRMED; NOT IMPLEMENTED | Gate autonomous combat until one server-side TargetPolicy is used by every target/damage path; add multiplayer and hostile/neutral/friendly policy tests. |
 | Dedicated-server classloading | Renderer registration is isolated in client setup, but the complete source/runtime classloading path has not been proven. | PARTIALLY SOURCE AUDITED; RUNTIME TEST REQUIRED | Run dedicated-server startup and exercise all common entry points with client classes absent; inspect crash logs and classloading. |
@@ -122,7 +123,7 @@ The GitHub Actions run for commit `fb51fbd1336b8e3f4f87e60c82838194cc313517` com
 
 Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555269981
 
-The compile probe is intentionally never invoked and contains no production gameplay logic.
+The compile probe is intentionally never invoked and contains no production gameplay logic. The latest successful workflow for commit `99ed29c004224e4ba7395813d46ad6dbba4ca144` is run #69; both the Build mod step (including test-source compilation) and Dedicated Server launch smoke test completed successfully. This confirms the compile-only probe against the configured Forge 47.4.5 dependency and a startup smoke test, not lifecycle/drop/crash correctness. Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555382481
 
 ## Source and evidence limits
 
@@ -133,4 +134,4 @@ The compile probe is intentionally never invoked and contains no production game
 
 ## Current decision
 
-**Architecture signoff remains WITHHELD.** Next engineering gate is runtime verification of event ordering, journal crash behavior and dedicated-server safety, then lifecycle/crash tests before implementing the broad feature set. Autonomous combat remains feature-gated until TargetPolicy is implemented and tested.
+**Architecture signoff remains WITHHELD.** Next engineering gate is runtime verification of event ordering and journal crash behavior, then lifecycle/crash tests before implementing the broad feature set. Dedicated-server startup smoke testing is now green; it is not a substitute for lifecycle integration tests. Autonomous combat remains feature-gated until TargetPolicy is implemented and tested.

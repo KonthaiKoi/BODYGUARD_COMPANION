@@ -2,7 +2,9 @@ package com.konthaikoi.bodyguard.verification;
 
 import java.util.Collection;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -11,9 +13,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
  * Compile-only API surface probe for the configured Minecraft 1.20.1 / Forge 47.4.5 target.
@@ -39,6 +45,16 @@ final class ForgeApiCompileProbe {
         // Vanilla world-data API used by the proposed snapshot adapter.
         dataStorage.save();
 
+        // Packet channel registration and network-thread handoff signatures.
+        SimpleChannel channel = NetworkRegistry.newSimpleChannel(
+                new ResourceLocation("bodyguard_companion", "verification"),
+                () -> "1", "1"::equals, "1"::equals);
+        NetworkEvent.Context networkContext = null;
+        if (networkContext != null) networkContext.enqueueWork(() -> {});
+
+        // Loaded-chunk query used by safe-spawn/reconciliation code.
+        boolean alreadyLoaded = level.hasChunkAt(BlockPos.ZERO);
+
         // Entity join event identity and load provenance.
         EntityJoinLevelEvent join = new EntityJoinLevelEvent(entity, level, true);
         Level joinedLevel = join.getLevel();
@@ -57,6 +73,10 @@ final class ForgeApiCompileProbe {
                 new PlayerEvent.PlayerChangedDimensionEvent(player, from, to);
         ResourceKey<Level> actualFrom = changedDimension.getFrom();
         ResourceKey<Level> actualTo = changedDimension.getTo();
+
+        // Death is a separate cancellable pre-drop hook.
+        LivingDeathEvent death = new LivingDeathEvent(livingEntity, damageSource);
+        boolean deathCancelable = death.isCancelable();
 
         // Item and XP drop events are distinct policy hooks.
         LivingDropsEvent itemDrops =

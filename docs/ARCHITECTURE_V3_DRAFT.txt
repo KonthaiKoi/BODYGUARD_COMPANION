@@ -220,6 +220,10 @@ Proposed fields:
 - entity-type dispositions
 - dialogue configuration
 - pending operation / transaction metadata
+- deathTransactionState: NONE, PREPARED, KEEP_COMMITTED, SPAWN_REQUESTED,
+  DROP_COMMITTED, AMBIGUOUS or RESOLVED
+- deathOperationId, dropPlanId and escrowSnapshotRef
+- appliedDropPolicy snapshot for the active death operation
 
 5.2 Owner index and uniqueness
 SavedData may remain a map keyed by companionUuid. Add a derived ownerUuid
@@ -304,15 +308,19 @@ Therefore:
 6. LIFECYCLE STATE MACHINE AND CRASH RECOVERY
 ======================================================================
 
-States:
+Lifecycle states:
 - CREATING
 - ACTIVE
 - PARKED
 - TRANSFERRING
-- DEATH_COMMITTED
 - RECOVERING
 - MISSING
 - ERROR
+
+Death transaction state is tracked separately from lifecycle state:
+NONE, PREPARED, KEEP_COMMITTED, SPAWN_REQUESTED, DROP_COMMITTED,
+AMBIGUOUS, RESOLVED. A Companion may be RECOVERING while its death transaction
+is AMBIGUOUS; do not overload lifecycle state with drop-plan progress.
 
 6.1 Creation ordering
 1. Validate owner and configured ownership policy.
@@ -355,27 +363,53 @@ entity generation.
 
 Every newly created entity instance (initial spawn, restore, dimension
 recreation, recovery, transfer) increments generation exactly +1. Binding an
-existing valid entity never increments it. Persist and synchronously flush the
-pending operation before insertion. During reconciliation, generation ==
-record.generation + 1 may be accepted as a crash-skew candidate only after
-identity, lifecycle and duplicate checks; log and advance the record. Lower
-generations are stale. Confirm the SavedData flush mechanism against Forge
-47.4.5 before implementation. Never accept two active instances.
+existing valid entity never increments it. Append and successfully flush the
+journal PREPARE before insertion; SavedData is only a snapshot/cache. During
+reconciliation, generation == record.generation + 1 may be accepted as a
+crash-skew candidate only after identity, lifecycle and duplicate checks; log
+and advance the record. Lower generations are stale. Never accept two active
+instances.
 
 6.4 Death and DropPlan
-At death, persist DEATH_COMMITTED, a unique death operation ID, immutable item
-snapshot and appliedDropPolicy before irreversible actions. The policy is
-snapshotted once and is not reread from live config during recovery.
+Death transaction progress is separate from lifecycle state. The pre-death
+LivingDeathEvent hook is the gate: the Forge 1.20.1 source snapshot shows it is
+cancellable and is called at the start of LivingEntity.die before the rest of
+the death path.
 
-KEEP_FOR_RECOVERY: record remains authoritative; suppress vanilla equipment,
-loot and XP drops.
-DROP_ON_DEATH: use PREPARED, SPAWN_REQUESTED, COMMITTED or AMBIGUOUS states.
-Retain the snapshot until COMMITTED. If a crash occurs after spawn request but
-before commit, do not blindly spawn again: mark AMBIGUOUS, retain escrow, notify
-the player and expose an admin diagnostic/resolution action. This biases toward
-no silent loss; if an admin chooses replay, possible duplication is accepted
-and logged. No exactly-once guarantee is claimed across SavedData and world
-storage.
+Before allowing death/drop processing:
+1. Snapshot the record-authoritative inventory/equipment and appliedDropPolicy.
+2. Allocate deathOperationId and dropPlanId where applicable.
+3. Append and successfully flush a journal PREPARE containing the immutable
+   snapshot, appliedDropPolicy and expected record revision.
+4. Only then allow the death path to continue.
+
+If PREPARE cannot be flushed, fail closed: cancel LivingDeathEvent, restore a
+safe positive health value, pause Companion actions and report a server/admin
+persistence error. Do not spawn any DropPlan items. If another event listener
+interferes with cancellation, the item and XP drop hooks must still suppress
+vanilla drops and preserve the record-owned snapshot; default to recovery, not
+drop replay.
+
+KEEP_FOR_RECOVERY: cancel LivingDropsEvent and LivingExperienceDropEvent.
+After the entity death is finalized, append COMMIT with
+deathTransactionState=KEEP_COMMITTED. The lifecycle state becomes RECOVERING
+and the record remains authoritative.
+
+DROP_ON_DEATH: append and flush a PHASE_UPDATE with
+deathTransactionState=SPAWN_REQUESTED before creating any item entities. Spawn
+the immutable DropPlan, then append and flush COMMIT with
+deathTransactionState=DROP_COMMITTED. Retain the snapshot until this commit is
+validated. If a crash or write failure occurs after SPAWN_REQUESTED but before
+DROP_COMMITTED, mark the outcome AMBIGUOUS, retain escrow, notify the player
+and expose an admin diagnostic/resolution action. Never automatically replay
+an ambiguous plan. If an admin explicitly replays it, possible duplication is
+accepted and logged. No exactly-once guarantee is claimed across the journal,
+SavedData and world storage.
+
+XP is a separate event path from item drops. The default policy suppresses
+Companion XP drops for both death policies; XP is not part of the item DropPlan.
+Any future XP reward policy must be a separate, explicitly configured and
+tested transaction.
 
 6.5 Reconciliation
 - Entity without a record: discard safely and log.
@@ -387,7 +421,7 @@ storage.
   Any larger jump is quarantined.
 - Owner offline: unconditional sweep from 6.2 retires entity regardless of
   record state.
-- PARKED / DEATH_COMMITTED with old entity: retire stale entity.
+- PARKED or RECOVERING with an old/stale entity generation: retire the stale entity.
 - Unloaded chunk: UNKNOWN, not MISSING.
 - ACTIVE record absent after relevant worlds/chunks have been checked:
   transition to MISSING and controlled recovery.
@@ -920,10 +954,12 @@ signoff or implementation:
    dedicated server console and integrated-server host handling.
 4. Whether a safe credential submission channel can be proven for the target
    Forge networking/authentication model. Until proven, console/env/file only.
-5. LivingDropsEvent is cancelable and cancellation suppresses entity drops,
-   but equipment, loot, XP, other-mod listeners and drop event ordering still
-   require an integration test. A foreign drop-listener integration test is
-   required; do not assume canceling one event proves all item-loss paths safe.
+5. LivingDeathEvent is cancellable and is called at the start of the living
+   death path; cancellation prevents death. LivingExperienceDropEvent and
+   LivingDropsEvent are separate, and the inspected source calls the XP routine
+   before dispatching LivingDropsEvent. Verify exact event priority and test
+   foreign listeners that cancel/uncancel or inject drops; both drop paths must
+   be coordinated and independently tested.
 6. Dedicated-server classloading audit: no client-only classes may be resolved
    on a dedicated server.
 7. Safe-spawn collision/hazard algorithm and loaded-chunk-only guarantee.
@@ -949,6 +985,11 @@ signoff or implementation:
   work through NetworkEvent.Context#enqueueWork. The documentation explicitly
   warns against trusting client positions that can force chunk loads; validate
   loaded-chunk access (Level#hasChunkAt) and all packet inputs server-side.
+- Forge LivingDeathEvent source confirms it is cancellable and is called from
+  the start of LivingEntity.die; cancellation prevents the entity from dying.
+  The LivingEntity patch calls the XP-drop routine before dispatching the
+  captured item collection through LivingDropsEvent. This is source-level
+  evidence for a pre-death journal gate and separate XP/item handling.
 - Forge PlayerEvent JavaDocs confirm PlayerLoggedInEvent,
   PlayerLoggedOutEvent, PlayerRespawnEvent and PlayerChangedDimensionEvent
   exist on the main Forge event bus. PlayerChangedDimensionEvent exposes

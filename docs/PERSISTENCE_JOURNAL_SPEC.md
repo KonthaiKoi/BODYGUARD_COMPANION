@@ -40,7 +40,7 @@ Each journal record is length-prefixed and checksummed:
 |---|---|---|
 | Magic | 4 bytes | Fixed identifier `BGCJ` |
 | Format version | unsigned 16-bit | Journal envelope version |
-| Record type | unsigned 16-bit | PREPARE, COMMIT, ABORT, RECOVERY_RESOLUTION |
+| Record type | unsigned 16-bit | PREPARE, PHASE_UPDATE, COMMIT, ABORT, RECOVERY_RESOLUTION |
 | Sequence | unsigned 64-bit | Strictly increasing world-wide sequence |
 | Operation ID | 128-bit UUID | Idempotency identity for the logical operation |
 | Companion ID | 128-bit UUID | Stable Companion identity |
@@ -69,7 +69,7 @@ Rules:
 9. Update the in-memory record and mark the SavedData snapshot dirty. Snapshot serialization is not the journal commit.
 
 Failure behavior:
-- PREPARE write/force failure: do not perform the side effect; keep the operation pending/error and report server diagnostics.
+- PREPARE write/force failure: do not perform the side effect; keep the operation pending/error and report server diagnostics. Death special case: use the cancellable LivingDeathEvent pre-death hook to cancel death, restore a safe positive health value, pause Companion actions and retry only after persistence is healthy. If another listener interferes with cancellation, item/XP drop hooks must still fail closed and preserve the record-authoritative snapshot; never spawn a DropPlan without a durable PREPARE.
 - Side effect fails: append ABORT if possible; otherwise leave PREPARE unresolved for reconciliation.
 - COMMIT write/force failure after side effect: mark the operation AMBIGUOUS, stop subsequent conflicting operations and reconcile on restart. Never claim commit success.
 - A successful PREPARE/COMMIT force does not create atomicity with entity/chunk writes. Recovery must still inspect world evidence.
@@ -113,12 +113,15 @@ No replay path may force-load chunks. Entity evidence in unloaded chunks is unkn
 - CREATE: owner UUID, Companion UUID, policy snapshot, spawn request, generation, initial record revision.
 - PARK/RESTORE/DIMENSION: source/destination dimension, entity UUID/generation, last known safe location, lifecycle state and expected revision.
 - TRANSFER: old/new owner UUID, ownership policy snapshot, membership carryover decision, confirmation actor(s), old entity identity/generation.
-- DEATH: applied drop policy, health/equipment/inventory snapshot, death cause category, drop plan ID, entity generation, escrow state.
+- DEATH: deathTransactionState, applied drop policy, health/equipment/inventory snapshot, death cause category, death operation ID, drop plan ID, entity generation and escrow snapshot reference.
 - DROP RESOLUTION: drop plan ID, admin actor, observed/replayed/unresolved choice, duplicate-risk acknowledgment and immutable snapshot reference.
 
 ## 9. Required tests before enabling production writes
 
 - Append/force success and injected write/force failure before side effect.
+- LivingDeathEvent PREPARE failure cancels death, restores safe positive health, pauses actions and produces no item/XP drops.
+- Item and XP suppression are tested separately; XP path is verified to occur before LivingDropsEvent in the target source path.
+- Foreign event listeners that cancel/uncancel death or inject drops cannot bypass the no-loss fallback.
 - Crash after PREPARE force, before side effect.
 - Crash after side effect, before COMMIT.
 - Crash after COMMIT force, before SavedData snapshot.
