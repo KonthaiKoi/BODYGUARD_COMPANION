@@ -2,7 +2,6 @@ package com.konthaikoi.bodyguard.verification;
 
 import java.util.Collection;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -52,8 +51,8 @@ final class ForgeApiCompileProbe {
                 new PlayerEvent.PlayerLoggedOutEvent(player);
         PlayerEvent.PlayerRespawnEvent respawn =
                 new PlayerEvent.PlayerRespawnEvent(player, false);
-        ResourceKey<Level> from = ResourceKey.create(Registries.DIMENSION, Level.OVERWORLD.location());
-        ResourceKey<Level> to = ResourceKey.create(Registries.DIMENSION, Level.NETHER.location());
+        ResourceKey<Level> from = Level.OVERWORLD;
+        ResourceKey<Level> to = Level.NETHER;
         PlayerEvent.PlayerChangedDimensionEvent changedDimension =
                 new PlayerEvent.PlayerChangedDimensionEvent(player, from, to);
         ResourceKey<Level> actualFrom = changedDimension.getFrom();
@@ -68,10 +67,6 @@ final class ForgeApiCompileProbe {
         int originalXp = xpDrops.getOriginalExperience();
         xpDrops.setDroppedExperience(originalXp);
 
-        // Keep references observable to the compiler without executing the probe.
-        if (loadedFromDisk && joinedLevel == null && itemEventCancelable
-                && actualFrom == actualTo && loggedIn == loggedOut && respawn == null) {
-            throw new AssertionError("Compile-only probe must not be executed");
-        }
+        // The method is intentionally never invoked; local references above exist only to compile-check the API surface.
     }
 }
