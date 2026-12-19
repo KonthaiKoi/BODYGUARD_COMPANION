@@ -87,6 +87,9 @@ Observed implementation pattern in both mirrors:
 
 **Architectural consequence:** a normal return from `DimensionDataStorage.save()` is not a durable-commit acknowledgment. A write IOException can be logged and the SavedData dirty flag can still be cleared, so the normal dirty-save mechanism may not retry that record. Direct-to-target-file output also does not establish crash-safe atomic replacement. Do not use SavedData save completion as the write-ahead-log commit point for Companion lifecycle, transfer, inventory escrow or death recovery.
 
+
+**Additional corroboration:** two independent decompiled 1.20.1 source mirrors show the same persistence behavior: `DimensionDataStorage.save()` delegates to each cached `SavedData.save(File)`; `SavedData.save(File)` logs `IOException` from `NbtIo.writeCompressed` and then clears the dirty flag; and `NbtIo.writeCompressed(File)` opens a direct `FileOutputStream`. These findings are not yet verified against the official 47.4.5-resolved runtime artifact, but they are strong enough to reject SavedData.save() as a transaction commit acknowledgment. The mod-owned journal/snapshot design is now a required architecture gate, not an optional optimization.
+
 ### Revised persistence rule
 
 - SavedData is suitable as a compact, rebuildable world snapshot/cache for Companion records, but is not the sole transaction journal.
@@ -101,7 +104,7 @@ Corroborating source mirrors:
 - [Minecraft 1.20.1 NbtIo.java](https://github.com/Blackjack200/minecraft_client_1_20_1/blob/c129e3e3e6ca89a731d4cfc35bb606c6bd2cae2c/net/minecraft/nbt/NbtIo.java)
 - [Independent 1.20.1 DimensionDataStorage.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/world/level/storage/DimensionDataStorage.java)
 - [Independent 1.20.1 SavedData.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/world/level/saveddata/SavedData.java)
-- [Independent 1.20.1 NbtIo.java mirror](https://github.com/0xFruzz/Extazyy/1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/nbt/NbtIo.java)
+- [Independent 1.20.1 NbtIo.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/src/main/java/net/minecraft/nbt/NbtIo.java)
 
 ## Source and evidence limits
 
