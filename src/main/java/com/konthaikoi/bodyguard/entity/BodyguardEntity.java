@@ -1,11 +1,14 @@
 package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
-import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
+import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.level.Level;
 
 /** Server-owned companion entity. Persistent identity is separate from the entity UUID. */
@@ -17,7 +20,10 @@ public class BodyguardEntity extends PathfinderMob {
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
+        this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
