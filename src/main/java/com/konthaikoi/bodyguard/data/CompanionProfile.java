@@ -10,6 +10,7 @@ public final class CompanionProfile {
     private long entityGeneration;
     private UUID activeEntityId;
     private long reviveAtGameTime;
+    private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
         this.companionId = companionId;
@@ -23,6 +24,8 @@ public final class CompanionProfile {
     public long getEntityGeneration() { return entityGeneration; }
     public UUID getActiveEntityId() { return activeEntityId; }
     public long getReviveAtGameTime() { return reviveAtGameTime; }
+    public CompanionMode getMode() { return mode; }
+    public void setMode(CompanionMode mode) { this.mode = mode; }
 
     public void setOwnerId(UUID ownerId) { this.ownerId = ownerId; }
 
@@ -45,6 +48,7 @@ public final class CompanionProfile {
         tag.putLong("EntityGeneration", entityGeneration);
         if (activeEntityId != null) tag.putUUID("ActiveEntityId", activeEntityId);
         tag.putLong("ReviveAtGameTime", reviveAtGameTime);
+        tag.putString("Mode", mode.name());
         return tag;
     }
 
@@ -56,6 +60,11 @@ public final class CompanionProfile {
         profile.activeEntityId = tag.hasUUID("ActiveEntityId")
                 ? tag.getUUID("ActiveEntityId") : null;
         profile.reviveAtGameTime = tag.getLong("ReviveAtGameTime");
+        try {
+            profile.mode = CompanionMode.valueOf(tag.getString("Mode"));
+        } catch (IllegalArgumentException ignored) {
+            profile.mode = CompanionMode.FOLLOW_OWNER;
+        }
         return profile;
     }
 }
