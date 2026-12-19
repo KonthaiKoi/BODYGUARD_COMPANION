@@ -705,7 +705,7 @@ Targeted source audit independently re-fetched and verified in this pass:
 - README claims fewer modes and says combat/target policy is future work,
   despite existing target goals and modes. README is stale and must be aligned.
 - CI has no unit/GameTest invocation at present.
-- The complete current Java source tree (17 Java files) was fetched from main
+- The complete current Java source tree (14 Java files) was fetched from main
   at commit 3c41b5ff04e75f0c417e026089b463d05c56fdd5 for this review. No test
   source files or test dependencies are present in the repository tree.
 - CompanionLifecycleEvents only reconciles mode/follow target when an entity
