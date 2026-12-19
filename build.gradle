@@ -90,3 +90,17 @@ publishing {
         maven { url = uri("${project.projectDir}/repo") }
     }
 }
+
+// Test-only binary-format and filesystem primitive probe. This does not enable
+// or implement the production Companion journal.
+tasks.register('verifyJournalFormat', JavaExec) {
+    group = 'verification'
+    description = 'Runs the test-only persistence journal format/filesystem harness.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.JournalFormatHarness'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyJournalFormat')
+}
