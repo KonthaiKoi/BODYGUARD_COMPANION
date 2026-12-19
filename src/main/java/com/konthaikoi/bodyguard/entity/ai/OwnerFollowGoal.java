@@ -4,7 +4,7 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import java.util.EnumSet;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.goal.Goal;
 
 /**
@@ -18,7 +18,7 @@ public final class OwnerFollowGoal extends Goal {
     private static final double MOVE_SPEED = 1.15D;
 
     private final BodyguardEntity companion;
-    private ServerPlayer owner;
+    private Player owner;
     private int navigationCooldown;
 
     public OwnerFollowGoal(BodyguardEntity companion) {
@@ -74,13 +74,13 @@ public final class OwnerFollowGoal extends Goal {
         companion.getNavigation().stop();
     }
 
-    private ServerPlayer findOwner() {
+    private Player findOwner() {
         UUID ownerId = companion.getOwnerId();
         if (ownerId == null || !(companion.level() instanceof ServerLevel serverLevel)) {
             return null;
         }
 
-        ServerPlayer player = serverLevel.getPlayerByUUID(ownerId);
+        Player player = serverLevel.getPlayerByUUID(ownerId);
         if (player == null || !player.isAlive() || player.isSpectator()) {
             return null;
         }
