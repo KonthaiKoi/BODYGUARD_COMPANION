@@ -873,21 +873,28 @@ signoff or implementation:
 15.11 Verified API research (documentation-level, not implementation proof)
 - Forge 1.20.1 SavedData documentation confirms that SavedData#setDirty marks
   changed data for writing and that cross-dimension data should be attached to
-  the Overworld. It does not itself document a transaction or crash guarantee.
-- Minecraft 1.20.1 DimensionDataStorage JavaDocs list public save(); this is
-  the candidate explicit flush entry point. The exact Forge 47.4.5 workspace
-  and forced-kill durability test remain mandatory.
-- Forge 1.20.1 JavaDocs list PlayerEvent login/logout/respawn/dimension-change
-  event types. This confirms available event types, not the complete ordering
-  or crash-safe lifecycle semantics.
-- EntityJoinLevelEvent and ChunkEvent.Load both warn that callbacks may occur
-  before the chunk reaches ChunkStatus.FULL; defer interactions that require
-  a fully promoted chunk.
+  the Overworld. The global Companion registry should therefore be stored in
+  Overworld DimensionDataStorage, not separately in every dimension.
+- Minecraft 1.20.1 DimensionDataStorage JavaDocs confirm public void save().
+  This confirms that an explicit save entry point exists in the target
+  mappings. It does NOT prove fsync, power-loss durability, atomic replacement,
+  or a transaction with entity/chunk storage. Treat it as a synchronous save
+  request only until implementation and forced-kill tests establish more.
+- Forge SimpleImpl documentation confirms channel protocol-version suppliers
+  and client/server compatibility predicates. It also confirms packet
+  handlers execute on the network thread by default and must enqueue game-state
+  work through NetworkEvent.Context#enqueueWork. The documentation explicitly
+  warns against trusting client positions that can force chunk loads; validate
+  loaded-chunk access (Level#hasChunkAt) and all packet inputs server-side.
+- Forge event documentation confirms event-bus registration patterns, but
+  documentation alone does not establish the exact event ordering needed for
+  park/restore, death, cross-dimension transfer, or duplicate reconciliation.
+  Those orderings remain source/API and integration-test gates.
+- EntityJoinLevelEvent and ChunkEvent.Load callbacks may occur before the chunk
+  reaches ChunkStatus.FULL; defer operations requiring a fully promoted chunk.
 - LivingDropsEvent is cancelable; cancellation prevents the entity from
-  dropping items. This is only one part of the drop-suppression design.
-- Forge SimpleImpl documentation supports a channel protocol version and
-  client/server compatibility predicates. Packet handlers must still validate
-  every request server-side; protocol matching is not authorization.
+  dropping items. This is only one part of the drop-suppression design and
+  must be tested against other event listeners and vanilla equipment/XP paths.
 
 Documentation references:
 - https://docs.minecraftforge.net/en/1.20.1/datastorage/saveddata/
@@ -897,6 +904,7 @@ Documentation references:
 - https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/player/PlayerEvent.html
 - https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-latest/net/minecraftforge/event/entity/living/LivingDropsEvent.html
 - https://docs.minecraftforge.net/en/1.20.1/networking/simpleimpl/
+- https://docs.minecraftforge.net/en/1.20.1/concepts/events/
 
 The current source audit is broader than the earlier targeted pass: every Java
 source file present in the main-branch tree at commit
