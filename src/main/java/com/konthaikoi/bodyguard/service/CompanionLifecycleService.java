@@ -2,11 +2,13 @@ package com.konthaikoi.bodyguard.service;
 
 import java.util.UUID;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
+import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.registry.ModEntityTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 
 /** Server-side creation and identity binding. One persistent companion profile per owner. */
 public final class CompanionLifecycleService {
@@ -44,5 +46,30 @@ public final class CompanionLifecycleService {
 
         savedData.putProfile(profile);
         return companion;
+    }
+
+    /** Changes the owner's companion mode and updates its loaded entity when available. */
+    public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
+        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
+        for (CompanionProfile profile : savedData.getProfiles()) {
+            if (!owner.getUUID().equals(profile.getOwnerId())) {
+                continue;
+            }
+
+            profile.setMode(mode);
+            savedData.putProfile(profile);
+            UUID activeEntityId = profile.getActiveEntityId();
+            if (activeEntityId != null) {
+                for (ServerLevel level : owner.getServer().getAllLevels()) {
+                    Entity entity = level.getEntity(activeEntityId);
+                    if (entity instanceof BodyguardEntity companion) {
+                        companion.setMode(mode);
+                        break;
+                    }
+                }
+            }
+            return true;
+        }
+        return false;
     }
 }
