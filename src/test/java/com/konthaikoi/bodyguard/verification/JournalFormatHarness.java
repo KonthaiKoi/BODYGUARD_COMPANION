@@ -37,16 +37,23 @@ public final class JournalFormatHarness {
         testTornTailBackupBeforeTruncate();
         testCompleteRecordCrcCorruptionRejected();
         testSequenceGapRejected();
+        testInvalidMagicRejected();
+        testOversizedPayloadRejected();
         testForceAndAtomicSnapshotReplacement();
-        System.out.println("JournalFormatHarness: 5 checks passed.");
+        System.out.println("JournalFormatHarness: 7 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
         byte[] payload = new byte[] {1, 2, 3, 4, 5};
-        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 7, payload);
+        UUID operationId = UUID.randomUUID();
+        UUID companionId = UUID.randomUUID();
+        byte[] encoded = encode(1, operationId, companionId, 7, payload);
         Scan scan = scan(encoded);
         check(scan.records.size() == 1, "one record decoded");
         check(scan.records.get(0).sequence == 1, "sequence retained");
+        check(scan.records.get(0).operationId.equals(operationId), "operation UUID retained");
+        check(scan.records.get(0).companionId.equals(companionId), "Companion UUID retained");
+        check(scan.records.get(0).expectedRevision == 7, "expected revision retained");
         check(java.util.Arrays.equals(scan.records.get(0).payload, payload), "payload retained");
         check(!scan.tornTail, "complete record is not a torn tail");
     }
@@ -84,6 +91,18 @@ public final class JournalFormatHarness {
         byte[] one = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
         byte[] three = encode(3, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {3});
         expectFailure(() -> scan(concat(one, three)), "sequence gap must fail closed");
+    }
+
+    private static void testInvalidMagicRejected() throws Exception {
+        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        encoded[0] = 'X';
+        expectFailure(() -> scan(encoded), "invalid magic must fail closed");
+    }
+
+    private static void testOversizedPayloadRejected() throws Exception {
+        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        ByteBuffer.wrap(encoded, 56, 4).order(ByteOrder.BIG_ENDIAN).putInt(MAX_PAYLOAD + 1);
+        expectFailure(() -> scan(encoded), "oversized payload must fail closed");
     }
 
     private static void testForceAndAtomicSnapshotReplacement() throws Exception {
@@ -151,8 +170,9 @@ public final class JournalFormatHarness {
             int version = Short.toUnsignedInt(header.getShort());
             int type = Short.toUnsignedInt(header.getShort());
             long sequence = header.getLong();
-            header.position(header.position() + 32); // operation UUID + companion UUID
-            header.getLong(); // expected revision
+            UUID operationId = new UUID(header.getLong(), header.getLong());
+            UUID companionId = new UUID(header.getLong(), header.getLong());
+            long expectedRevision = header.getLong();
             long payloadLength = Integer.toUnsignedLong(header.getInt());
             if (version != VERSION || type != PREPARE) throw new IOException("unsupported record version/type");
             if (payloadLength > MAX_PAYLOAD) throw new IOException("payload exceeds limit");
@@ -165,7 +185,7 @@ public final class JournalFormatHarness {
             int storedCrc = ByteBuffer.wrap(bytes, offset + bodyLength, 4).order(ByteOrder.BIG_ENDIAN).getInt();
             if ((int) crc.getValue() != storedCrc) throw new IOException("CRC32C mismatch");
             byte[] payload = java.util.Arrays.copyOfRange(bytes, offset + 60, offset + 60 + (int) payloadLength);
-            records.add(new Record(sequence, payload));
+            records.add(new Record(sequence, operationId, companionId, expectedRevision, payload));
             offset += (int) totalLength;
             expectedSequence++;
         }
@@ -203,6 +223,7 @@ public final class JournalFormatHarness {
     @FunctionalInterface
     private interface ThrowingRunnable { void run() throws Exception; }
 
-    private record Record(long sequence, byte[] payload) {}
+    private record Record(long sequence, UUID operationId, UUID companionId,
+                          long expectedRevision, byte[] payload) {}
     private record Scan(List<Record> records, int validBytes, boolean tornTail) {}
 }
