@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
+import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -14,6 +15,7 @@ public class BodyguardEntity extends PathfinderMob {
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
+        this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
