@@ -583,6 +583,11 @@ contracts requiring tests.
 Add unit tests for:
 - lifecycle transition validation
 - create/park/restore crash windows and operation replay
+- journal record sequencing, checksums, duplicate operation IDs and replay idempotency
+- truncated journal tail, checksum mismatch and sequence-gap quarantine
+- journal write/force failure blocks irreversible side effects
+- snapshot temp-write, validation, atomic-replace and compaction crash windows
+- recovery from a valid snapshot plus journal replay; never compact from SavedData.save() success alone
 - generation and reconciliation matrix
 - ownership policies and concurrent transfer attempts
 - role/action authorization matrix
@@ -646,6 +651,7 @@ Acceptance invariants:
 P-1 — Baseline and Source Verification (required before feature implementation)
 - full source audit with file SHAs and line references
 - pure-core source set and JUnit test job in CI
+- mod-owned journal and validated snapshot storage design/tests before lifecycle side effects
 - fixtures from current build: SavedData plus chunk containing legacy entity
 - non-secret server/world config skeleton and documented precedence proposal
 - decide whether existing defensive goal is feature-gated until TargetPolicy
@@ -660,7 +666,7 @@ P0 — Identity, Record Authority, Migration, and Reconciliation
   for one migration release, then remove legacy reads after fixture validation
 - owner index and configured uniqueness policy
 - entity projection cleanup
-- create ordering, write-ahead pending operations and flush-before-add
+- create ordering, journal PREPARE/COMMIT records and explicit flush-before-add
 - unconditional owner-offline sweep and CREATING recovery
 - generation +1 reconciliation rule
 - minimal TargetPolicy chokepoint around every existing autonomous target goal
