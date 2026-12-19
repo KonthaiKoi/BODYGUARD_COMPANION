@@ -278,13 +278,17 @@ Therefore:
   keep the record in a safe pending state and report an actionable server-side
   diagnostic. Do not treat a caught/logged vanilla SavedData write error as
   success.
-- Snapshot compaction is allowed only after writing and validating a snapshot
-  against the journal sequence it covers. Keep the prior valid snapshot and
-  journal segment until validation succeeds. Never truncate the only recovery
-  copy merely because DimensionDataStorage.save() returned.
-- Java FileChannel.force(true) and atomic-move requests are best-effort OS
-  durability mechanisms, not a mathematical guarantee against power loss,
-  controller caches or filesystem failure. No exactly-once claim is made
+- Journal compaction uses a separate mod-owned snapshot file, not the vanilla
+  SavedData cache. Write it to a temporary file, force the file channel, validate
+  checksum/schema/covered sequence, then request an atomic replacement. If the
+  filesystem does not support the required atomic move, retain the journal and
+  report that compaction was skipped. Keep the prior valid snapshot and journal
+  segment until validation succeeds. Never truncate the only recovery copy
+  merely because DimensionDataStorage.save() returned.
+- Java FileChannel.force(true), atomic-move requests and parent-directory
+  metadata flushing are platform-dependent best-effort durability mechanisms,
+  not a mathematical guarantee against power loss, controller caches or
+  filesystem failure. No exactly-once claim is made
   across the journal, SavedData, entity and chunk files.
 - On startup, load the last validated snapshot, replay complete journal records
   in sequence, then reconcile entity projections. Ambiguous death/drop outcomes
