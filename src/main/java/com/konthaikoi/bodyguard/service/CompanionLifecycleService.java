@@ -48,6 +48,16 @@ public final class CompanionLifecycleService {
         return companion;
     }
 
+    public static CompanionMode getModeForOwner(ServerPlayer owner) {
+        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
+        for (CompanionProfile profile : savedData.getProfiles()) {
+            if (owner.getUUID().equals(profile.getOwnerId())) {
+                return profile.getMode();
+            }
+        }
+        return null;
+    }
+
     /** Changes the owner's companion mode and updates its loaded entity when available. */
     public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
         CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
