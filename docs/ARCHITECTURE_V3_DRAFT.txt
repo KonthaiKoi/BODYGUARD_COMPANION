@@ -842,18 +842,25 @@ decisions, not claims that the corresponding systems are implemented.
 These are not product preference questions and must be verified against the
 actual Forge 47.4.5 / Minecraft 1.20.1 implementation before architecture
 signoff or implementation:
-1. Exact SavedData synchronous flush mechanism and crash ordering. Confirm
-   whether the proposed write-ahead intent can be durably committed before
-   Entity insertion without unsafe internal API use.
+1. SavedData: Minecraft 1.20.1 JavaDocs expose public
+   DimensionDataStorage.save(). The implementation must confirm this exact
+   method resolves in the Forge 47.4.5 development workspace, inspect its
+   write/error behavior, and test a forced process termination immediately
+   after it returns. A successful method return is not a transaction spanning
+   SavedData and entity/chunk files; do not claim cross-file atomicity.
 2. Exact Forge hooks/event ordering for owner login/logout, respawn, dimension
    transfer, chunk load/entity join, death/drop suppression and singleplayer
-   host detection. Document event ordering and idempotency.
+   host detection. EntityJoinLevelEvent and ChunkEvent.Load may fire before
+   ChunkStatus.FULL; handlers must defer world/chunk interactions rather than
+   performing unsafe work inline. Document event ordering and idempotency.
 3. OP permission semantics at command and packet boundaries, including
    dedicated server console and integrated-server host handling.
 4. Whether a safe credential submission channel can be proven for the target
    Forge networking/authentication model. Until proven, console/env/file only.
-5. Entity equipment/loot/XP suppression behavior and interaction with other
-   mods' drop listeners. A foreign drop-listener integration test is required.
+5. LivingDropsEvent is cancelable and cancellation suppresses entity drops,
+   but equipment, loot, XP, other-mod listeners and drop event ordering still
+   require an integration test. A foreign drop-listener integration test is
+   required; do not assume canceling one event proves all item-loss paths safe.
 6. Dedicated-server classloading audit: no client-only classes may be resolved
    on a dedicated server.
 7. Safe-spawn collision/hazard algorithm and loaded-chunk-only guarantee.
@@ -862,6 +869,34 @@ signoff or implementation:
 9. LEFT_BEHIND thresholds and recovery caps must be validated in gameplay tests.
 10. Schema migration fixture and process-level crash harness must be available
     before replacing legacy SavedData/entity NBT.
+
+15.11 Verified API research (documentation-level, not implementation proof)
+- Forge 1.20.1 SavedData documentation confirms that SavedData#setDirty marks
+  changed data for writing and that cross-dimension data should be attached to
+  the Overworld. It does not itself document a transaction or crash guarantee.
+- Minecraft 1.20.1 DimensionDataStorage JavaDocs list public save(); this is
+  the candidate explicit flush entry point. The exact Forge 47.4.5 workspace
+  and forced-kill durability test remain mandatory.
+- Forge 1.20.1 JavaDocs list PlayerEvent login/logout/respawn/dimension-change
+  event types. This confirms available event types, not the complete ordering
+  or crash-safe lifecycle semantics.
+- EntityJoinLevelEvent and ChunkEvent.Load both warn that callbacks may occur
+  before the chunk reaches ChunkStatus.FULL; defer interactions that require
+  a fully promoted chunk.
+- LivingDropsEvent is cancelable; cancellation prevents the entity from
+  dropping items. This is only one part of the drop-suppression design.
+- Forge SimpleImpl documentation supports a channel protocol version and
+  client/server compatibility predicates. Packet handlers must still validate
+  every request server-side; protocol matching is not authorization.
+
+Documentation references:
+- https://docs.minecraftforge.net/en/1.20.1/datastorage/saveddata/
+- https://lexxie.dev/forge/1.20.1/net/minecraft/world/level/storage/DimensionDataStorage.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/EntityJoinLevelEvent.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/level/ChunkEvent.Load.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/player/PlayerEvent.html
+- https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-latest/net/minecraftforge/event/entity/living/LivingDropsEvent.html
+- https://docs.minecraftforge.net/en/1.20.1/networking/simpleimpl/
 
 The current source audit is broader than the earlier targeted pass: every Java
 source file present in the main-branch tree at commit
