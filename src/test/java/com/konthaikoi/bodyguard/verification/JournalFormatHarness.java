@@ -1,0 +1,208 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.zip.CRC32C;
+
+/**
+ * Executable, test-only reference harness for the persistence journal envelope.
+ *
+ * This deliberately does not write production Companion state and is not the
+ * production journal implementation. It validates the binary contract and
+ * filesystem primitives so production code can later be tested against it.
+ */
+public final class JournalFormatHarness {
+    private static final byte[] MAGIC = {'B', 'G', 'C', 'J'};
+    private static final int VERSION = 1;
+    private static final int PREPARE = 1;
+    private static final int MAX_PAYLOAD = 1024 * 1024;
+    private static final int FIXED_BYTES = 64;
+
+    private JournalFormatHarness() {}
+
+    public static void main(String[] args) throws Exception {
+        testRoundTripAndCrc();
+        testTornTailBackupBeforeTruncate();
+        testCompleteRecordCrcCorruptionRejected();
+        testSequenceGapRejected();
+        testForceAndAtomicSnapshotReplacement();
+        System.out.println("JournalFormatHarness: 5 checks passed.");
+    }
+
+    private static void testRoundTripAndCrc() throws Exception {
+        byte[] payload = new byte[] {1, 2, 3, 4, 5};
+        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 7, payload);
+        Scan scan = scan(encoded);
+        check(scan.records.size() == 1, "one record decoded");
+        check(scan.records.get(0).sequence == 1, "sequence retained");
+        check(java.util.Arrays.equals(scan.records.get(0).payload, payload), "payload retained");
+        check(!scan.tornTail, "complete record is not a torn tail");
+    }
+
+    private static void testTornTailBackupBeforeTruncate() throws Exception {
+        Path dir = Files.createTempDirectory("bgc-journal-tail-");
+        Path journal = dir.resolve("segment.log");
+        byte[] first = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {9});
+        byte[] second = encode(2, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {8, 7});
+        byte[] complete = concat(first, second);
+        byte[] torn = java.util.Arrays.copyOf(complete, complete.length - 3);
+        Files.write(journal, torn);
+
+        Scan scan = scan(torn);
+        check(scan.records.size() == 1 && scan.tornTail, "partial newest tail detected");
+        Path backup = dir.resolve("segment.log.torn-tail.backup");
+        Files.copy(journal, backup);
+        check(java.util.Arrays.equals(Files.readAllBytes(backup), torn), "tail backup is byte-identical");
+        try (FileChannel channel = FileChannel.open(journal, StandardOpenOption.WRITE)) {
+            channel.truncate(scan.validBytes);
+            channel.force(true);
+        }
+        check(Files.size(journal) == first.length, "truncate occurs only after backup");
+        check(Files.size(backup) == torn.length, "backup remains preserved");
+        deleteTree(dir);
+    }
+
+    private static void testCompleteRecordCrcCorruptionRejected() throws Exception {
+        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {10, 20, 30});
+        encoded[encoded.length - 5] ^= 0x40;
+        expectFailure(() -> scan(encoded), "complete CRC mismatch must fail closed");
+    }
+
+    private static void testSequenceGapRejected() throws Exception {
+        byte[] one = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        byte[] three = encode(3, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {3});
+        expectFailure(() -> scan(concat(one, three)), "sequence gap must fail closed");
+    }
+
+    private static void testForceAndAtomicSnapshotReplacement() throws Exception {
+        Path dir = Files.createTempDirectory("bgc-journal-snapshot-");
+        Path current = dir.resolve("snapshot-current.dat");
+        Path temp = dir.resolve("snapshot-current.tmp");
+        byte[] snapshot = "BGCJ-SNAPSHOT-TEST".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            ByteBuffer buffer = ByteBuffer.wrap(snapshot);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
+        check(java.util.Arrays.equals(Files.readAllBytes(temp), snapshot), "forced temp snapshot validates");
+        try {
+            Files.move(temp, current, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            throw new AssertionError("atomic replacement is required for this CI filesystem probe", unsupported);
+        }
+        check(java.util.Arrays.equals(Files.readAllBytes(current), snapshot), "atomic replacement result validates");
+        deleteTree(dir);
+    }
+
+    private static byte[] encode(long sequence, UUID operationId, UUID companionId,
+                                 long expectedRevision, byte[] payload) throws IOException {
+        if (payload.length > MAX_PAYLOAD) throw new IllegalArgumentException("payload too large");
+        ByteArrayOutputStream bodyBytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bodyBytes)) {
+            out.write(MAGIC);
+            out.writeShort(VERSION);
+            out.writeShort(PREPARE);
+            out.writeLong(sequence);
+            writeUuid(out, operationId);
+            writeUuid(out, companionId);
+            out.writeLong(expectedRevision);
+            out.writeInt(payload.length);
+            out.write(payload);
+        }
+        byte[] body = bodyBytes.toByteArray();
+        CRC32C crc = new CRC32C();
+        crc.update(body, 0, body.length);
+        ByteArrayOutputStream full = new ByteArrayOutputStream();
+        full.write(body);
+        try (DataOutputStream out = new DataOutputStream(full)) {
+            out.writeInt((int) crc.getValue());
+        }
+        return full.toByteArray();
+    }
+
+    private static void writeUuid(DataOutputStream out, UUID id) throws IOException {
+        out.writeLong(id.getMostSignificantBits());
+        out.writeLong(id.getLeastSignificantBits());
+    }
+
+    private static Scan scan(byte[] bytes) throws IOException {
+        List<Record> records = new ArrayList<>();
+        int offset = 0;
+        long expectedSequence = 1;
+        while (offset < bytes.length) {
+            int remaining = bytes.length - offset;
+            if (remaining < 60) return new Scan(records, offset, true);
+            ByteBuffer header = ByteBuffer.wrap(bytes, offset, remaining).order(ByteOrder.BIG_ENDIAN);
+            for (byte expected : MAGIC) {
+                if (header.get() != expected) throw new IOException("bad journal magic at " + offset);
+            }
+            int version = Short.toUnsignedInt(header.getShort());
+            int type = Short.toUnsignedInt(header.getShort());
+            long sequence = header.getLong();
+            header.position(header.position() + 32); // operation UUID + companion UUID
+            header.getLong(); // expected revision
+            long payloadLength = Integer.toUnsignedLong(header.getInt());
+            if (version != VERSION || type != PREPARE) throw new IOException("unsupported record version/type");
+            if (payloadLength > MAX_PAYLOAD) throw new IOException("payload exceeds limit");
+            long totalLength = FIXED_BYTES + payloadLength;
+            if (remaining < totalLength) return new Scan(records, offset, true);
+            if (sequence != expectedSequence) throw new IOException("non-contiguous sequence");
+            int bodyLength = (int) (totalLength - 4);
+            CRC32C crc = new CRC32C();
+            crc.update(bytes, offset, bodyLength);
+            int storedCrc = ByteBuffer.wrap(bytes, offset + bodyLength, 4).order(ByteOrder.BIG_ENDIAN).getInt();
+            if ((int) crc.getValue() != storedCrc) throw new IOException("CRC32C mismatch");
+            byte[] payload = java.util.Arrays.copyOfRange(bytes, offset + 60, offset + 60 + (int) payloadLength);
+            records.add(new Record(sequence, payload));
+            offset += (int) totalLength;
+            expectedSequence++;
+        }
+        return new Scan(records, offset, false);
+    }
+
+    private static byte[] concat(byte[] a, byte[] b) {
+        byte[] joined = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, joined, a.length, b.length);
+        return joined;
+    }
+
+    private static void expectFailure(ThrowingRunnable action, String message) throws Exception {
+        try {
+            action.run();
+            throw new AssertionError(message);
+        } catch (IOException expected) {
+            // Expected fail-closed result.
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        try (var paths = Files.walk(root)) {
+            paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                try { Files.deleteIfExists(path); }
+                catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            });
+        }
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable { void run() throws Exception; }
+
+    private record Record(long sequence, byte[] payload) {}
+    private record Scan(List<Record> records, int validBytes, boolean tornTail) {}
+}
