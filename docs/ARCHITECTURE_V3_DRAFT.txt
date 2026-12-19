@@ -253,6 +253,11 @@ Short-lived cooldown timers and recent-line deduplication live in runtime
 memory only. Persist durable user settings, not cooldown/dedupe counters.
 
 5.6 Persistence authority and transaction journal
+The detailed record envelope, append/force protocol, replay, torn-tail handling,
+snapshot compaction and required crash tests are specified in
+`docs/PERSISTENCE_JOURNAL_SPEC.md`. That specification is part of V3 and
+must be implemented and tested before production lifecycle transactions.
+
 SavedData is a world snapshot/cache, not the durable commit boundary for critical
 Companion operations. Minecraft 1.20.1 decompiled source corroboration shows
 DimensionDataStorage.save() iterating cached SavedData and calling save(File).
@@ -987,7 +992,7 @@ README and the current gameplay/lifecycle specifications. This remains a
 review of the current small source tree, not proof of behavior that has not
 been implemented or tested.
 
-Technical verification matrix: see docs/V3_TECHNICAL_VERIFICATION_MATRIX.md. The matrix distinguishes documentation-level evidence, dated Forge source findings, third-party vanilla decompilation corroboration, exact-artifact gaps and runtime test requirements. It does not grant implementation signoff.
+Technical verification matrix: see docs/V3_TECHNICAL_VERIFICATION_MATRIX.md. Persistence protocol: see docs/PERSISTENCE_JOURNAL_SPEC.md. The matrix distinguishes documentation-level evidence, dated Forge source findings, third-party vanilla decompilation corroboration, exact-artifact gaps and runtime test requirements. It does not grant implementation signoff.
 
 No implementation is authorized by this draft. Architecture signoff remains
 withheld until the technical gates above are evidenced and the updated draft
