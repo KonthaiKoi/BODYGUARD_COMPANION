@@ -433,10 +433,13 @@ tested transaction.
 Only transfer from stable ACTIVE or PARKED states. Validate recipient and
 policy at offer and acceptance. At acceptance, use latest recipient-owned
 count/revision; under STRICT_SINGLE, first valid acceptance wins and later
-conflicting offers fail. Retire/park old entity, persist owner change, carry
-forward only explicitly defined Companion-owned data, then restore. No
-overwrite/merge. Previous-owner access after transfer remains an explicit
-open product decision; do not silently retain or revoke it.
+conflicting offers fail. Append and flush TRANSFER PREPARE before retiring
+the old entity. Retire/park old entity, commit owner change through the
+journal, carry forward only explicitly defined Companion-owned data, then
+restore. If commit fails, leave the record TRANSFERRING and reconcile; never
+create a second active entity. No overwrite/merge. Previous-owner access
+follows the resolved transfer default in section 15.4; do not silently
+change it.
 
 ======================================================================
 7. TARGET POLICY AND RELATIONSHIPS

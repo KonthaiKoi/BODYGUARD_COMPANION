@@ -114,14 +114,26 @@ A non-production compile-only source probe now exists at
 `src/test/java/com/konthaikoi/bodyguard/verification/ForgeApiCompileProbe.java`.
 It references the target API signatures for:
 - `DimensionDataStorage.save()`
+- `SimpleChannel` registration and `NetworkEvent.Context.enqueueWork`
+- `Level.hasChunkAt(BlockPos)` loaded-chunk query
 - `EntityJoinLevelEvent` constructor, `getLevel()` and `loadedFromDisk()`
 - Player login/logout/respawn/dimension-change event constructors and dimension accessors
+- `LivingDeathEvent` constructor and cancellability
 - `LivingDropsEvent` constructor and cancellability
 - `LivingExperienceDropEvent` constructor and XP accessors
 
 The GitHub Actions run for commit `fb51fbd1336b8e3f4f87e60c82838194cc313517` completed its **Build mod** step successfully, which includes compiling the Gradle test source set. This confirms these referenced signatures compile against the repository's configured Forge `1.20.1-47.4.5` dependency. It does not verify event dispatch ordering, persistence durability or gameplay behavior. The full workflow's dedicated-server smoke-test step was still running at the time this note was added.
 
 Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555269981
+
+The expanded probe also compiles the `LivingDeathEvent`, `SimpleChannel`,
+`NetworkEvent.Context.enqueueWork` and `Level.hasChunkAt(BlockPos)` signatures.
+GitHub Actions run #70 for commit
+`13bc06b0f24a9ef08527379fe5b61d3e750bcb82` completed successfully, confirming
+the expanded test source compiles against the configured Forge 47.4.5 dependency
+and the Dedicated Server launch smoke test passes. This still does not verify
+runtime event ordering, journal crash consistency or lifecycle correctness.
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555673022
 
 The compile probe is intentionally never invoked and contains no production gameplay logic. The latest successful workflow for commit `99ed29c004224e4ba7395813d46ad6dbba4ca144` is run #69; both the Build mod step (including test-source compilation) and Dedicated Server launch smoke test completed successfully. This confirms the compile-only probe against the configured Forge 47.4.5 dependency and a startup smoke test, not lifecycle/drop/crash correctness. Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555382481
 
