@@ -682,9 +682,11 @@ Verified build configuration:
 - .github/workflows/build.yml runs Gradle build, dedicated-server launch smoke
   test, and artifact upload.
 - GitHub Actions run #47 (commit b8303f495b9f59049ab58e1ca3266adbd62e0c3c)
-  completed successfully. Run #48 (V3 draft commit f37f64c0e50e4db546e85f1bcdce2107ac04f01a)
-  also completed successfully. The workflow runs build and dedicated-server
-  launch smoke test; this is not a full gameplay test.
+  and run #48 (V3 draft commit f37f64c0e50e4db546e85f1bcdce2107ac04f01a)
+  completed successfully. Run #51 (commit 3c41b5ff04e75f0c417e026089b463d05c56fdd5)
+  was re-checked on 2026-12-20 and completed with conclusion=success.
+  The workflow runs build and dedicated-server launch smoke test; this is
+  not a full gameplay or lifecycle correctness test.
 
 Targeted source audit independently re-fetched and verified in this pass:
 - BodyguardEntity stores companionId, ownerId, generation, mode, and
@@ -703,6 +705,23 @@ Targeted source audit independently re-fetched and verified in this pass:
 - README claims fewer modes and says combat/target policy is future work,
   despite existing target goals and modes. README is stale and must be aligned.
 - CI has no unit/GameTest invocation at present.
+- The complete current Java source tree (17 Java files) was fetched from main
+  at commit 3c41b5ff04e75f0c417e026089b463d05c56fdd5 for this review. No test
+  source files or test dependencies are present in the repository tree.
+- CompanionLifecycleEvents only reconciles mode/follow target when an entity
+  joins and a matching profile exists; it does not currently retire orphan
+  entities, perform owner-offline sweeps, or reconcile duplicate generations.
+- BodyguardEntity registers MeleeAttackGoal unconditionally. OwnerDefenseTargetGoal
+  is the only explicit target-selection goal in the inspected entity class,
+  but there is no TargetPolicy chokepoint covering target assignment, canAttack
+  and pre-damage validation. The melee goal must remain disabled/gated until
+  that chokepoint is implemented.
+- The current /bodyguard commands are owner-profile lookups; no role system,
+  packet layer, Admin UI, configuration system, inventory, death transaction,
+  auto-spawn, park/restore, or cross-dimension lifecycle exists in the current
+  Java source tree.
+- BodyguardRenderer is isolated behind Dist.CLIENT registration, but a full
+  dedicated-server classloading test/audit is still required for future code.
 
 Audit scope is targeted, not exhaustive. Re-check current source before
 implementation; files may have changed since the inspected commit. Do not
@@ -723,39 +742,137 @@ Source evidence manifest (GitHub main, re-fetched 2026-12-19):
 - src/main/java/com/konthaikoi/bodyguard/data/CompanionMode.java — FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, PASSIVE. Blob SHA: e85f62bb434c841f8918b53ea07794a775cabea1.
 
 ======================================================================
-15. OPEN CONTRACTS BEFORE SIGNOFF
+15. RESOLVED PRODUCT DEFAULTS AND TECHNICAL SIGNOFF GATES
 ======================================================================
 
-The following decisions/technical contracts remain open and must be resolved
-before implementation:
-1. Exact server admin permission model: provisional proposal is Dedicated
-   Server OP level 4 plus server-console administration; verify Forge permission
-   semantics. In singleplayer, the integrated-server host is administrator.
-2. In-game credential submission: provisional gate is singleplayer or
-   online-mode=true only; disabled for online-mode=false. Confirm exact 1.20.1
-   connection security before enabling it. External file/env remains fallback.
-3. Exact role/action matrix, especially inventory permissions for MANAGER and
-   MEMBER; member removal side effects and relationship edit rights.
-4. Whether previous owner becomes MANAGER after transfer or loses access.
-5. DropPlan ambiguity UX: player-facing wording, admin resolution choices and
-   whether possible duplication on explicit replay is accepted.
-6. Safe spawn search radius, fallback and failure handling; loaded chunk only.
-7. Confirm synchronous SavedData flush API and generation crash-skew protocol
-   against Forge 47.4.5.
-8. Server-wide vs world config ownership, defaultconfigs seeding and reload.
-9. Provider/model compatibility, timeout, billing/rate-limit UX; endpoint
-   allowlist and HTTPS validation must be tested. No arbitrary endpoint by default.
-10. Whether OP override may administer a Companion they do not own; no
-    implicit ownership is granted.
-11. LEFT_BEHIND threshold, cooldown and per-hour cap.
-12. Recovery timer semantics (offline/server-stopped time), restore vitals
-    policy (snapshot vs full heal), and dialogue audience.
-13. Owner UUID reassignment after online-mode changes/server migration, and
-    retention/cleanup for banned or removed owners.
-14. Exact Forge hooks for dimension triggers, drop suppression, chunk-load
-    sweep and singleplayer/admin detection must be verified before implementation.
+The project owner delegated remaining product choices to the architecture
+lead. The following defaults are therefore adopted for V3. They are product
+decisions, not claims that the corresponding systems are implemented.
 
-No implementation is authorized by this draft. Next step is to close the
-remaining product contracts, then obtain explicit architecture signoff.
+15.1 Server administration
+- Dedicated Server administration: OP permission level 4 and server console.
+- Integrated singleplayer: the integrated-server host is the administrator.
+- OP override may administer a Companion without becoming its owner only when
+  the server policy explicitly enables that override. Every override is audited.
+- OP status is revalidated server-side for every Admin request; revocation
+  invalidates the open Admin screen. OP never receives implicit Companion
+  membership or ownership.
+
+15.2 Credentials and AI configuration
+- Initial supported credential setup is server console, environment variable,
+  or external server-side secret file. No in-game plaintext API-key entry in
+  the first implementation.
+- P6 may add a credential UI only after the Forge connection/authentication
+  path and secret-isolation tests are verified. The key is never returned to
+  clients; only configured status and safe provider/model labels may be shown.
+- Provider/model choices are allowlisted and compatibility-tested. Arbitrary
+  endpoints remain disabled by default.
+
+15.3 Companion role/action matrix
+- OWNER: all Companion-level actions, membership/invites, transfer, policies,
+  recovery requests and inventory permissions.
+- MANAGER: routine orders, behavior settings, status and inventory inspection.
+  Inventory withdrawal/transfer is denied by default and requires an explicit
+  OWNER-granted permission. MANAGER cannot change ownership or membership.
+- MEMBER: routine approved orders, chat and status. Item handoff is allowed
+  only through explicit per-action permission; no default access to storage.
+- VIEWER: read-only status, profile and inventory view where the OWNER permits.
+- OWNER may narrow permissions further. No role can bypass server policy,
+  lifecycle state, confirmation requirements or the safe floor.
+- Removing a member immediately revokes future requests; already-running
+  operations are revalidated at their next commit boundary.
+
+15.4 Ownership transfer
+- By default, the previous owner loses Companion access after transfer.
+- The new owner may explicitly invite the previous owner as MANAGER after the
+  transfer completes. No automatic downgrade or retained access.
+- Transfer remains two-step and recipient acceptance is checked against the
+  latest ownership policy and record revision.
+
+15.5 Ambiguous death/drop resolution
+- Default recovery is no-loss-biased escrow: AMBIGUOUS snapshots are retained,
+  not automatically replayed, and visible in admin diagnostics.
+- Admin resolution choices are: confirm an observed drop and close escrow;
+  explicitly replay the escrow with a duplicate-risk warning; or retain escrow
+  unresolved. No choice silently deletes the snapshot.
+- The player-facing state must say that recovery needs administrator review;
+  never promise exactly-once delivery.
+
+15.6 Safe spawn and recovery
+- Spawn only in already-loaded chunks and only at a location validated as safe
+  for the entity's full bounding box, collision, support and hazard checks.
+- If no safe location is found within the configured search budget, remain
+  PARKED/RECOVERING and report the reason; do not force-spawn or load chunks.
+- Search radius and exact candidate ordering are tuning values to be set and
+  tested during implementation; they are not permission to load new chunks.
+
+15.7 Configuration ownership and precedence
+- Server-wide configuration owns security, provider allowlists, admin policy,
+  global limits and hard safety floors.
+- World/Companion data owns gameplay choices such as death policy, relations,
+  dialogue preferences and per-Companion behavior.
+- A world may narrow server-permitted behavior but may not weaken server
+  security floors. Secret material is never part of either synced config layer.
+- Reload behavior must be explicit: immutable security/provider settings apply
+  after validated reload; in-flight transactions retain their snapshotted
+  policy and do not change retroactively.
+
+15.8 LEFT_BEHIND recovery defaults
+- Initial default threshold: 64 blocks from the owner.
+- Initial default cooldown: 60 seconds between recovery teleports per Companion.
+- Initial default cap: 3 recovery teleports per rolling hour per Companion.
+- These are configurable server/world policy values. Safe destination validation
+  is mandatory; if no safe destination exists, wait rather than teleport unsafely.
+- Teleport remains an exceptional recovery action, never routine follow movement.
+
+15.9 Recovery timer, vitals and owner identity
+- Recovery timers use server game time and pause while the server is stopped.
+- Recovery restores the last committed health, equipment and record-owned
+  inventory snapshot; it does not automatically heal to full health.
+- Owner UUID is authoritative. Name matching is never used for automatic
+  reassignment after online-mode changes or server migration.
+- UUID remapping requires an explicit administrator mapping operation with
+  confirmation and an audit entry. Banned/removed owners retain their records
+  until an administrator explicitly transfers, archives or deletes them.
+- Contextual dialogue is visible to the owner and authorized members in the
+  configured local audience; exact range and privacy controls are implementation
+  tuning, with private/AI dialogue disabled from public broadcast by default.
+
+15.10 Technical signoff gates (still unresolved)
+These are not product preference questions and must be verified against the
+actual Forge 47.4.5 / Minecraft 1.20.1 implementation before architecture
+signoff or implementation:
+1. Exact SavedData synchronous flush mechanism and crash ordering. Confirm
+   whether the proposed write-ahead intent can be durably committed before
+   Entity insertion without unsafe internal API use.
+2. Exact Forge hooks/event ordering for owner login/logout, respawn, dimension
+   transfer, chunk load/entity join, death/drop suppression and singleplayer
+   host detection. Document event ordering and idempotency.
+3. OP permission semantics at command and packet boundaries, including
+   dedicated server console and integrated-server host handling.
+4. Whether a safe credential submission channel can be proven for the target
+   Forge networking/authentication model. Until proven, console/env/file only.
+5. Entity equipment/loot/XP suppression behavior and interaction with other
+   mods' drop listeners. A foreign drop-listener integration test is required.
+6. Dedicated-server classloading audit: no client-only classes may be resolved
+   on a dedicated server.
+7. Safe-spawn collision/hazard algorithm and loaded-chunk-only guarantee.
+8. Provider/model compatibility, timeouts, rate limits, cost limits, endpoint
+   validation and redirect/DNS-rebinding defenses.
+9. LEFT_BEHIND thresholds and recovery caps must be validated in gameplay tests.
+10. Schema migration fixture and process-level crash harness must be available
+    before replacing legacy SavedData/entity NBT.
+
+The current source audit is broader than the earlier targeted pass: every Java
+source file present in the main-branch tree at commit
+3c41b5ff04e75f0c417e026089b463d05c56fdd5 was fetched and reviewed, together
+with build.gradle, gradle.properties, settings.gradle, mods.toml, build.yml,
+README and the current gameplay/lifecycle specifications. This remains a
+review of the current small source tree, not proof of behavior that has not
+been implemented or tested.
+
+No implementation is authorized by this draft. Architecture signoff remains
+withheld until the technical gates above are evidenced and the updated draft
+receives final review.
 
 END OF ARCHITECTURE V3 DRAFT
