@@ -35,7 +35,7 @@ jobs:
           log_path = "server-smoke.log"
           os.makedirs("run", exist_ok=True)
           with open("run/eula.txt", "w", encoding="utf-8") as eula:
-              eula.write("eula=true\\n")
+              eula.write("eula=true\n")
 
           with open(log_path, "w", encoding="utf-8") as log:
               process = subprocess.Popen(
