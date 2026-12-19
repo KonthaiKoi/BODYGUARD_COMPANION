@@ -52,7 +52,7 @@ Current reference harness coverage:
 - reject a sequence gap;
 - reject invalid magic;
 - reject payloads larger than 1 MiB;
-- force a temporary snapshot and verify atomic replacement on the CI filesystem.
+- accept an empty journal and reject neither an exact complete-record boundary nor a valid zero-length payload;\n- detect a first-record truncation at every byte boundary, including the payload and checksum;\n- accept a payload at the exact 1 MiB limit;\n- reject unsupported envelope versions and record types;\n- run 128 fixed-seed payload-bit mutations and require CRC32C rejection;\n- force a temporary snapshot and verify atomic replacement on the CI filesystem.
 
 Additional tests required before this stage is complete:
 - empty journal and exact-boundary record;
@@ -63,7 +63,7 @@ Additional tests required before this stage is complete:
 - unsupported format version and unknown mandatory record type;
 - duplicate operation ID with identical phase/payload versus conflicting phase/payload;
 - integer overflow and malformed length values;
-- random/fuzzed byte streams must fail closed without unbounded allocation or crash.
+- broader property-based/random byte-stream fuzzing must fail closed without unbounded allocation or crash.
 
 **Pass:** every malformed complete record fails closed; only a partial final record in the newest segment is eligible for backup-and-truncate; no parser path allocates beyond configured limits.
 
@@ -156,7 +156,7 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 ## 6. CI and platform strategy
 
 - Keep the fast pure-Java harness in the normal Gradle `check` task.
-- Run fuzz/property tests in a separate bounded CI task with fixed seeds and execution limits.
+- Keep the current 128-case deterministic mutation probe bounded in the normal harness; add broader property-based fuzzing as a separate task with fixed seeds and execution limits.
 - Run process-crash tests in a dedicated integration workflow using only temporary saves.
 - Run Linux filesystem tests on every relevant change; run Windows tests before signoff and for storage-layer changes.
 - Do not interpret a Linux atomic-move success as proof of Windows behavior.
@@ -164,7 +164,7 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 
 ## 7. Current gaps
 
-The existing `JournalFormatHarness` is a reference implementation and currently supports only a single-record envelope model with PREPARE type. It does not yet implement the production segment header, all record types, operation replay rules, a production storage abstraction, injected I/O failures, Minecraft server integration, or process-kill recovery.
+The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, injected I/O failures, Minecraft server integration, or process-kill recovery. Its seeded mutation probe changes payload bytes only; it is not a general-purpose fuzzing framework.
 
 The current CI Dedicated Server step proves only that Forge reaches its ready marker. It does not exercise journal recovery. These gaps must remain visible in the verification matrix until corresponding tests exist and pass.
 

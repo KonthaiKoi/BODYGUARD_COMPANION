@@ -40,7 +40,7 @@ public final class JournalFormatHarness {
         testSequenceGapRejected();
         testInvalidMagicRejected();
         testOversizedPayloadRejected();
-        testEmptyJournalAndEveryPartialHeaderBoundary();
+        testEmptyJournalAndEveryPartialRecordBoundary();
         testZeroAndMaximumPayload();
         testUnsupportedVersionAndTypeRejected();
         testDeterministicChecksumMutationFuzz();
@@ -110,11 +110,11 @@ public final class JournalFormatHarness {
         expectFailure(() -> scan(encoded), "oversized payload must fail closed");
     }
 
-    private static void testEmptyJournalAndEveryPartialHeaderBoundary() throws Exception {
+    private static void testEmptyJournalAndEveryPartialRecordBoundary() throws Exception {
         Scan empty = scan(new byte[0]);
         check(empty.records.isEmpty() && !empty.tornTail, "empty journal is valid");
 
-        byte[] complete = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[0]);
+        byte[] complete = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[16]);
         for (int cut = 1; cut < complete.length; cut++) {
             byte[] prefix = java.util.Arrays.copyOf(complete, cut);
             Scan partial = scan(prefix);
