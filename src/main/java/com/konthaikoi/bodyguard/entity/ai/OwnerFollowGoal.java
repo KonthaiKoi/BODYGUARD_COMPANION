@@ -31,6 +31,7 @@ public final class OwnerFollowGoal extends Goal {
     public boolean canUse() {
         owner = findOwner();
         if (companion.getMode() != CompanionMode.FOLLOW_OWNER
+                && companion.getMode() != CompanionMode.FOLLOW_PLAYER
                 && companion.getMode() != CompanionMode.PASSIVE) {
             return false;
         }
@@ -42,6 +43,7 @@ public final class OwnerFollowGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         if ((companion.getMode() != CompanionMode.FOLLOW_OWNER
+                && companion.getMode() != CompanionMode.FOLLOW_PLAYER
                 && companion.getMode() != CompanionMode.PASSIVE)
                 || owner == null || !owner.isAlive() || owner.isSpectator()) {
             return false;
@@ -83,12 +85,13 @@ public final class OwnerFollowGoal extends Goal {
     }
 
     private Player findOwner() {
-        UUID ownerId = companion.getOwnerId();
-        if (ownerId == null || !(companion.level() instanceof ServerLevel serverLevel)) {
+        UUID targetId = companion.getMode() == CompanionMode.FOLLOW_PLAYER
+                ? companion.getFollowTargetId() : companion.getOwnerId();
+        if (targetId == null || !(companion.level() instanceof ServerLevel serverLevel)) {
             return null;
         }
 
-        Player player = serverLevel.getPlayerByUUID(ownerId);
+        Player player = serverLevel.getPlayerByUUID(targetId);
         if (player == null || !player.isAlive() || player.isSpectator()) {
             return null;
         }
