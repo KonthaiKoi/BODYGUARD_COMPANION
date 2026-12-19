@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
+import com.konthaikoi.bodyguard.data.CompanionMode;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -12,6 +13,7 @@ public class BodyguardEntity extends PathfinderMob {
     private UUID companionId;
     private UUID ownerId;
     private long entityGeneration;
+    private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -37,12 +39,24 @@ public class BodyguardEntity extends PathfinderMob {
         return entityGeneration;
     }
 
+    public CompanionMode getMode() {
+        return mode;
+    }
+
+    public void setMode(CompanionMode mode) {
+        this.mode = mode == null ? CompanionMode.FOLLOW_OWNER : mode;
+        if (this.mode == CompanionMode.STAY_GUARD) {
+            this.getNavigation().stop();
+        }
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (companionId != null) tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
+        tag.putString("CompanionMode", mode.name());
     }
 
     @Override
@@ -51,5 +65,10 @@ public class BodyguardEntity extends PathfinderMob {
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         ownerId = tag.hasUUID("OwnerId") ? tag.getUUID("OwnerId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
+        try {
+            mode = CompanionMode.valueOf(tag.getString("CompanionMode"));
+        } catch (IllegalArgumentException ignored) {
+            mode = CompanionMode.FOLLOW_OWNER;
+        }
     }
 }
