@@ -71,13 +71,14 @@ Never silently overwrite, merge, or delete an existing record. Check the
 selected policy at both offer and acceptance time.
 
 D5 — PLAYER RELATIONSHIPS
-Player dispositions are configurable per player UUID. Friendship is social
-classification only and does not grant access, inventory rights, or ownership.
+Player dispositions are configurable per player UUID using FRIENDLY, NEUTRAL
+and HOSTILE values. Friendship is social classification only and does not
+grant access, inventory rights, or ownership.
 
 D6 — MOB / ENTITY DISPOSITIONS
-Entity types can be configured FRIENDLY, IGNORED, or HOSTILE. Classification
-is separate from engagement permission. Unknown/neutral entities do not
-trigger autonomous hostile behavior by default.
+Entity types use FRIENDLY, IGNORED, HOSTILE or UNKNOWN dispositions.
+Classification is separate from engagement permission. UNKNOWN/neutral
+entities do not trigger autonomous hostile behavior by default.
 
 D7 — CONTEXTUAL DIALOGUE
 Companion may speak occasional contextual/random lines using authored pools,
@@ -448,6 +449,9 @@ Tabs:
 - Relationships
 - Dialogue / Chat
 
+The Inventory menu/container applies only to the Inventory & Food tab; other
+tabs are ordinary screens, not separate inventory containers.
+
 Buttons reflect the user's role, but server-side authorization remains final.
 Show clear disabled reasons and server-confirmed state. STOP remains prominent
 and has priority over routine tasks. This GUI cannot display or edit API keys
@@ -665,6 +669,11 @@ integrity and TargetPolicy prerequisites must not be bypassed for convenience.
 14. REPOSITORY AUDIT NOTES AND KNOWN GAPS
 ======================================================================
 
+The following audit was re-fetched from GitHub main at architecture revision
+commit b95da1f4654732d3d021d77fb83ee1fdbf862b4d on 2026-12-19. File blob
+SHAs and line anchors are listed in the source evidence manifest below. This
+is a targeted audit, not an exhaustive review; re-check if files change.
+
 Verified build configuration:
 - build.gradle uses ForgeGradle 6 and Java toolchain 17.
 - mods.toml declares Forge and Minecraft dependencies on BOTH sides.
@@ -700,15 +709,16 @@ implementation; files may have changed since the inspected commit. Do not
 infer absence of functionality from uninspected files.
 
 
-Source evidence manifest (GitHub main, re-fetched 2026-12-19):
-- build.gradle — ForgeGradle 6 plugin range and Java 17 toolchain. Blob SHA: 7da89b1a3e725a9fe97befe780e1da3ec526e390.
-- src/main/resources/META-INF/mods.toml — Forge and Minecraft dependencies declare side=BOTH. Blob SHA: 69c8290e3618f13213c8fde7107485910e4a9dbe.
-- .github/workflows/build.yml — Gradle build, Dedicated Server launch smoke test and artifact upload; no JUnit/GameTest task. Blob SHA: 7925edc14f2a827273227f4ba408e4b307ba8365.
-- src/main/java/com/konthaikoi/bodyguard/entity/BodyguardEntity.java — NBT saves CompanionId, OwnerId, EntityGeneration, CompanionMode, FollowTargetId; registers MeleeAttackGoal and OwnerDefenseTargetGoal. Blob SHA: 65d406c9a5210d7c3f2a7e3c31623d2d7d8781bc.
-- src/main/java/com/konthaikoi/bodyguard/service/CompanionLifecycleService.java — createForOwner adds entity before putProfile; owner uniqueness loop; mode/follow target update both profile and entity. Blob SHA: cb7274e236638d8b7ea98c691be5fbebeefaa06b.
-- src/main/java/com/konthaikoi/bodyguard/data/CompanionProfile.java — profile contains owner, generation, active entity, revive time, mode and follow target. Blob SHA: 56bd0d1e18e9821445f02670aae52fec1d2bce88.
-- src/main/java/com/konthaikoi/bodyguard/data/CompanionSavedData.java — map keyed by companion UUID; exposes profile collection; SavedData persistence. Blob SHA: dce83be6a5d67904af24fe38c88174807b3386a6.
-- src/main/java/com/konthaikoi/bodyguard/entity/ai/OwnerDefenseTargetGoal.java — NearestAttackableTargetGoal<Monster>; filter checks Monster targeting owner. Blob SHA: 3e03e0bfa3b6a42550d1eb26ed2fac2cc1e4b5f8.
+Source evidence manifest (GitHub main at architecture revision commit
+b95da1f4654732d3d021d77fb83ee1fdbf862b4d, re-fetched 2026-12-19):
+- build.gradle — ForgeGradle 6 plugin range (line 4) and Java 17 toolchain (line 14). Blob SHA: 7da89b1a3e725a9fe97befe780e1da3ec526e390.
+- src/main/resources/META-INF/mods.toml — Forge and Minecraft dependencies declare side=BOTH (lines 17 and 24). Blob SHA: 69c8290e3618f13213c8fde7107485910e4a9dbe.
+- .github/workflows/build.yml — Gradle build, Dedicated Server launch smoke test and artifact upload (build line 29, smoke test line 30); no JUnit/GameTest task. Blob SHA: 7925edc14f2a827273227f4ba408e4b307ba8365.
+- src/main/java/com/konthaikoi/bodyguard/entity/BodyguardEntity.java — NBT saves CompanionId, OwnerId, EntityGeneration, CompanionMode, FollowTargetId; registers MeleeAttackGoal and OwnerDefenseTargetGoal (line 29); NBT write starts line 72. Blob SHA: 65d406c9a5210d7c3f2a7e3c31623d2d7d8781bc.
+- src/main/java/com/konthaikoi/bodyguard/service/CompanionLifecycleService.java — createForOwner begins line 21; entity insertion line 43 precedes profile save line 47; owner uniqueness loop and duplicated updates are in this method. Blob SHA: cb7274e236638d8b7ea98c691be5fbebeefaa06b.
+- src/main/java/com/konthaikoi/bodyguard/data/CompanionProfile.java — profile fields and save/load methods are in this class. Blob SHA: 56bd0d1e18e9821445f02670aae52fec1d2bce88.
+- src/main/java/com/konthaikoi/bodyguard/data/CompanionSavedData.java — map keyed by companion UUID (line 16); putProfile marks SavedData dirty (line 31). Blob SHA: dce83be6a5d67904af24fe38c88174807b3386a6.
+- src/main/java/com/konthaikoi/bodyguard/entity/ai/OwnerDefenseTargetGoal.java — NearestAttackableTargetGoal<Monster>; filter checks Monster targeting owner (line 39). Blob SHA: 3e03e0bfa3b6a42550d1eb26ed2fac2cc1e4b5f8.
 - src/main/java/com/konthaikoi/bodyguard/entity/ai/OwnerFollowGoal.java — same-dimension ServerLevel player lookup; no dimension teleport. Blob SHA: afdc70f546c4317938b39890e4738fc77eb09429.
 - src/main/java/com/konthaikoi/bodyguard/entity/ai/CompanionWanderGoal.java — WANDER-gated random stroll goal. Blob SHA: fef97e0b2df8ca4346becf673a4fb7c5ac6b0517.
 - src/main/java/com/konthaikoi/bodyguard/data/CompanionMode.java — FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, PASSIVE. Blob SHA: e85f62bb434c841f8918b53ea07794a775cabea1.
