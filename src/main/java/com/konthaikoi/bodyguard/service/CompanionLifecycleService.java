@@ -58,6 +58,34 @@ public final class CompanionLifecycleService {
         return null;
     }
 
+    /** Assigns an online player as the companion's follow target. */
+    public static boolean setFollowTargetForOwner(ServerPlayer owner, ServerPlayer target) {
+        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
+        for (CompanionProfile profile : savedData.getProfiles()) {
+            if (!owner.getUUID().equals(profile.getOwnerId())) {
+                continue;
+            }
+
+            profile.setFollowTargetId(target.getUUID());
+            profile.setMode(CompanionMode.FOLLOW_PLAYER);
+            savedData.putProfile(profile);
+
+            UUID activeEntityId = profile.getActiveEntityId();
+            if (activeEntityId != null) {
+                for (ServerLevel level : owner.getServer().getAllLevels()) {
+                    Entity entity = level.getEntity(activeEntityId);
+                    if (entity instanceof BodyguardEntity companion) {
+                        companion.setFollowTargetId(target.getUUID());
+                        companion.setMode(CompanionMode.FOLLOW_PLAYER);
+                        break;
+                    }
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     /** Changes the owner's companion mode and updates its loaded entity when available. */
     public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
         CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
