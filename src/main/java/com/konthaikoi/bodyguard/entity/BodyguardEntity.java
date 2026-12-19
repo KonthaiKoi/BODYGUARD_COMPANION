@@ -18,6 +18,7 @@ public class BodyguardEntity extends PathfinderMob {
     private UUID ownerId;
     private long entityGeneration;
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
+    private UUID followTargetId;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -51,6 +52,14 @@ public class BodyguardEntity extends PathfinderMob {
         return mode;
     }
 
+    public UUID getFollowTargetId() {
+        return followTargetId;
+    }
+
+    public void setFollowTargetId(UUID followTargetId) {
+        this.followTargetId = followTargetId;
+    }
+
     public void setMode(CompanionMode mode) {
         this.mode = mode == null ? CompanionMode.FOLLOW_OWNER : mode;
         this.getNavigation().stop();
@@ -66,6 +75,7 @@ public class BodyguardEntity extends PathfinderMob {
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
         tag.putString("CompanionMode", mode.name());
+        if (followTargetId != null) tag.putUUID("FollowTargetId", followTargetId);
     }
 
     @Override
@@ -79,5 +89,7 @@ public class BodyguardEntity extends PathfinderMob {
         } catch (IllegalArgumentException ignored) {
             mode = CompanionMode.FOLLOW_OWNER;
         }
+        followTargetId = tag.hasUUID("FollowTargetId")
+                ? tag.getUUID("FollowTargetId") : null;
     }
 }
