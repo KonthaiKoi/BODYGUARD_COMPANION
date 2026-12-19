@@ -74,6 +74,35 @@ Dated source references:
 - Full dedicated-server classloading behavior of this mod.
 - Runtime behavior under forced termination, filesystem errors, other-mod listeners, and multi-dimension lifecycle races.
 
+
+## Persistence implementation finding (decompiled Minecraft 1.20.1 corroboration)
+
+Two independent public decompiled Minecraft 1.20.1 source mirrors were inspected for the vanilla persistence classes. These are corroborating decompilations, not the official Mojang server artifact or a byte-for-byte Forge 47.4.5 source bundle; exact-target verification remains required.
+
+Observed implementation pattern in both mirrors:
+
+1. `DimensionDataStorage.save()` iterates its cached SavedData entries and calls each entry's `save(file)`.
+2. `SavedData.save(File)` checks `isDirty()`, serializes the CompoundTag, calls `NbtIo.writeCompressed(..., file)`, catches/logs `IOException`, and then calls `setDirty(false)` after the catch.
+3. `NbtIo.writeCompressed(CompoundTag, File)` opens a `FileOutputStream(file)` directly and writes gzip-compressed NBT to that stream. The inspected implementation does not use a temporary file plus atomic rename, and no explicit `FileDescriptor.sync()` / `FileChannel.force()` appears in this write path.
+
+**Architectural consequence:** a normal return from `DimensionDataStorage.save()` is not a durable-commit acknowledgment. A write IOException can be logged and the SavedData dirty flag can still be cleared, so the normal dirty-save mechanism may not retry that record. Direct-to-target-file output also does not establish crash-safe atomic replacement. Do not use SavedData save completion as the write-ahead-log commit point for Companion lifecycle, transfer, inventory escrow or death recovery.
+
+### Revised persistence rule
+
+- SavedData is suitable as a compact, rebuildable world snapshot/cache for Companion records, but is not the sole transaction journal.
+- Critical lifecycle/transfer/death/escrow state transitions require a dedicated, versioned journal owned by the mod, with sequence numbers, checksums, explicit write/flush error handling, replay rules and conservative handling of truncated/corrupt tail records.
+- A journal flush must report success/failure to the transaction coordinator. If it fails, do not perform the corresponding irreversible entity/drop/transfer side effect; remain in a safe pending state and surface an admin diagnostic.
+- Snapshot compaction is allowed only after a snapshot has been written and independently validated. Never truncate the only recoverable journal copy merely because vanilla SavedData.save() returned.
+- This improves recoverability but still does not create an atomic transaction across journal, SavedData, entity and chunk files. Keep AMBIGUOUS/escrow recovery and crash-injection tests.
+
+Corroborating source mirrors:
+- [Minecraft 1.20.1 DimensionDataStorage.java](https://github.com/Blackjack200/minecraft_client_1_20_1/blob/c129e3e3e6ca89a731d4cfc35bb606c6bd2cae2c/net/minecraft/world/level/storage/DimensionDataStorage.java)
+- [Minecraft 1.20.1 SavedData.java](https://github.com/Blackjack200/minecraft_client_1_20_1/blob/c129e3e3e6ca89a731d4cfc35bb606c6bd2cae2c/net/minecraft/world/level/saveddata/SavedData.java)
+- [Minecraft 1.20.1 NbtIo.java](https://github.com/Blackjack200/minecraft_client_1_20_1/blob/c129e3e3e6ca89a731d4cfc35bb606c6bd2cae2c/net/minecraft/nbt/NbtIo.java)
+- [Independent 1.20.1 DimensionDataStorage.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/world/level/storage/DimensionDataStorage.java)
+- [Independent 1.20.1 SavedData.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/world/level/saveddata/SavedData.java)
+- [Independent 1.20.1 NbtIo.java mirror](https://github.com/0xFruzz/Extazyy/1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/nbt/NbtIo.java)
+
 ## Source and evidence limits
 
 1. The repository baseline above is the exact main-branch commit inspected for this matrix. The source audit found a small existing implementation, not the proposed full Companion system.
