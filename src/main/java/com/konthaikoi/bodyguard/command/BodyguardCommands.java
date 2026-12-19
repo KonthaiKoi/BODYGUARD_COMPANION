@@ -40,7 +40,13 @@ public final class BodyguardCommands {
                                                 CompanionMode.FOLLOW_OWNER)))
                                 .then(Commands.literal("stay")
                                         .executes(context -> setMode(context.getSource(),
-                                                CompanionMode.STAY_GUARD))))
+                                                CompanionMode.STAY_GUARD)))
+                                .then(Commands.literal("wander")
+                                        .executes(context -> setMode(context.getSource(),
+                                                CompanionMode.WANDER)))
+                                .then(Commands.literal("passive")
+                                        .executes(context -> setMode(context.getSource(),
+                                                CompanionMode.PASSIVE))))
                         .then(Commands.literal("status")
                                 .executes(context -> {
                                     var player = context.getSource().getPlayerOrException();
@@ -50,8 +56,7 @@ public final class BodyguardCommands {
                                                 "You do not have a companion yet. Use /bodyguard summon."));
                                         return 0;
                                     }
-                                    String readable = mode == CompanionMode.FOLLOW_OWNER
-                                            ? "FOLLOW_OWNER" : "STAY_GUARD";
+                                    String readable = mode.name();
                                     context.getSource().sendSuccess(
                                             () -> Component.literal("Bodyguard mode: " + readable), false);
                                     return 1;
@@ -67,7 +72,7 @@ public final class BodyguardCommands {
             return 0;
         }
 
-        String readable = mode == CompanionMode.FOLLOW_OWNER ? "FOLLOW_OWNER" : "STAY_GUARD";
+        String readable = mode.name();
         source.sendSuccess(() -> Component.literal("Bodyguard mode changed to " + readable + "."), false);
         return 1;
     }
