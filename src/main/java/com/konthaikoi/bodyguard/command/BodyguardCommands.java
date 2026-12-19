@@ -5,6 +5,8 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -38,6 +40,11 @@ public final class BodyguardCommands {
                                 .then(Commands.literal("follow")
                                         .executes(context -> setMode(context.getSource(),
                                                 CompanionMode.FOLLOW_OWNER)))
+                                .then(Commands.literal("follow_player")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(context -> setFollowTarget(
+                                                        context.getSource(),
+                                                        EntityArgument.getPlayer(context, "player")))))
                                 .then(Commands.literal("stay")
                                         .executes(context -> setMode(context.getSource(),
                                                 CompanionMode.STAY_GUARD)))
@@ -61,6 +68,19 @@ public final class BodyguardCommands {
                                             () -> Component.literal("Bodyguard mode: " + readable), false);
                                     return 1;
                                 })));
+    }
+
+    private static int setFollowTarget(net.minecraft.commands.CommandSourceStack source,
+                                       ServerPlayer target) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer owner = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setFollowTargetForOwner(owner, target)) {
+            source.sendFailure(Component.literal(
+                    "You do not have a companion yet. Use /bodyguard summon."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(
+                "Bodyguard will follow " + target.getGameProfile().getName() + "."), false);
+        return 1;
     }
 
     private static int setMode(net.minecraft.commands.CommandSourceStack source,
