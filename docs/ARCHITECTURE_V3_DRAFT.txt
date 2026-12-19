@@ -886,15 +886,25 @@ signoff or implementation:
   work through NetworkEvent.Context#enqueueWork. The documentation explicitly
   warns against trusting client positions that can force chunk loads; validate
   loaded-chunk access (Level#hasChunkAt) and all packet inputs server-side.
+- Forge PlayerEvent JavaDocs confirm PlayerLoggedInEvent,
+  PlayerLoggedOutEvent, PlayerRespawnEvent and PlayerChangedDimensionEvent
+  exist on the main Forge event bus. PlayerChangedDimensionEvent exposes
+  from/to dimensions. Their existence does not prove that one hook alone
+  covers every teleport or crash window; use a shared idempotent lifecycle
+  service and test portal, End return, respawn, logout and server-stop cases.
+- EntityJoinLevelEvent fires when an entity is added to a Level, is cancellable,
+  and exposes loadedFromDisk(). Its documentation warns it may occur before
+  the underlying chunk reaches ChunkStatus.FULL; do not perform chunk-dependent
+  world interactions inline. ChunkEvent.Load has the same pre-FULL warning.
+  Defer reconciliation work until the required chunk state is available.
+- LivingDropsEvent is cancelable and cancellation prevents the entity from
+  dropping items. LivingExperienceDropEvent is a separate event for XP drops.
+  Inventory/equipment and XP suppression therefore need separate handling and
+  tests; cancellation of LivingDropsEvent alone is not a complete death policy.
 - Forge event documentation confirms event-bus registration patterns, but
   documentation alone does not establish the exact event ordering needed for
   park/restore, death, cross-dimension transfer, or duplicate reconciliation.
   Those orderings remain source/API and integration-test gates.
-- EntityJoinLevelEvent and ChunkEvent.Load callbacks may occur before the chunk
-  reaches ChunkStatus.FULL; defer operations requiring a fully promoted chunk.
-- LivingDropsEvent is cancelable; cancellation prevents the entity from
-  dropping items. This is only one part of the drop-suppression design and
-  must be tested against other event listeners and vanilla equipment/XP paths.
 
 Documentation references:
 - https://docs.minecraftforge.net/en/1.20.1/datastorage/saveddata/
@@ -905,6 +915,11 @@ Documentation references:
 - https://mcstreetguy.github.io/ForgeJavaDocs/1.20.1-latest/net/minecraftforge/event/entity/living/LivingDropsEvent.html
 - https://docs.minecraftforge.net/en/1.20.1/networking/simpleimpl/
 - https://docs.minecraftforge.net/en/1.20.1/concepts/events/
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/player/PlayerEvent.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/EntityJoinLevelEvent.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/level/ChunkEvent.Load.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/living/LivingDropsEvent.html
+- https://lexxie.dev/forge/1.20.1/net/minecraftforge/event/entity/living/LivingExperienceDropEvent.html
 
 The current source audit is broader than the earlier targeted pass: every Java
 source file present in the main-branch tree at commit
