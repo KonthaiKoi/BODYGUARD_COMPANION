@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.command;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
+import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import net.minecraft.commands.Commands;
@@ -9,7 +10,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Minimal server command entry point for testing the companion lifecycle. */
+/** Server-authoritative commands for the owner's companion. */
 @Mod.EventBusSubscriber(modid = BodyguardCompanion.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BodyguardCommands {
     private BodyguardCommands() {}
@@ -32,6 +33,42 @@ public final class BodyguardCommands {
                                             () -> Component.literal("Your Bodyguard Companion has arrived."),
                                             false);
                                     return 1;
+                                }))
+                        .then(Commands.literal("mode")
+                                .then(Commands.literal("follow")
+                                        .executes(context -> setMode(context.getSource(),
+                                                CompanionMode.FOLLOW_OWNER)))
+                                .then(Commands.literal("stay")
+                                        .executes(context -> setMode(context.getSource(),
+                                                CompanionMode.STAY_GUARD))))
+                        .then(Commands.literal("status")
+                                .executes(context -> {
+                                    var player = context.getSource().getPlayerOrException();
+                                    CompanionMode mode = CompanionLifecycleService.getModeForOwner(player);
+                                    if (mode == null) {
+                                        context.getSource().sendFailure(Component.literal(
+                                                "You do not have a companion yet. Use /bodyguard summon."));
+                                        return 0;
+                                    }
+                                    String readable = mode == CompanionMode.FOLLOW_OWNER
+                                            ? "FOLLOW_OWNER" : "STAY_GUARD";
+                                    context.getSource().sendSuccess(
+                                            () -> Component.literal("Bodyguard mode: " + readable), false);
+                                    return 1;
                                 })));
+    }
+
+    private static int setMode(net.minecraft.commands.CommandSourceStack source,
+                               CompanionMode mode) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setModeForOwner(player, mode)) {
+            source.sendFailure(Component.literal(
+                    "You do not have a companion yet. Use /bodyguard summon."));
+            return 0;
+        }
+
+        String readable = mode == CompanionMode.FOLLOW_OWNER ? "FOLLOW_OWNER" : "STAY_GUARD";
+        source.sendSuccess(() -> Component.literal("Bodyguard mode changed to " + readable + "."), false);
+        return 1;
     }
 }
