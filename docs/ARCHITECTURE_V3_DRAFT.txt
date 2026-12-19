@@ -929,6 +929,8 @@ README and the current gameplay/lifecycle specifications. This remains a
 review of the current small source tree, not proof of behavior that has not
 been implemented or tested.
 
+Technical verification matrix: see docs/V3_TECHNICAL_VERIFICATION_MATRIX.md. The matrix distinguishes documentation-level evidence, current-source findings, exact-target verification gaps and runtime test requirements. It does not grant implementation signoff.
+
 No implementation is authorized by this draft. Architecture signoff remains
 withheld until the technical gates above are evidenced and the updated draft
 receives final review.
