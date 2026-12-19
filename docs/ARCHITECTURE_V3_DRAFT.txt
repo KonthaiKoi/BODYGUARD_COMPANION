@@ -166,7 +166,8 @@ FORGE SERVER BRIDGE
 - command registration
 - server-thread scheduling
 - Forge entity/world adapters
-- SavedData persistence adapter
+- SavedData snapshot adapter
+- mod-owned transaction journal adapter (critical lifecycle/transfer/death escrow)
 
 DOMAIN CORE
 - CompanionRecord and versioned domain models
@@ -251,6 +252,45 @@ without explicit authorized handoff.
 Short-lived cooldown timers and recent-line deduplication live in runtime
 memory only. Persist durable user settings, not cooldown/dedupe counters.
 
+5.6 Persistence authority and transaction journal
+SavedData is a world snapshot/cache, not the durable commit boundary for critical
+Companion operations. Minecraft 1.20.1 decompiled source corroboration shows
+DimensionDataStorage.save() iterating cached SavedData and calling save(File).
+SavedData.save(File) catches/logs IOException from NbtIo.writeCompressed and
+then clears its dirty flag; the compressed writer opens the destination file
+directly. This means a normal save() return is not proof that a write succeeded,
+and this path does not establish atomic replacement or fsync durability. The
+source evidence and its limits are recorded in
+docs/V3_TECHNICAL_VERIFICATION_MATRIX.md.
+
+Therefore:
+- The mod-owned journal is authoritative for transaction-critical lifecycle,
+  transfer, inventory escrow and death/drop decisions. SavedData is a rebuildable
+  snapshot/cache for convenient world loading and queries.
+- Journal records are append-only, versioned and checksummed, with monotonically
+  increasing sequence numbers and operation IDs. A complete record is flushed
+  with an explicit success/failure result before its associated irreversible
+  world side effect is allowed.
+- A partial/truncated final record is not replayed. A checksum mismatch or
+  sequence gap quarantines the journal and requires admin diagnostics; never
+  guess the intended operation.
+- If journal write/flush fails, block the corresponding irreversible action,
+  keep the record in a safe pending state and report an actionable server-side
+  diagnostic. Do not treat a caught/logged vanilla SavedData write error as
+  success.
+- Snapshot compaction is allowed only after writing and validating a snapshot
+  against the journal sequence it covers. Keep the prior valid snapshot and
+  journal segment until validation succeeds. Never truncate the only recovery
+  copy merely because DimensionDataStorage.save() returned.
+- Java FileChannel.force(true) and atomic-move requests are best-effort OS
+  durability mechanisms, not a mathematical guarantee against power loss,
+  controller caches or filesystem failure. No exactly-once claim is made
+  across the journal, SavedData, entity and chunk files.
+- On startup, load the last validated snapshot, replay complete journal records
+  in sequence, then reconcile entity projections. Ambiguous death/drop outcomes
+  remain escrowed and are never automatically replayed.
+
+
 ======================================================================
 6. LIFECYCLE STATE MACHINE AND CRASH RECOVERY
 ======================================================================
@@ -268,11 +308,15 @@ States:
 6.1 Creation ordering
 1. Validate owner and configured ownership policy.
 2. Allocate companionUuid and operationId.
-3. Persist record in CREATING with pendingSpawn intent; synchronously flush
-   SavedData before entity insertion (confirm exact Forge 47.4.5 flush API).
+3. Append a versioned PREPARE record for CREATING/pendingSpawn to the mod-owned
+   transaction journal and require an explicit successful flush result before
+   entity insertion. Update the in-memory domain record and mark its SavedData
+   snapshot dirty; SavedData.save() is not the transaction commit point.
 4. Resolve a safe spawn in an already-loaded chunk; fail safely if none exists.
 5. Create and insert entity with companionUuid and generation = prior + 1.
-6. Persist activeEntityUuid and ACTIVE after successful insertion.
+6. Append and flush a COMMIT record for activeEntityUuid and ACTIVE after
+   successful insertion. If the journal commit fails, retire the just-inserted
+   entity where possible and leave the operation pending for reconciliation.
 7. Reconcile interrupted operations on restart.
 
 CREATING counts toward STRICT_SINGLE while pending. On the owner's next login,
@@ -280,8 +324,9 @@ resume idempotently; after a bounded timeout, expose an admin-visible rollback
 path. Do not add an entity before the intent is durably flushed.
 
 6.2 Logout / login
-Logout: persist park intent and PARKED state before retiring the entity.
-Login: reconcile record and loaded entities, resolve safe spawn, then restore
+Logout: append and flush park intent before retiring the entity; commit PARKED
+state after retirement. A failed journal write must not retire the entity.
+Login: replay journal, reconcile records and loaded entities, resolve safe spawn, then restore
 one valid entity. Never spawn solely because an entity is not found inside an
 unloaded chunk.
 
@@ -842,12 +887,15 @@ decisions, not claims that the corresponding systems are implemented.
 These are not product preference questions and must be verified against the
 actual Forge 47.4.5 / Minecraft 1.20.1 implementation before architecture
 signoff or implementation:
-1. SavedData: Minecraft 1.20.1 JavaDocs expose public
-   DimensionDataStorage.save(). The implementation must confirm this exact
-   method resolves in the Forge 47.4.5 development workspace, inspect its
-   write/error behavior, and test a forced process termination immediately
-   after it returns. A successful method return is not a transaction spanning
-   SavedData and entity/chunk files; do not claim cross-file atomicity.
+1. Persistence: dated Forge source and two independent decompiled 1.20.1
+   mirrors provide API and implementation evidence, but the decompilation is
+   not a byte-for-byte official Forge 47.4.5 artifact. Verify the resolved
+   development workspace and repeat the write-failure/forced-termination tests.
+   The architecture no longer treats DimensionDataStorage.save() as a commit
+   acknowledgment: vanilla SavedData save errors may be logged and its dirty
+   flag cleared. Implement and test the mod-owned transaction journal, validated
+   snapshot compaction, truncated-tail handling and recovery before enabling
+   lifecycle, transfer or death side effects.
 2. Exact Forge hooks/event ordering for owner login/logout, respawn, dimension
    transfer, chunk load/entity join, death/drop suppression and singleplayer
    host detection. EntityJoinLevelEvent and ChunkEvent.Load may fire before
@@ -929,7 +977,7 @@ README and the current gameplay/lifecycle specifications. This remains a
 review of the current small source tree, not proof of behavior that has not
 been implemented or tested.
 
-Technical verification matrix: see docs/V3_TECHNICAL_VERIFICATION_MATRIX.md. The matrix distinguishes documentation-level evidence, current-source findings, exact-target verification gaps and runtime test requirements. It does not grant implementation signoff.
+Technical verification matrix: see docs/V3_TECHNICAL_VERIFICATION_MATRIX.md. The matrix distinguishes documentation-level evidence, dated Forge source findings, third-party vanilla decompilation corroboration, exact-artifact gaps and runtime test requirements. It does not grant implementation signoff.
 
 No implementation is authorized by this draft. Architecture signoff remains
 withheld until the technical gates above are evidenced and the updated draft
