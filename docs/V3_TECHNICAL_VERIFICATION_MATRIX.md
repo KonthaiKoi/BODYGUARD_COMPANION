@@ -106,6 +106,24 @@ Corroborating source mirrors:
 - [Independent 1.20.1 SavedData.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/net/minecraft/world/level/saveddata/SavedData.java)
 - [Independent 1.20.1 NbtIo.java mirror](https://github.com/0xFruzz/Extazyy-1.20.1/blob/59e64d4de4bc99fb5fb5e7149b8c866abb3b2b4b/src/main/java/src/main/java/net/minecraft/nbt/NbtIo.java)
 
+
+## Repository compile probe
+
+A non-production compile-only source probe now exists at
+`src/test/java/com/konthaikoi/bodyguard/verification/ForgeApiCompileProbe.java`.
+It references the target API signatures for:
+- `DimensionDataStorage.save()`
+- `EntityJoinLevelEvent` constructor, `getLevel()` and `loadedFromDisk()`
+- Player login/logout/respawn/dimension-change event constructors and dimension accessors
+- `LivingDropsEvent` constructor and cancellability
+- `LivingExperienceDropEvent` constructor and XP accessors
+
+The GitHub Actions run for commit `fb51fbd1336b8e3f4f87e60c82838194cc313517` completed its **Build mod** step successfully, which includes compiling the Gradle test source set. This confirms these referenced signatures compile against the repository's configured Forge `1.20.1-47.4.5` dependency. It does not verify event dispatch ordering, persistence durability or gameplay behavior. The full workflow's dedicated-server smoke-test step was still running at the time this note was added.
+
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50555269981
+
+The compile probe is intentionally never invoked and contains no production gameplay logic.
+
 ## Source and evidence limits
 
 1. The repository baseline above is the exact main-branch commit inspected for this matrix. The source audit found a small existing implementation, not the proposed full Companion system.
@@ -115,4 +133,4 @@ Corroborating source mirrors:
 
 ## Current decision
 
-**Architecture signoff remains WITHHELD.** Next engineering gate is to verify the exact Forge 47.4.5 resolved API surface, then add test infrastructure and lifecycle/crash tests before implementing the broad feature set. Autonomous combat remains feature-gated until TargetPolicy is implemented and tested.
+**Architecture signoff remains WITHHELD.** Next engineering gate is runtime verification of event ordering, journal crash behavior and dedicated-server safety, then lifecycle/crash tests before implementing the broad feature set. Autonomous combat remains feature-gated until TargetPolicy is implemented and tested.
