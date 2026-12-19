@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import java.util.zip.CRC32C;
 
@@ -39,8 +40,12 @@ public final class JournalFormatHarness {
         testSequenceGapRejected();
         testInvalidMagicRejected();
         testOversizedPayloadRejected();
+        testEmptyJournalAndEveryPartialHeaderBoundary();
+        testZeroAndMaximumPayload();
+        testUnsupportedVersionAndTypeRejected();
+        testDeterministicChecksumMutationFuzz();
         testForceAndAtomicSnapshotReplacement();
-        System.out.println("JournalFormatHarness: 7 checks passed.");
+        System.out.println("JournalFormatHarness: 11 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -103,6 +108,56 @@ public final class JournalFormatHarness {
         byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
         ByteBuffer.wrap(encoded, 56, 4).order(ByteOrder.BIG_ENDIAN).putInt(MAX_PAYLOAD + 1);
         expectFailure(() -> scan(encoded), "oversized payload must fail closed");
+    }
+
+    private static void testEmptyJournalAndEveryPartialHeaderBoundary() throws Exception {
+        Scan empty = scan(new byte[0]);
+        check(empty.records.isEmpty() && !empty.tornTail, "empty journal is valid");
+
+        byte[] complete = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[0]);
+        for (int cut = 1; cut < complete.length; cut++) {
+            byte[] prefix = java.util.Arrays.copyOf(complete, cut);
+            Scan partial = scan(prefix);
+            check(partial.records.isEmpty() && partial.tornTail && partial.validBytes == 0,
+                    "partial first record detected at byte boundary " + cut);
+        }
+        check(!scan(complete).tornTail, "record is valid at exact complete boundary");
+    }
+
+    private static void testZeroAndMaximumPayload() throws Exception {
+        byte[] zeroPayload = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[0]);
+        check(scan(zeroPayload).records.get(0).payload.length == 0, "zero-length payload accepted");
+
+        byte[] maximum = new byte[MAX_PAYLOAD];
+        for (int i = 0; i < maximum.length; i++) maximum[i] = (byte) (i * 31);
+        byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 9, maximum);
+        byte[] decoded = scan(encoded).records.get(0).payload;
+        check(decoded.length == MAX_PAYLOAD, "maximum permitted payload accepted");
+        check(decoded[0] == maximum[0] && decoded[decoded.length - 1] == maximum[maximum.length - 1],
+                "maximum payload boundaries retained");
+    }
+
+    private static void testUnsupportedVersionAndTypeRejected() throws Exception {
+        byte[] badVersion = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        badVersion[5] = 2;
+        expectFailure(() -> scan(badVersion), "unsupported version must fail closed");
+
+        byte[] badType = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        badType[7] = 2;
+        expectFailure(() -> scan(badType), "unsupported record type must fail closed");
+    }
+
+    private static void testDeterministicChecksumMutationFuzz() throws Exception {
+        Random random = new Random(0xB0D1_6A4DL);
+        for (int trial = 0; trial < 128; trial++) {
+            byte[] payload = new byte[96];
+            random.nextBytes(payload);
+            byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), trial, payload);
+            int payloadOffset = 60 + random.nextInt(payload.length);
+            encoded[payloadOffset] ^= (byte) (1 + random.nextInt(255));
+            final int currentTrial = trial;
+            expectFailure(() -> scan(encoded), "mutated payload must fail CRC at trial " + currentTrial);
+        }
     }
 
     private static void testForceAndAtomicSnapshotReplacement() throws Exception {
