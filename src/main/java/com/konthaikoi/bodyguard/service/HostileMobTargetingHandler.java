@@ -31,7 +31,7 @@ public final class HostileMobTargetingHandler {
                         monster.getBoundingBox().inflate(14.0D),
                         bodyguard -> bodyguard.isAlive() && !monster.isAlliedTo(bodyguard))
                 .stream()
-                .min(Comparator.comparingDouble(monster::distanceToSqr))
+                .min(Comparator.comparingDouble(bodyguard -> monster.distanceToSqr(bodyguard)))
                 .orElse(null);
         if (nearest == null || !monster.hasLineOfSight(nearest)) return;
 
