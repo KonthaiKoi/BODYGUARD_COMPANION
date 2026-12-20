@@ -145,7 +145,7 @@ public final class BodyguardCommands {
                                 .then(Commands.literal("farm")
                                         .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.FARMING)))
                                 .then(Commands.literal("plant")
-                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.PLANTING)))
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.PLANTING))))
                         .then(Commands.literal("status")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
