@@ -66,6 +66,7 @@ public final class CompanionJournal implements AutoCloseable {
     private final Path quarantineDir;
     private final List<JournalRecord> records = new ArrayList<>();
     private final Map<OperationPhase, JournalRecord> operations = new HashMap<>();
+    private final Map<UUID, OperationState> transactionStates = new HashMap<>();
     private Path activeSegment;
     private long nextSequence;
     private boolean closed;
@@ -114,6 +115,13 @@ public final class CompanionJournal implements AutoCloseable {
             throw new IOException("Conflicting duplicate operation ID; journal is read-only");
         }
 
+        try {
+            validateTransition(type, operationId);
+        } catch (IOException invalidTransition) {
+            failed = true;
+            throw invalidTransition;
+        }
+
         byte[] encoded = encode(candidate);
         try {
             ensureActiveSegment(encoded.length);
@@ -130,6 +138,7 @@ public final class CompanionJournal implements AutoCloseable {
 
         records.add(candidate);
         operations.put(phaseKey, candidate);
+        applyTransition(type, operationId);
         nextSequence++;
         return candidate;
     }
@@ -219,8 +228,14 @@ public final class CompanionJournal implements AutoCloseable {
                         || prior.expectedRevision() != revision || !Arrays.equals(prior.payload(), payload)))
                     quarantineAndThrow(segments, "conflicting-operation-id");
                 if (prior == null) {
+                    try {
+                        validateTransition(type, operationId);
+                    } catch (IOException invalidTransition) {
+                        quarantineAndThrow(segments, "invalid-operation-phase-order");
+                    }
                     operations.put(phaseKey, record);
                     records.add(record);
+                    applyTransition(type, operationId);
                 }
                 expectedSequence++;
                 offset += (int) total;
@@ -303,13 +318,20 @@ public final class CompanionJournal implements AutoCloseable {
             if (bytes[offset + i] != knownPrefix[i]) return false;
         }
         if (remaining < 8) return true;
-        ByteBuffer actual = ByteBuffer.wrap(bytes, offset, remaining).order(ByteOrder.BIG_ENDIAN);
-        actual.position(6);
-        int type = Short.toUnsignedInt(actual.getShort());
-        if (type < 1 || type > 5) return false;
-        if (remaining >= 16) {
-            actual.position(8);
-            if (actual.getLong() != expectedSequence) return false;
+        // The type is a two-byte big-endian value. Validate a partial type
+        // prefix too, rather than treating arbitrary suffix bytes as a torn header.
+        if (remaining > 6 && bytes[offset + 6] != 0) return false;
+        if (remaining >= 8) {
+            int type = Byte.toUnsignedInt(bytes[offset + 7]);
+            if (type < 1 || type > 5) return false;
+        }
+
+        // Sequence begins at byte 8. Validate any available prefix.
+        ByteBuffer sequence = ByteBuffer.allocate(Long.BYTES).order(ByteOrder.BIG_ENDIAN);
+        sequence.putLong(expectedSequence);
+        int sequenceBytes = Math.min(Long.BYTES, Math.max(0, remaining - 8));
+        for (int i = 0; i < sequenceBytes; i++) {
+            if (bytes[offset + 8 + i] != sequence.array()[i]) return false;
         }
         return true;
     }
@@ -335,6 +357,33 @@ public final class CompanionJournal implements AutoCloseable {
         }
         throw new IOException("Journal quarantined (" + reason + "); Companion mutations are disabled. Copy: "
                 + destination);
+    }
+
+    private enum OperationState { PREPARED, TERMINAL }
+
+    private void validateTransition(RecordType type, UUID operationId) throws IOException {
+        OperationState state = transactionStates.get(operationId);
+        switch (type) {
+            case PREPARE -> {
+                if (state != null) throw new IOException("PREPARE must be the first phase for an operation");
+            }
+            case PHASE_UPDATE -> {
+                if (state != OperationState.PREPARED)
+                    throw new IOException("PHASE_UPDATE requires an unresolved PREPARE");
+            }
+            case COMMIT, ABORT, RECOVERY_RESOLUTION -> {
+                if (state != OperationState.PREPARED)
+                    throw new IOException(type + " requires an unresolved PREPARE");
+            }
+        }
+    }
+
+    private void applyTransition(RecordType type, UUID operationId) {
+        switch (type) {
+            case PREPARE -> transactionStates.put(operationId, OperationState.PREPARED);
+            case COMMIT, ABORT, RECOVERY_RESOLUTION -> transactionStates.put(operationId, OperationState.TERMINAL);
+            case PHASE_UPDATE -> { }
+        }
     }
 
     private record OperationPhase(UUID operationId, RecordType type) {}

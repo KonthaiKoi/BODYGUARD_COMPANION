@@ -19,6 +19,9 @@ public final class CompanionJournalHarness {
         tornTailIsBackedUpAndTruncated(); scenarios++;
         checksumCorruptionQuarantines(); scenarios++;
         segmentRotationKeepsSequence(); scenarios++;
+        terminalPhaseRequiresPrepare(); scenarios++;
+        secondTerminalPhaseRejected(); scenarios++;
+        offThreadAppendRejected(); scenarios++;
         System.out.println("CompanionJournalHarness: " + scenarios + " scenarios passed.");
     }
 
@@ -111,6 +114,45 @@ public final class CompanionJournalHarness {
         }
         try (CompanionJournal reopened = CompanionJournal.open(root)) {
             check(reopened.records().size() == 10, "all rotated records replay");
+        } finally { deleteTree(root); }
+    }
+
+
+    private static void terminalPhaseRequiresPrepare() throws Exception {
+        Path root = Files.createTempDirectory("bgc-journal-order-");
+        try (CompanionJournal journal = CompanionJournal.open(root)) {
+            expectFailure(() -> journal.append(CompanionJournal.RecordType.COMMIT,
+                    UUID.randomUUID(), UUID.randomUUID(), 0, new byte[0]));
+            check(journal.isReadOnly(), "invalid phase order must make journal read-only");
+        } finally { deleteTree(root); }
+    }
+
+    private static void secondTerminalPhaseRejected() throws Exception {
+        Path root = Files.createTempDirectory("bgc-journal-terminal-");
+        try (CompanionJournal journal = CompanionJournal.open(root)) {
+            UUID op = UUID.randomUUID(), companion = UUID.randomUUID();
+            journal.append(CompanionJournal.RecordType.PREPARE, op, companion, 0, new byte[] {1});
+            journal.append(CompanionJournal.RecordType.COMMIT, op, companion, 0, new byte[] {2});
+            expectFailure(() -> journal.append(CompanionJournal.RecordType.ABORT,
+                    op, companion, 0, new byte[] {3}));
+            check(journal.isReadOnly(), "terminal operation cannot transition a second time");
+        } finally { deleteTree(root); }
+    }
+
+    private static void offThreadAppendRejected() throws Exception {
+        Path root = Files.createTempDirectory("bgc-journal-thread-");
+        try (CompanionJournal journal = CompanionJournal.open(root)) {
+            final Throwable[] failure = new Throwable[1];
+            Thread worker = new Thread(() -> {
+                try {
+                    journal.append(CompanionJournal.RecordType.PREPARE, UUID.randomUUID(),
+                            UUID.randomUUID(), 0, new byte[0]);
+                } catch (Throwable error) { failure[0] = error; }
+            });
+            worker.start();
+            worker.join();
+            check(failure[0] instanceof IOException, "append must reject a non-owner thread");
+            check(journal.records().isEmpty(), "off-thread append must not write a record");
         } finally { deleteTree(root); }
     }
 
