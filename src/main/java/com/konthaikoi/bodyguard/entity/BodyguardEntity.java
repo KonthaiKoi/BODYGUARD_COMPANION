@@ -12,6 +12,8 @@ import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -52,6 +54,8 @@ public class BodyguardEntity extends PathfinderMob {
     private static final EntityDataAccessor<String> DATA_WORK_ORDER =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_MODE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_PICKUP_ITEM_ID =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
@@ -123,6 +127,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_OWNER_NAME, "");
         this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
         this.entityData.define(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
+        this.entityData.define(DATA_PICKUP_ITEM_ID, "");
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -176,6 +181,22 @@ public class BodyguardEntity extends PathfinderMob {
         }
     }
     public SimpleContainer getInventory() { return inventory; }
+    public String getPickupItemId() { return this.entityData.get(DATA_PICKUP_ITEM_ID); }
+
+    public void setPickupItemId(String itemId) {
+        String value = itemId == null ? "" : itemId.strip();
+        ResourceLocation parsed = value.isEmpty() ? null : ResourceLocation.tryParse(value);
+        this.entityData.set(DATA_PICKUP_ITEM_ID,
+                value.isEmpty() || (value.length() <= 256 && parsed != null) ? value : "");
+    }
+
+    public boolean acceptsPickupItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        String requested = getPickupItemId();
+        if (requested == null || requested.isBlank()) return true;
+        ResourceLocation actual = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return actual != null && requested.equals(actual.toString());
+    }
     public CompoundTag saveLoadout() {
         CompoundTag result = new CompoundTag();
         ListTag storedItems = new ListTag();
@@ -267,6 +288,7 @@ public class BodyguardEntity extends PathfinderMob {
         if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
         tag.putString("OwnerNameCache", getOwnerName());
         tag.putLong("EntityGeneration", entityGeneration);
+        tag.putString("PickupItemId", getPickupItemId());
         // Persist the complete GUI loadout in the entity chunk as well as
         // the owner profile, so equipment survives ordinary chunk unload/reload.
         tag.put("CompanionLoadout", saveLoadout());
@@ -277,6 +299,7 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
+        setPickupItemId(tag.getString("PickupItemId"));
         if (tag.contains("CompanionLoadout", 10)) {
             loadLoadout(tag.getCompound("CompanionLoadout"));
         } else {
