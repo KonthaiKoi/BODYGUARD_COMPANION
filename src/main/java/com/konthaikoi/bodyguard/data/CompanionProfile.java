@@ -24,6 +24,7 @@ public final class CompanionProfile {
     private String displayName = DEFAULT_DISPLAY_NAME;
     private UUID skinSourceId;
     private int followDistance = 5;
+    private int workRadius = 12;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
     private String pickupItemId = "";
     private CompoundTag loadout = new CompoundTag();
@@ -57,6 +58,7 @@ public final class CompanionProfile {
     public String getDisplayName() { return displayName; }
     public UUID getSkinSourceId() { return skinSourceId; }
     public int getFollowDistance() { return followDistance; }
+    public int getWorkRadius() { return workRadius; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
     public String getPickupItemId() { return pickupItemId; }
     public CompoundTag getLoadout() { return loadout.copy(); }
@@ -74,6 +76,10 @@ public final class CompanionProfile {
     public void setFollowDistance(int distance) {
         if (distance < 3 || distance > 12) throw new IllegalArgumentException("Follow distance must be 3..12");
         this.followDistance = distance;
+    }
+    public void setWorkRadius(int radius) {
+        if (radius < 4 || radius > 16) throw new IllegalArgumentException("Work radius must be 4..16");
+        this.workRadius = radius;
     }
 
     public void setDisplayName(String displayName) {
@@ -148,7 +154,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workOrder, pickupItemId);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -169,6 +175,7 @@ public final class CompanionProfile {
         displayName = snapshot.displayName();
         skinSourceId = snapshot.skinSourceId();
         followDistance = snapshot.followDistance();
+        workRadius = snapshot.workRadius();
         workOrder = snapshot.workOrder();
         pickupItemId = snapshot.pickupItemId();
         if (restoreBehavior) {
@@ -182,7 +189,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 6);
+        tag.putInt("SchemaVersion", 7);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -198,6 +205,7 @@ public final class CompanionProfile {
         tag.putString("DisplayName", displayName);
         if (skinSourceId != null) tag.putUUID("SkinSourceId", skinSourceId);
         tag.putInt("FollowDistance", followDistance);
+        tag.putInt("WorkRadius", workRadius);
         tag.putString("WorkOrder", workOrder.name());
         tag.putString("PickupItemId", pickupItemId);
         tag.put("Loadout", loadout.copy());
@@ -234,6 +242,8 @@ public final class CompanionProfile {
         profile.skinSourceId = tag.hasUUID("SkinSourceId") ? tag.getUUID("SkinSourceId") : null;
         int savedFollowDistance = tag.contains("FollowDistance") ? tag.getInt("FollowDistance") : 5;
         profile.followDistance = Math.max(3, Math.min(12, savedFollowDistance));
+        int savedWorkRadius = tag.contains("WorkRadius") ? tag.getInt("WorkRadius") : 12;
+        profile.workRadius = Math.max(4, Math.min(16, savedWorkRadius));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
         String savedPickupItemId = tag.getString("PickupItemId");
         if (savedPickupItemId.length() <= 256
