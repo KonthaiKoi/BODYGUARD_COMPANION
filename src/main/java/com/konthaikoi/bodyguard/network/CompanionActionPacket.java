@@ -111,6 +111,14 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
+                case "work_radius" -> {
+                    try {
+                        int radius = Integer.parseInt(packet.value);
+                        success = CompanionLifecycleService.setWorkRadiusForOwner(player, radius);
+                    } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
                 case "transfer_owner" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
