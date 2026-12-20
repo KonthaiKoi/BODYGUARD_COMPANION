@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -27,6 +28,7 @@ public final class HiringContractItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
         if (!player.getAbilities().instabuild) stack.shrink(1);
+        serverPlayer.sendSystemMessage(Component.translatable("bodyguard_companion.hiring_contract.used"));
         return InteractionResultHolder.sidedSuccess(stack, false);
     }
 }
