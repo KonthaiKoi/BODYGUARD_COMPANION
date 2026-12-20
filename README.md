@@ -13,6 +13,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. In FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, and WANDER modes, the Companion can defend its owner against hostile monsters that are already targeting that owner; PASSIVE disables this defense. It never selects players or unrelated monsters.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
 - Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
+- Lets the owner heal an injured Companion by right-clicking it with an edible item; the item is consumed only when health is actually restored. Creative players do not consume food.
 - Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
 - Provides built-in local dialogue through /bodyguard talk. No AI key, network connection, or AI provider is needed for normal Companion behavior.
 - Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
