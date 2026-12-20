@@ -77,5 +77,6 @@
   "bodyguard_companion.gui.apply_skin": "ใช้สกินนี้",
   "bodyguard_companion.gui.language_hint": "ภาษาอ้างอิงตาม Options > Language ของ Minecraft (ไทย / English)",
   "bodyguard_companion.gui.ai_hint": "AI เป็นระบบเสริม พฤติกรรมและบทสนทนาพื้นฐานใช้งานแบบออฟไลน์ได้",
-  "bodyguard_companion.gui.saved": "อัปเดตการตั้งค่าบอดี้การ์ดแล้ว"
+  "bodyguard_companion.gui.saved": "อัปเดตการตั้งค่าบอดี้การ์ดแล้ว",
+  "bodyguard_companion.death.awaiting_rehire": "บอดี้การ์ดเสียชีวิตแล้ว สามารถจ้างคนใหม่ได้เมื่อมีระบบเรียกตัวแทน"
 }
