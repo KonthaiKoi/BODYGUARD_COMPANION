@@ -140,28 +140,40 @@ The compile probe is intentionally never invoked and contains no production game
 
 ## Journal format harness (test-only)
 
-A JDK-only executable test harness now exists at
+A JDK-only executable reference harness exists at
 `src/test/java/com/konthaikoi/bodyguard/verification/JournalFormatHarness.java`.
 The Gradle `check` lifecycle runs it through `verifyJournalFormat`.
 
-The harness currently checks:
-- Record envelope encode/decode and CRC32C validation.
-- Detection of a partial final record, byte-identical backup before truncation,
-  and forced truncation only to the last verified boundary.
-- Fail-closed handling of a complete record with a bad checksum.
-- Fail-closed handling of a non-contiguous sequence.
-- FileChannel force, snapshot temp-file validation and atomic replacement.
+The current 11 checks cover:
+- Record envelope encode/decode and CRC32C validation, including sequence,
+  operation UUID, Companion UUID, expected revision and payload retention.
+- Empty journal and valid zero-length payload acceptance.
+- Exact maximum 1 MiB payload acceptance and oversized payload rejection.
+- Partial first-record truncation at every byte boundary, including payload and
+  checksum; byte-identical backup before truncation and forced truncation only
+  to the last verified boundary.
+- Rejection of a complete record with a bad checksum, sequence gap, invalid
+  magic, unsupported format version and unsupported record type.
+- 128 fixed-seed payload-bit mutations that must be rejected by CRC32C.
+- FileChannel force, temporary snapshot validation and atomic replacement.
 
-**Evidence boundary:** this is a test-only reference implementation of the file
-format and selected filesystem primitives. It does not exercise a production
-journal (none exists yet), Minecraft world storage, entity/chunk persistence,
-event ordering, foreign mod listeners, actual process termination, or Windows
-filesystem behavior. Passing it is necessary groundwork, not proof that the
-Companion journal is implemented or crash-safe. Production journal writes
-remain unauthorized until architecture signoff and the full runtime test suite.
+**CI evidence:** GitHub Actions run #78 for commit
+`277264ba56d699ddca5beb874c6bfeb63a840b55` completed successfully. Its log
+explicitly reports `JournalFormatHarness: 11 checks passed.`, `BUILD SUCCESSFUL`,
+and `Forge dedicated server reached its ready marker.`.
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50556666529
 
-The next verification run must report the harness result separately from the
-existing Dedicated Server startup smoke test.
+**Evidence boundary:** this remains a test-only reference implementation of the
+file format and selected filesystem primitives. It does not exercise a
+production journal (none exists yet), Minecraft world storage, entity/chunk
+persistence, event ordering, foreign mod listeners, actual process termination,
+or Windows filesystem behavior. The seeded mutation probe changes payload bytes
+only and is not general-purpose fuzzing. Passing these 11 checks is necessary
+groundwork, not proof that the Companion journal is implemented or crash-safe.
+
+The next verification work is to close the remaining Stage A parser gaps, then
+design and, only after architecture signoff, implement the production storage
+abstraction and failure-injection tests.
 
 ## Source and evidence limits
 

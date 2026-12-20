@@ -44,26 +44,34 @@ A lower level never substitutes for a higher level. In particular, a successful 
 
 ### Stage A — Format and parser hardening
 
-Current reference harness coverage:
+Current reference harness coverage (11 checks; CI run #78):
 - encode/decode a record and verify sequence, UUIDs, revision and payload;
-- detect a partial final record;
-- preserve a byte-identical torn-tail backup before truncation;
-- reject CRC mismatch;
-- reject a sequence gap;
-- reject invalid magic;
-- reject payloads larger than 1 MiB;
-- accept an empty journal and reject neither an exact complete-record boundary nor a valid zero-length payload;\n- detect a first-record truncation at every byte boundary, including the payload and checksum;\n- accept a payload at the exact 1 MiB limit;\n- reject unsupported envelope versions and record types;\n- run 128 fixed-seed payload-bit mutations and require CRC32C rejection;\n- force a temporary snapshot and verify atomic replacement on the CI filesystem.
+- detect a partial first record at every byte boundary, including payload and
+  checksum;
+- preserve a byte-identical torn-tail backup before truncation and force
+  truncation only to the last verified boundary;
+- reject CRC mismatch, sequence gap, invalid magic, unsupported version and
+  unsupported record type;
+- accept an empty journal, an exact complete-record boundary and a valid
+  zero-length payload;
+- accept a payload at the exact 1 MiB limit and reject payloads above the limit;
+- run 128 fixed-seed payload-bit mutations and require CRC32C rejection;
+- force a temporary snapshot and verify atomic replacement on the CI filesystem.
 
-Additional tests required before this stage is complete:
-- empty journal and exact-boundary record;
-- partial header at every byte boundary;
-- partial payload at several byte boundaries;
+CI evidence: commit
+`277264ba56d699ddca5beb874c6bfeb63a840b55`, run
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50556666529.
+The log reports `JournalFormatHarness: 11 checks passed.`, and the overall
+workflow (including build and Dedicated Server startup smoke test) succeeded.
+
+Remaining Stage A tests:
+- partial header at every byte boundary as a separately asserted parser case;
 - multiple valid records with contiguous sequences;
-- maximum permitted payload and one byte above the limit;
-- unsupported format version and unknown mandatory record type;
-- duplicate operation ID with identical phase/payload versus conflicting phase/payload;
+- duplicate operation ID with identical phase/payload versus conflicting
+  phase/payload (after the spec defines exact duplicate semantics);
 - integer overflow and malformed length values;
-- broader property-based/random byte-stream fuzzing must fail closed without unbounded allocation or crash.
+- broader property-based/random byte-stream fuzzing that fails closed without
+  unbounded allocation or crash.
 
 **Pass:** every malformed complete record fails closed; only a partial final record in the newest segment is eligible for backup-and-truncate; no parser path allocates beyond configured limits.
 
