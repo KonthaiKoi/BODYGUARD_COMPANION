@@ -184,5 +184,13 @@
   "bodyguard_companion.work_status.inventory_full": "กระเป๋าเต็มแล้ว กรุณาเคลียร์ช่องเก็บของก่อน",
   "bodyguard_companion.gui.work_radius": "รัศมีพื้นที่ทำงาน: %s บล็อก",
   "bodyguard_companion.gui.work_radius_smaller": "ลดพื้นที่ทำงาน",
-  "bodyguard_companion.gui.work_radius_larger": "เพิ่มพื้นที่ทำงาน"
+  "bodyguard_companion.gui.work_radius_larger": "เพิ่มพื้นที่ทำงาน",
+  "bodyguard_companion.dialogue.status.searching": "กำลังตรวจดูบริเวณรอบ ๆ เพื่อหาเป้าหมายของงาน",
+  "bodyguard_companion.dialogue.status.moving": "กำลังเดินไปยังพื้นที่ทำงานที่ได้รับมอบหมาย",
+  "bodyguard_companion.dialogue.status.working": "ตอนนี้กำลังทำงาน %s อยู่",
+  "bodyguard_companion.dialogue.status.waiting_for_supplies": "ต้องการเครื่องมือหรือสิ่งของที่เหมาะสมสำหรับงาน %s ก่อน",
+  "bodyguard_companion.dialogue.status.no_target": "ยังไม่พบเป้าหมายของงาน %s ในบริเวณนี้",
+  "bodyguard_companion.dialogue.status.blocked_by_rules": "กฎของเซิร์ฟเวอร์ยังไม่อนุญาตให้ทำงานนี้",
+  "bodyguard_companion.dialogue.status.unreachable": "ไปไม่ถึงเป้าหมายล่าสุด กำลังหาเส้นทางหรือเป้าหมายใหม่",
+  "bodyguard_companion.dialogue.status.inventory_full": "ช่องเก็บของเต็มแล้ว ช่วยจัดพื้นที่ว่างก่อนเก็บของเพิ่มหน่อย"
 }
