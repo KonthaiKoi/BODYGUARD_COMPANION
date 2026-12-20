@@ -4,6 +4,7 @@ import java.util.UUID;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
+import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -11,6 +12,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.level.Level;
 
 /**
@@ -34,9 +36,11 @@ public class BodyguardEntity extends PathfinderMob {
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
-        // Autonomous target/attack goals are intentionally not registered.
+        // Only hostile mobs actively targeting the owner are eligible targets.
+        this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
     }
 
     @Override
