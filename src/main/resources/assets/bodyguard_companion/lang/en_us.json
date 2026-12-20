@@ -192,5 +192,6 @@
   "bodyguard_companion.dialogue.status.no_target": "I couldn't find a matching target for %s nearby.",
   "bodyguard_companion.dialogue.status.blocked_by_rules": "The server rules currently prevent me from doing this task.",
   "bodyguard_companion.dialogue.status.unreachable": "I couldn't reach the last target, so I'll look for another.",
-  "bodyguard_companion.dialogue.status.inventory_full": "My storage is full. Please make some room before I collect more."
+  "bodyguard_companion.dialogue.status.inventory_full": "My storage is full. Please make some room before I collect more.",
+  "bodyguard_companion.follow.target_unavailable": "Your companion stopped following that player and is staying put."
 }
