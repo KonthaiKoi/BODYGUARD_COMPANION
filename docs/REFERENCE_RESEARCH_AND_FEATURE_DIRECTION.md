@@ -35,7 +35,8 @@ The project uses synchronized entity data for live task status, SavedData/journa
 
 The following are design targets, not claims that the features already exist:
 
-- **Implemented:** Owner-configurable work-area radius (4–16 blocks), persisted in the profile and versioned lifecycle snapshots, synchronized to the client, and used by bounded task scans. The UI exposes the setting in Thai and English.
+- **Implemented:** Owner-configurable work-area radius (4–16 blocks), persisted in the profile and versioned lifecycle snapshots, synchronized to the client, and used by bounded task scans.
+- **Implemented:** Context-aware Talk responses that use the current task status, with offline Thai and English localization. Idle responses retain their short varied dialogue. The UI exposes the setting in Thai and English.
 - A task ledger showing the selected order, current state, recent result, and reason for interruption.
 - Explicit pause, resume, stop, and return-to-owner actions with predictable priority.
 - Storage policies: keep, collect, and optionally deliver items only to an owner-authorized destination.
