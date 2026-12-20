@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.command;
 import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import java.util.UUID;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.konthaikoi.bodyguard.service.CompanionSearchService;
@@ -24,6 +25,40 @@ public final class BodyguardCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(
                 Commands.literal("bodyguard")
+                        .then(Commands.literal("accept")
+                                .then(Commands.argument("invitation", StringArgumentType.word())
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            try {
+                                                UUID invitation = UUID.fromString(
+                                                        StringArgumentType.getString(context, "invitation"));
+                                                if (CompanionLifecycleService.acceptInvitation(player, invitation)) {
+                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                            "bodyguard_companion.access.invite.accepted"), false);
+                                                    return 1;
+                                                }
+                                            } catch (IllegalArgumentException ignored) { }
+                                            context.getSource().sendFailure(Component.translatable(
+                                                    "bodyguard_companion.access.invite.invalid"));
+                                            return 0;
+                                        })))
+                        .then(Commands.literal("decline")
+                                .then(Commands.argument("invitation", StringArgumentType.word())
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            try {
+                                                UUID invitation = UUID.fromString(
+                                                        StringArgumentType.getString(context, "invitation"));
+                                                if (CompanionLifecycleService.declineInvitation(player, invitation)) {
+                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                            "bodyguard_companion.access.invite.declined.self"), false);
+                                                    return 1;
+                                                }
+                                            } catch (IllegalArgumentException ignored) { }
+                                            context.getSource().sendFailure(Component.translatable(
+                                                    "bodyguard_companion.access.invite.invalid"));
+                                            return 0;
+                                        })))
                         .then(Commands.literal("summon")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();

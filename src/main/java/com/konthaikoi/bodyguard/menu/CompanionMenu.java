@@ -2,6 +2,8 @@ package com.konthaikoi.bodyguard.menu;
 
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.registry.ModMenus;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -66,8 +68,9 @@ public final class CompanionMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return companion.isAlive() && player.distanceToSqr(companion) <= 64.0D
-                && companion.getOwnerId() != null && companion.getOwnerId().equals(player.getUUID());
+        return companion.isAlive() && player instanceof ServerPlayer serverPlayer
+                && player.distanceToSqr(companion) <= 64.0D
+                && CompanionLifecycleService.canAccessInventory(serverPlayer, companion);
     }
 
     @Override

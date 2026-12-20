@@ -3,10 +3,13 @@ package com.konthaikoi.bodyguard.entity;
 import java.util.UUID;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
+import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
@@ -63,6 +66,8 @@ public class BodyguardEntity extends PathfinderMob {
     private static final EntityDataAccessor<String> DATA_WORK_STATUS =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_MODE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_AUTHORIZED_MEMBERS =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_FOOD_POLICY =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
@@ -203,6 +208,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
         this.entityData.define(DATA_PICKUP_ITEM_ID, "");
         this.entityData.define(DATA_FOOD_POLICY, CompanionFoodPolicy.AUTOMATIC.name());
+        this.entityData.define(DATA_AUTHORIZED_MEMBERS, "");
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -274,6 +280,50 @@ public class BodyguardEntity extends PathfinderMob {
         return false;
     }
     public SimpleContainer getInventory() { return inventory; }
+    public void setAuthorizedMembers(Map<UUID, CompanionRole> members) {
+        TreeMap<String, String> sorted = new TreeMap<>();
+        if (members != null) {
+            members.forEach((playerId, role) -> {
+                if (playerId != null && role != null && role != CompanionRole.OWNER) {
+                    sorted.put(playerId.toString(), role.name());
+                }
+            });
+        }
+        String encoded = sorted.entrySet().stream()
+                .map(entry -> entry.getKey() + ":" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(";"));
+        this.entityData.set(DATA_AUTHORIZED_MEMBERS, encoded);
+    }
+
+    public Map<UUID, CompanionRole> getAuthorizedMembers() {
+        Map<UUID, CompanionRole> members = new TreeMap<>();
+        for (String entry : this.entityData.get(DATA_AUTHORIZED_MEMBERS).split(";")) {
+            int separator = entry.indexOf(':');
+            if (separator <= 0) continue;
+            try {
+                UUID playerId = UUID.fromString(entry.substring(0, separator));
+                CompanionRole role = CompanionRole.fromId(entry.substring(separator + 1));
+                if (role != null && role != CompanionRole.OWNER) members.put(playerId, role);
+            } catch (IllegalArgumentException ignored) {
+                // Ignore malformed synchronized cache data; server profile remains authoritative.
+            }
+        }
+        return Map.copyOf(members);
+    }
+
+    public CompanionRole getRoleFor(UUID playerId) {
+        if (playerId == null) return null;
+        if (playerId.equals(getOwnerId())) return CompanionRole.OWNER;
+        String encoded = this.entityData.get(DATA_AUTHORIZED_MEMBERS);
+        String prefix = playerId.toString() + ":";
+        for (String member : encoded.split(";")) {
+            if (member.startsWith(prefix)) {
+                return CompanionRole.fromId(member.substring(prefix.length()));
+            }
+        }
+        return null;
+    }
+
     public CompanionFoodPolicy getFoodPolicy() {
         return CompanionFoodPolicy.fromId(this.entityData.get(DATA_FOOD_POLICY));
     }

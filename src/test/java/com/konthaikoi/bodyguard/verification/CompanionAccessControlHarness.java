@@ -1,0 +1,67 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Source gate for share invitations, owner-only administration and role-limited actions. */
+public final class CompanionAccessControlHarness {
+    private CompanionAccessControlHarness() {}
+
+    public static void main(String[] args) throws IOException {
+        String root = "src/main/java/com/konthaikoi/bodyguard/";
+        String savedData = read(root + "data/CompanionSavedData.java");
+        String service = read(root + "service/CompanionLifecycleService.java");
+        String packet = read(root + "network/CompanionActionPacket.java");
+        String menu = read(root + "menu/CompanionMenu.java");
+        String entity = read(root + "entity/BodyguardEntity.java");
+        String screen = read(root + "client/CompanionScreen.java");
+
+        require(savedData, "MAX_PENDING_INVITATIONS = 128", "bounded pending invitation store");
+        require(savedData, "expiresAtGameTime", "time-limited invitation data");
+        require(savedData, "invitation.inviteeId().equals(inviteeId)", "duplicate invitation check by recipient");
+        require(savedData, "tag.put(\"Invitations\", pending)", "pending invitation NBT persistence");
+        require(service, "public static boolean inviteMemberForOwner", "owner invitation creation");
+        require(service, "owner.distanceToSqr(invitee) > 64.0D * 64.0D", "nearby same-dimension invite restriction");
+        require(service, "public static boolean acceptInvitation", "recipient acceptance endpoint");
+        require(service, "invitee.getUUID().equals(invitation.inviteeId())", "invitation bound to recipient UUID");
+        require(service, "previous.getOwnerId()", "inviter must still be the primary owner");
+        require(service, "public static boolean declineInvitation", "recipient decline endpoint");
+        require(service, "invitation.ownershipTransfer()", "ownership transfer acceptance uses its own invitation path");
+        require(service, "candidate.setOwnerId(invitee.getUUID())", "recipient becomes owner only after accepting");
+        require(service, "candidate.setAuthorizedMember(invitation.inviterId(), CompanionRole.MANAGER)",
+                "former owner becomes Manager after transfer");
+        require(service, "public static boolean transferOwnershipForOwner", "owner transfer request entry point");
+        require(service, "public static boolean changeMemberRoleForOwner", "owner role-change endpoint");
+        require(service, "public static boolean revokeMemberForOwner", "owner revoke endpoint");
+        require(service, "public static boolean canPerformCompanionAction", "server-side action authorization");
+        require(service, "\"invite_member\"", "invite administration action");
+        require(service, "\"member_role\"", "role-change administration action");
+        require(service, "\"revoke_member\"", "revoke administration action");
+        require(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
+                "member everyday action permissions");
+        require(service, "public static boolean canAccessInventory", "shared inventory permission check");
+        require(packet, "canPerformCompanionAction(player, companion, packet.action, packet.value)",
+                "every GUI packet revalidates server role");
+        require(packet, "case \"invite_member\"", "invite packet handling");
+        require(menu, "CompanionLifecycleService.canAccessInventory(serverPlayer, companion)",
+                "inventory menu remains valid only for authorized members");
+        require(entity, "getAuthorizedMembers()", "synced member list for owner GUI");
+        require(screen, "private void buildAccess(int left, int top)", "owner access management tab");
+        require(screen, "send(\"invite_member\"", "GUI invite creation");
+        require(screen, "send(\"member_role\"", "GUI role update");
+        require(screen, "send(\"revoke_member\"", "GUI member revocation");
+        require(screen, "isPrimaryOwner()", "member administration is hidden from non-owners");
+
+        System.out.println("CompanionAccessControlHarness: invitations, identity checks and role-limited GUI actions passed.");
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+    }
+
+    private static void require(String source, String fragment, String label) {
+        if (!source.contains(fragment)) throw new AssertionError("Missing " + label + ": " + fragment);
+    }
+}

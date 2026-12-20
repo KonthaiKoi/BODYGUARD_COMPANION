@@ -95,8 +95,8 @@
   "bodyguard_companion.feed.healed": "You healed your Bodyguard for %s health.",
   "bodyguard_companion.gui.tab.ownership": "Owner",
   "bodyguard_companion.gui.transfer_player": "Online player's username",
-  "bodyguard_companion.gui.transfer": "Transfer",
-  "bodyguard_companion.gui.confirm_transfer": "Confirm",
+  "bodyguard_companion.gui.transfer": "Request ownership transfer",
+  "bodyguard_companion.gui.confirm_transfer": "Send transfer invitation",
   "bodyguard_companion.gui.cancel": "Cancel",
   "bodyguard_companion.gui.ownership_hint": "Transfer your current Companion to an online player in the same dimension.",
   "bodyguard_companion.gui.ownership_warning": "They must not already own a Companion. You will receive a new one.",
@@ -197,5 +197,12 @@
   "bodyguard_companion.gui.food_policy": "Food use: %s (click to change)",
   "bodyguard_companion.food_policy.automatic": "Automatic",
   "bodyguard_companion.food_policy.owner_only": "Owner-fed only",
-  "bodyguard_companion.food_policy.description": "Automatic uses regular food from the Companion's inventory when injured. Owner-fed only disables autonomous eating; the owner can still feed the Companion by hand."
+  "bodyguard_companion.food_policy.description": "Automatic uses regular food from the Companion's inventory when injured. Owner-fed only disables autonomous eating; the owner can still feed the Companion by hand.",
+  "bodyguard_companion.access.transfer.received": "%s offered to transfer ownership of their Companion to you.",
+  "bodyguard_companion.access.transfer.accept": "[Accept ownership transfer %s]",
+  "bodyguard_companion.access.transfer.decline": "[Decline ownership transfer %s]",
+  "bodyguard_companion.access.transfer.sent": "Ownership transfer invitation sent to %s.",
+  "bodyguard_companion.access.transfer.accepted": "You are now the primary owner of this Companion.",
+  "bodyguard_companion.access.transfer.former_owner_manager": "Ownership transferred. You now have Manager access.",
+  "bodyguard_companion.access.transfer.declined": "%s declined the ownership transfer."
 }

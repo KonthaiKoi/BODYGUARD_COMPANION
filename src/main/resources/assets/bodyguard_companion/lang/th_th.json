@@ -95,8 +95,8 @@
   "bodyguard_companion.feed.healed": "คุณฟื้นฟูพลังชีวิตให้บอดี้การ์ด %s หน่วย",
   "bodyguard_companion.gui.tab.ownership": "เจ้าของ",
   "bodyguard_companion.gui.transfer_player": "ชื่อผู้เล่นที่ออนไลน์",
-  "bodyguard_companion.gui.transfer": "โอนสิทธิ์",
-  "bodyguard_companion.gui.confirm_transfer": "ยืนยัน",
+  "bodyguard_companion.gui.transfer": "ส่งคำขอโอนเจ้าของ",
+  "bodyguard_companion.gui.confirm_transfer": "ส่งคำเชิญโอนเจ้าของ",
   "bodyguard_companion.gui.cancel": "ยกเลิก",
   "bodyguard_companion.gui.ownership_hint": "โอนบอดี้การ์ดคนปัจจุบันให้ผู้เล่นที่ออนไลน์อยู่ในมิติเดียวกัน",
   "bodyguard_companion.gui.ownership_warning": "ผู้รับต้องยังไม่มีบอดี้การ์ด และคุณจะได้รับบอดี้การ์ดคนใหม่",
@@ -197,5 +197,12 @@
   "bodyguard_companion.gui.food_policy": "การกินอาหาร: %s (กดเพื่อเปลี่ยน)",
   "bodyguard_companion.food_policy.automatic": "กินเองอัตโนมัติ",
   "bodyguard_companion.food_policy.owner_only": "ให้เจ้าของป้อนเท่านั้น",
-  "bodyguard_companion.food_policy.description": "โหมดอัตโนมัติจะใช้อาหารทั่วไปจากคลังเมื่อบาดเจ็บ ส่วนโหมดเจ้าของป้อนจะปิดการกินเอง แต่เจ้าของยังป้อนอาหารด้วยมือได้"
+  "bodyguard_companion.food_policy.description": "โหมดอัตโนมัติจะใช้อาหารทั่วไปจากคลังเมื่อบาดเจ็บ ส่วนโหมดเจ้าของป้อนจะปิดการกินเอง แต่เจ้าของยังป้อนอาหารด้วยมือได้",
+  "bodyguard_companion.access.transfer.received": "%s เสนอให้โอนความเป็นเจ้าของบอดี้การ์ดให้คุณ",
+  "bodyguard_companion.access.transfer.accept": "[ยอมรับการโอนเจ้าของ %s]",
+  "bodyguard_companion.access.transfer.decline": "[ปฏิเสธการโอนเจ้าของ %s]",
+  "bodyguard_companion.access.transfer.sent": "ส่งคำเชิญโอนเจ้าของไปยัง %s แล้ว",
+  "bodyguard_companion.access.transfer.accepted": "ตอนนี้คุณเป็นเจ้าของหลักของบอดี้การ์ดแล้ว",
+  "bodyguard_companion.access.transfer.former_owner_manager": "โอนเจ้าของสำเร็จ คุณได้รับสิทธิ์ผู้จัดการแทน",
+  "bodyguard_companion.access.transfer.declined": "%s ปฏิเสธคำเชิญโอนเจ้าของ"
 }

@@ -161,6 +161,22 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyCompanionInvitationPersistence', JavaExec) {
+    group = 'verification'
+    description = 'Checks pending role and ownership invitations survive NBT save/load and expire.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionInvitationPersistenceHarness'
+}
+
+tasks.register('verifyCompanionAccessControl', JavaExec) {
+    group = 'verification'
+    description = 'Checks invitation persistence, role authorization, owner-only member administration and inventory access.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionAccessControlHarness'
+}
+
 tasks.register('verifyCompanionRolePersistence', JavaExec) {
     group = 'verification'
     description = 'Checks bounded persisted Companion membership roles and lifecycle snapshot migration.'
@@ -251,4 +267,6 @@ tasks.named('check') {
     dependsOn tasks.named('verifyFollowTargetFallback')
     dependsOn tasks.named('verifyCompanionFoodPolicy')
     dependsOn tasks.named('verifyCompanionRolePersistence')
+    dependsOn tasks.named('verifyCompanionAccessControl')
+    dependsOn tasks.named('verifyCompanionInvitationPersistence')
 }

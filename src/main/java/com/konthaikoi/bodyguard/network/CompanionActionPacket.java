@@ -4,6 +4,8 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
+import com.konthaikoi.bodyguard.data.CompanionRole;
+import java.util.UUID;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
@@ -47,9 +49,9 @@ public final class CompanionActionPacket {
             if (player == null) return;
             if (!(player.level().getEntity(packet.entityId) instanceof BodyguardEntity companion)
                     || !companion.isAlive()
-                    || !CompanionLifecycleService.isAuthoritativeOwner(player, companion)
+                    || !CompanionLifecycleService.canPerformCompanionAction(player, companion, packet.action, packet.value)
                     || player.distanceToSqr(companion) > 64.0D) {
-                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_owner"));
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_authorized"));
                 return;
             }
 
@@ -126,6 +128,34 @@ public final class CompanionActionPacket {
                         int radius = Integer.parseInt(packet.value);
                         success = CompanionLifecycleService.setWorkRadiusForOwner(player, radius);
                     } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
+                case "invite_member" -> {
+                    String[] parts = packet.value.split("\\|", 2);
+                    if (parts.length == 2 && !parts[0].isBlank()) {
+                        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(parts[0].strip());
+                        CompanionRole role = CompanionRole.fromId(parts[1]);
+                        if (target != null && role != null) {
+                            success = CompanionLifecycleService.inviteMemberForOwner(player, target, role);
+                        }
+                    }
+                }
+                case "member_role" -> {
+                    String[] parts = packet.value.split("\\|", 2);
+                    if (parts.length == 2) {
+                        try {
+                            success = CompanionLifecycleService.changeMemberRoleForOwner(
+                                    player, UUID.fromString(parts[0]), CompanionRole.valueOf(parts[1].toUpperCase(Locale.ROOT)));
+                        } catch (IllegalArgumentException ignored) {
+                            success = false;
+                        }
+                    }
+                }
+                case "revoke_member" -> {
+                    try {
+                        success = CompanionLifecycleService.revokeMemberForOwner(player, UUID.fromString(packet.value));
+                    } catch (IllegalArgumentException ignored) {
                         success = false;
                     }
                 }

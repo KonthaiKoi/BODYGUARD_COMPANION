@@ -3,10 +3,14 @@ package com.konthaikoi.bodyguard.client;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
+import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -18,13 +22,16 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, ACCESS }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
     private EditBox nameInput;
     private EditBox playerInput;
     private EditBox ownerInput;
+    private EditBox memberInput;
+    private CompanionRole memberRoleDraft = CompanionRole.MANAGER;
+    private int memberPage;
     private EditBox localSkinInput;
     private EditBox biomeSearchInput;
     private EditBox structureSearchInput;
@@ -49,10 +56,22 @@ public final class CompanionScreen extends Screen {
 
     private boolean isOwner() {
         Player player = minecraft == null ? null : minecraft.player;
+        if (player == null) return false;
+        CompanionRole role = companion.getRoleFor(player.getUUID());
+        return role != null && role.canManage();
+    }
+
+    private boolean isPrimaryOwner() {
+        Player player = minecraft == null ? null : minecraft.player;
         UUID owner = companion.getOwnerId();
-        // A missing client cache is not proof of non-ownership. The server validates
-        // every action against the authoritative persistent profile.
-        return player != null && (owner == null || owner.equals(player.getUUID()));
+        return player != null && owner != null && owner.equals(player.getUUID());
+    }
+
+    private boolean canUseEveryday() {
+        Player player = minecraft == null ? null : minecraft.player;
+        if (player == null) return false;
+        CompanionRole role = companion.getRoleFor(player.getUUID());
+        return role != null && role.canUseEverydayCommands();
     }
 
     public void setSearchResult(Component message) {
@@ -60,7 +79,7 @@ public final class CompanionScreen extends Screen {
     }
 
     private void send(String action, String value) {
-        if (!isOwner()) return;
+        if (minecraft == null || minecraft.player == null) return;
         CompanionNetwork.CHANNEL.sendToServer(
                 new CompanionActionPacket(companion.getId(), action, value));
     }
@@ -78,6 +97,7 @@ public final class CompanionScreen extends Screen {
         nameInput = null;
         playerInput = null;
         ownerInput = null;
+        memberInput = null;
         localSkinInput = null;
         biomeSearchInput = null;
         structureSearchInput = null;
@@ -112,6 +132,7 @@ public final class CompanionScreen extends Screen {
             case SETTINGS -> buildSettings(left, contentTop);
             case OWNERSHIP -> buildOwnership(left, contentTop);
             case SEARCH -> buildSearch(left, contentTop);
+            case ACCESS -> buildAccess(left, contentTop);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
@@ -120,10 +141,10 @@ public final class CompanionScreen extends Screen {
 
     private void buildOverview(int left, int top) {
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.talk"),
-                button -> send("talk", "")).bounds(left + 12, top + 186, 150, 20).build()).active = isOwner();
+                button -> send("talk", "")).bounds(left + 12, top + 186, 150, 20).build()).active = canUseEveryday();
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.tab.behavior"),
                 button -> { tab = Tab.BEHAVIOR; buildWidgets(); })
-                .bounds(left + 170, top + 186, 150, 20).build()).active = isOwner();
+                .bounds(left + 170, top + 186, 150, 20).build()).active = canUseEveryday();
     }
 
     private void buildBehavior(int left, int top) {
@@ -155,7 +176,8 @@ public final class CompanionScreen extends Screen {
     private void addModeButton(int x, int y, String key, CompanionMode mode) {
         Button button = Button.builder(Component.translatable("bodyguard_companion.mode." + key),
                 ignored -> send("mode", mode.name())).bounds(x, y, 150, 20).build();
-        button.active = isOwner();
+        button.active = isOwner()
+                || (canUseEveryday() && (mode == CompanionMode.FOLLOW_OWNER || mode == CompanionMode.STAY_GUARD));
         addRenderableWidget(button);
     }
 
@@ -199,7 +221,7 @@ public final class CompanionScreen extends Screen {
         Button inventory = Button.builder(Component.translatable("bodyguard_companion.gui.inventory.open"),
                 button -> send("open_inventory", ""))
                 .bounds(left + 12, top + 164, 308, 20).build();
-        inventory.active = isOwner();
+        inventory.active = canUseEveryday();
         addRenderableWidget(inventory);
     }
 
@@ -331,14 +353,14 @@ public final class CompanionScreen extends Screen {
         biomeSearchInput.setMaxLength(128);
         biomeSearchInput.setValue(biomeSearchDraft);
         biomeSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
-        biomeSearchInput.active = isOwner();
+        biomeSearchInput.active = isPrimaryOwner();
         addRenderableWidget(biomeSearchInput);
         Button findBiome = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
                 button -> {
                     biomeSearchDraft = biomeSearchInput.getValue().strip();
                     send("find_biome", biomeSearchDraft);
                 }).bounds(left + 230, top + 88, 90, 20).build();
-        findBiome.active = isOwner();
+        findBiome.active = isPrimaryOwner();
         addRenderableWidget(findBiome);
 
         structureSearchInput = new EditBox(font, left + 12, top + 128, 210, 20,
@@ -346,14 +368,14 @@ public final class CompanionScreen extends Screen {
         structureSearchInput.setMaxLength(128);
         structureSearchInput.setValue(structureSearchDraft);
         structureSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
-        structureSearchInput.active = isOwner();
+        structureSearchInput.active = isPrimaryOwner();
         addRenderableWidget(structureSearchInput);
         Button findStructure = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
                 button -> {
                     structureSearchDraft = structureSearchInput.getValue().strip();
                     send("find_structure", structureSearchDraft);
                 }).bounds(left + 230, top + 128, 90, 20).build();
-        findStructure.active = isOwner();
+        findStructure.active = isPrimaryOwner();
         addRenderableWidget(findStructure);
 
         itemSearchInput = new EditBox(font, left + 12, top + 168, 210, 20,
@@ -378,7 +400,7 @@ public final class CompanionScreen extends Screen {
         ownerInput.setMaxLength(16);
         ownerInput.setValue(ownerDraft);
         ownerInput.setHint(Component.translatable("bodyguard_companion.gui.transfer_player"));
-        ownerInput.active = isOwner();
+        ownerInput.active = isPrimaryOwner();
         addRenderableWidget(ownerInput);
 
         Button transfer = Button.builder(Component.translatable(transferArmed
@@ -400,7 +422,7 @@ public final class CompanionScreen extends Screen {
                         buildWidgets();
                     }
                 }).bounds(left + 230, top + 104, 90, 20).build();
-        transfer.active = isOwner() && (transferArmed || !ownerInput.getValue().isBlank());
+        transfer.active = isPrimaryOwner() && (transferArmed || !ownerInput.getValue().isBlank());
         addRenderableWidget(transfer);
 
         Button cancel = Button.builder(Component.translatable("bodyguard_companion.gui.cancel"),
@@ -410,8 +432,87 @@ public final class CompanionScreen extends Screen {
                     ownerDraft = "";
                     buildWidgets();
                 }).bounds(left + 12, top + 134, 150, 20).build();
-        cancel.active = isOwner() && transferArmed;
+        cancel.active = isPrimaryOwner() && transferArmed;
         addRenderableWidget(cancel);
+    }
+
+    private void buildAccess(int left, int top) {
+        if (!isPrimaryOwner()) {
+            Button denied = Button.builder(Component.translatable("bodyguard_companion.access.owner_only"),
+                    button -> {}).bounds(left + 12, top + 96, 308, 20).build();
+            denied.active = false;
+            addRenderableWidget(denied);
+            return;
+        }
+
+        memberInput = new EditBox(font, left + 12, top + 92, 205, 20,
+                Component.translatable("bodyguard_companion.access.player"));
+        memberInput.setMaxLength(16);
+        memberInput.setHint(Component.translatable("bodyguard_companion.access.player"));
+        addRenderableWidget(memberInput);
+
+        Button role = Button.builder(Component.translatable("bodyguard_companion.access.role",
+                        Component.translatable("bodyguard_companion.access.role."
+                                + memberRoleDraft.name().toLowerCase(Locale.ROOT))),
+                button -> {
+                    memberRoleDraft = memberRoleDraft == CompanionRole.MANAGER ? CompanionRole.MEMBER
+                            : memberRoleDraft == CompanionRole.MEMBER ? CompanionRole.VIEWER : CompanionRole.MANAGER;
+                    buildWidgets();
+                }).bounds(left + 12, top + 120, 150, 20).build();
+        addRenderableWidget(role);
+
+        Button invite = Button.builder(Component.translatable("bodyguard_companion.access.invite"),
+                button -> {
+                    String playerName = memberInput.getValue().strip();
+                    if (!playerName.isBlank()) send("invite_member", playerName + "|" + memberRoleDraft.name());
+                }).bounds(left + 170, top + 120, 150, 20).build();
+        invite.active = companion.getAuthorizedMembers().size() < 24;
+        addRenderableWidget(invite);
+
+        ArrayList<Map.Entry<UUID, CompanionRole>> members =
+                new ArrayList<>(companion.getAuthorizedMembers().entrySet());
+        members.sort(Comparator.comparing(entry -> entry.getKey().toString()));
+        int pageCount = Math.max(1, (members.size() + 3) / 4);
+        memberPage = Math.max(0, Math.min(memberPage, pageCount - 1));
+        int start = memberPage * 4;
+        for (int i = 0; i < 4 && start + i < members.size(); i++) {
+            Map.Entry<UUID, CompanionRole> entry = members.get(start + i);
+            UUID playerId = entry.getKey();
+            CompanionRole currentRole = entry.getValue();
+            int y = top + 140 + i * 17;
+            String shortId = playerId.toString().substring(0, 8);
+            Button identity = Button.builder(Component.literal(shortId), button -> {})
+                    .bounds(left + 12, y, 82, 16).build();
+            identity.active = false;
+            addRenderableWidget(identity);
+            CompanionRole nextRole = currentRole == CompanionRole.MANAGER ? CompanionRole.MEMBER
+                    : currentRole == CompanionRole.MEMBER ? CompanionRole.VIEWER : CompanionRole.MANAGER;
+            addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.access.role."
+                            + currentRole.name().toLowerCase(Locale.ROOT)),
+                    button -> send("member_role", playerId + "|" + nextRole.name()))
+                    .bounds(left + 100, y, 132, 16).build());
+            addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.access.revoke"),
+                    button -> send("revoke_member", playerId.toString()))
+                    .bounds(left + 238, y, 82, 16).build());
+        }
+        if (pageCount > 1) {
+            Button previous = Button.builder(Component.literal("<"), button -> {
+                memberPage = Math.max(0, memberPage - 1);
+                buildWidgets();
+            }).bounds(left + 12, top + 212, 26, 14).build();
+            previous.active = memberPage > 0;
+            addRenderableWidget(previous);
+            Button page = Button.builder(Component.literal((memberPage + 1) + "/" + pageCount),
+                    button -> {}).bounds(left + 42, top + 212, 42, 14).build();
+            page.active = false;
+            addRenderableWidget(page);
+            Button next = Button.builder(Component.literal(">"), button -> {
+                memberPage = Math.min(pageCount - 1, memberPage + 1);
+                buildWidgets();
+            }).bounds(left + 88, top + 212, 26, 14).build();
+            next.active = memberPage + 1 < pageCount;
+            addRenderableWidget(next);
+        }
     }
 
     @Override
@@ -429,9 +530,12 @@ public final class CompanionScreen extends Screen {
         graphics.fill(left + 8, top + 90, left + 360, top + 228, 0xAA1B2633);
         graphics.fill(left + 8, top + 90, left + 360, top + 91, 0xFF31465A);
         graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFF3F6FA);
-        graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status",
-                isOwner() ? Component.translatable("bodyguard_companion.gui.owner") :
-                        Component.translatable("bodyguard_companion.gui.read_only")),
+        Player viewer = minecraft == null ? null : minecraft.player;
+        CompanionRole viewerRole = viewer == null ? null : companion.getRoleFor(viewer.getUUID());
+        Component roleLabel = Component.translatable(viewerRole == null
+                ? "bodyguard_companion.gui.read_only"
+                : "bodyguard_companion.gui.role." + viewerRole.name().toLowerCase(Locale.ROOT));
+        graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status", roleLabel),
                 left + 12, top + 84, 0xD0D8E0, false);
 
         if (tab == Tab.OVERVIEW) {
@@ -534,9 +638,9 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 218, 0xD0D8E0, false);
         }
 
-        if (!isOwner()) {
+        if (!canUseEveryday()) {
             graphics.drawCenteredString(font,
-                    Component.translatable("bodyguard_companion.error.not_owner"),
+                    Component.translatable("bodyguard_companion.error.not_authorized"),
                     width / 2, top + 192, 0xFFFF7777);
         }
         super.render(graphics, mouseX, mouseY, partialTick);

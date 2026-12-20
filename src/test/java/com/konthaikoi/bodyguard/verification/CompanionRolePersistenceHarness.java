@@ -27,7 +27,10 @@ public final class CompanionRolePersistenceHarness {
         require(codec, "if (version >= 8)", "old journal compatibility");
         require(codec, "memberCount > CompanionProfile.MAX_AUTHORIZED_MEMBERS", "bounded journal decoder");
         require(codec, "members.putIfAbsent(playerId, role) != null", "reject duplicate member identities");
-        require(role, "OWNER, MANAGER, MEMBER, VIEWER", "four documented permission roles");
+        require(role, "OWNER", "owner role");
+        require(role, "MANAGER", "manager role");
+        require(role, "MEMBER", "member role");
+        require(role, "VIEWER", "viewer role");
         require(role, "canManage()", "manager capability");
         require(role, "canUseEverydayCommands()", "member capability");
         require(lifecycleTests, "authorizedMembersPersistAcrossNbtAndJournal()", "role NBT and journal round-trip test");
