@@ -406,9 +406,9 @@ public final class CompanionWorkGoal extends Goal {
      */
     private ItemStack equipBestToolFor(BlockState state) {
         ItemStack held = companion.getMainHandItem();
-        if (!held.isEmpty() && held.isCorrectToolForDrops(state)) return held;
         int bestSlot = -1;
-        float bestSpeed = 1.0F;
+        float bestSpeed = !held.isEmpty() && held.isCorrectToolForDrops(state)
+                ? held.getDestroySpeed(state) : 1.0F;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack candidate = companion.getInventory().getItem(slot);
             if (candidate.isEmpty() || !candidate.isCorrectToolForDrops(state)
