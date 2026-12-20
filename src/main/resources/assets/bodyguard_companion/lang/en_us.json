@@ -127,5 +127,9 @@
   "bodyguard_companion.gui.equipment.slot.head": "Head",
   "bodyguard_companion.gui.equipment.slot.chest": "Chest",
   "bodyguard_companion.gui.equipment.slot.legs": "Legs",
-  "bodyguard_companion.gui.equipment.slot.feet": "Feet"
+  "bodyguard_companion.gui.equipment.slot.feet": "Feet",
+  "bodyguard_companion.gui.inventory.open": "Open inventory",
+  "bodyguard_companion.gui.inventory.title": "Bodyguard inventory",
+  "bodyguard_companion.gui.inventory.storage": "Storage",
+  "bodyguard_companion.gui.equipment.slot.offhand": "Off hand"
 }
