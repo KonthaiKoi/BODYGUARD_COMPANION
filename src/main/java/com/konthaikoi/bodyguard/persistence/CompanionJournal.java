@@ -149,10 +149,13 @@ public final class CompanionJournal implements AutoCloseable {
             if (bytes.length < SEGMENT_HEADER_BYTES) {
                 if (newest && validPartialSegmentHeader(bytes, expectedSequence)) {
                     backupAndTruncate(segment, bytes, 0);
-                    bytes = Files.readAllBytes(segment);
-                } else {
-                    quarantineAndThrow(segments, "invalid-segment-header");
+                    Files.deleteIfExists(segment);
+                    if (i == 0) createSegment(expectedSequence);
+                    else activeSegment = segments.get(i - 1);
+                    nextSequence = expectedSequence;
+                    return;
                 }
+                quarantineAndThrow(segments, "invalid-segment-header");
             }
             if (!validSegmentHeader(bytes, expectedSequence)) {
                 quarantineAndThrow(segments, "segment-header-mismatch");
@@ -287,17 +290,20 @@ public final class CompanionJournal implements AutoCloseable {
                                              long expectedSequence) {
         ByteBuffer expected = ByteBuffer.allocate(RECORD_HEADER_BYTES).order(ByteOrder.BIG_ENDIAN);
         expected.put(RECORD_MAGIC).putShort((short) FORMAT_VERSION);
-        // Type and UUID fields are operation-specific; validate known framing and sequence.
-        if (remaining < 8) {
-            byte[] prefix = Arrays.copyOf(expected.array(), remaining);
-            return Arrays.equals(Arrays.copyOfRange(bytes, offset, offset + remaining), prefix);
+        byte[] knownPrefix = expected.array();
+        int known = Math.min(remaining, 6);
+        for (int i = 0; i < known; i++) {
+            if (bytes[offset + i] != knownPrefix[i]) return false;
         }
+        if (remaining < 8) return true;
         ByteBuffer actual = ByteBuffer.wrap(bytes, offset, remaining).order(ByteOrder.BIG_ENDIAN);
-        for (byte magic : RECORD_MAGIC) if (actual.get() != magic) return false;
-        if (Short.toUnsignedInt(actual.getShort()) != FORMAT_VERSION) return false;
+        actual.position(6);
         int type = Short.toUnsignedInt(actual.getShort());
         if (type < 1 || type > 5) return false;
-        if (remaining >= 16 && actual.getLong() != expectedSequence) return false;
+        if (remaining >= 16) {
+            actual.position(8);
+            if (actual.getLong() != expectedSequence) return false;
+        }
         return true;
     }
 

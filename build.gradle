@@ -158,6 +158,7 @@ tasks.register('verifyProductionJournal', JavaExec) {
 }
 
 tasks.named('check') {
+    dependsOn tasks.named('verifyProductionJournal')
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
     dependsOn tasks.named('verifyJournalSnapshotCompaction')
