@@ -42,6 +42,9 @@ import net.minecraftforge.common.IPlantable;
 public final class CompanionWorkGoal extends Goal {
     private static final int MAX_TREE_LOGS = 512;
     private static final int TREE_CLEANUP_TICKS = 50;
+    // Path creation is relatively expensive. Rank nearby work targets first,
+    // then ask the navigator about only a bounded shortlist.
+    private static final int MAX_PATH_CANDIDATES = 24;
 
     private final BodyguardEntity companion;
     private BlockPos target;
@@ -442,30 +445,40 @@ public final class CompanionWorkGoal extends Goal {
 
     private BlockPos findTarget() {
         BlockPos origin = companion.blockPosition();
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
+        List<BlockPos> candidates = new ArrayList<>();
         int radius = companion.getWorkRadius();
         int verticalRange = Math.max(2, radius / 3);
+        boolean planting = companion.getWorkOrder() == CompanionWorkOrder.PLANTING;
+
+        // First perform inexpensive block/tag checks across the work area.
+        // Do not create a navigation path for every matching block.
         for (BlockPos pos : BlockPos.betweenClosed(
                 origin.offset(-radius, -verticalRange, -radius),
                 origin.offset(radius, verticalRange, radius))) {
             if (!companion.level().hasChunkAt(pos)) continue;
+            BlockPos immutablePos = pos.immutable();
+            if (failedTargets.contains(immutablePos)) continue;
             BlockState state = companion.level().getBlockState(pos);
-            if (failedTargets.contains(pos.immutable())) continue;
-            if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING
-                    ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
-            BlockPos candidateApproach = companion.getWorkOrder() == CompanionWorkOrder.PLANTING
-                    ? pos.immutable() : findApproach(pos);
-            if (candidateApproach == null) continue;
-            double distance = companion.distanceToSqr(
-                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = pos.immutable();
-                approach = candidateApproach;
-            }
+            if (planting ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
+            candidates.add(immutablePos);
         }
-        return best;
+
+        // The nearest targets are normally the best choice. Sorting first
+        // bounds expensive path checks and prevents large ore fields or farms
+        // from causing a burst of thousands of pathfinding requests.
+        candidates.sort(Comparator.comparingDouble(pos -> companion.distanceToSqr(
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D)));
+
+        int pathChecks = 0;
+        for (BlockPos candidate : candidates) {
+            if (!planting && pathChecks++ >= MAX_PATH_CANDIDATES) break;
+            BlockPos candidateApproach = planting ? candidate : findApproach(candidate);
+            if (candidateApproach == null) continue;
+            approach = candidateApproach;
+            return candidate;
+        }
+        approach = null;
+        return null;
     }
 
     private TreeWorkPlan findTreePlan() {
