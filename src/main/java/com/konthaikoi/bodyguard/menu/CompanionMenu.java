@@ -68,7 +68,7 @@ public final class CompanionMenu extends AbstractContainerMenu {
         ItemStack copy = source.copy();
 
         if (index >= 6 && index < 33) {
-            if (!moveItemStackTo(source, 33, 42, false)) return empty;
+            if (!moveItemStackTo(source, 33, 69, false)) return empty;
         } else if (index >= 33) {
             if (!moveItemStackTo(source, 6, 33, false)) return empty;
         } else {
