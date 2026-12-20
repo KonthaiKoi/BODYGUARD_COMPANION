@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Allows the owner to equip a tool or armor piece by right-clicking the Companion with it. */
+/** Allows an owner or Manager to equip a utility tool or armor piece by right-clicking the Companion with it. */
 @Mod.EventBusSubscriber(modid = BodyguardCompanion.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CompanionEquipmentHandler {
     private CompanionEquipmentHandler() {}
@@ -24,7 +24,7 @@ public final class CompanionEquipmentHandler {
                 || !(event.getEntity() instanceof ServerPlayer player)) return;
         ItemStack held = player.getItemInHand(event.getHand());
         if (!isEquipable(held)) return;
-        if (!CompanionLifecycleService.isAuthoritativeOwner(player, companion)
+        if (!CompanionLifecycleService.isAuthorizedManager(player, companion)
                 || player.distanceToSqr(companion) > 64.0D) return;
 
         EquipmentSlot slot = held.getItem() instanceof ArmorItem armor

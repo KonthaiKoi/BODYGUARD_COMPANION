@@ -870,7 +870,9 @@ public final class CompanionLifecycleService {
 
     public static boolean canAccessInventory(ServerPlayer player, BodyguardEntity entity) {
         CompanionRole role = getAuthorizedRole(player, entity);
-        return role != null && role.canUseEverydayCommands();
+        // The current menu exposes mutable storage/equipment slots. Keep that
+        // capability limited to the owner and Managers until a read-only view exists.
+        return role != null && role.canManage();
     }
 
     public static boolean canPerformCompanionAction(ServerPlayer player, BodyguardEntity entity,
@@ -895,7 +897,7 @@ public final class CompanionLifecycleService {
             };
         }
         if (role == CompanionRole.MEMBER) {
-            if ("talk".equals(action) || "open_inventory".equals(action)) return true;
+            if ("talk".equals(action)) return true;
             if ("mode".equals(action)) {
                 String mode = value == null ? "" : value.toUpperCase(java.util.Locale.ROOT);
                 return mode.equals("FOLLOW_OWNER") || mode.equals("STAY_GUARD");

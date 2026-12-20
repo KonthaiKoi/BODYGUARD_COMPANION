@@ -44,6 +44,8 @@ public final class CompanionAccessControlHarness {
         require(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
                 "member everyday action permissions");
         require(service, "public static boolean canAccessInventory", "shared inventory permission check");
+        require(service, "return role != null && role.canManage()", "mutable inventory restricted to owner and Manager");
+        require(service, 'if ("talk".equals(action)) return true;', "Member access excludes mutable inventory");
         require(packet, "canPerformCompanionAction(player, companion, packet.action, packet.value)",
                 "every GUI packet revalidates server role");
         require(packet, "case \"invite_member\"", "invite packet handling");

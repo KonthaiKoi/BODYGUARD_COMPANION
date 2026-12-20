@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -21,12 +22,12 @@ public final class CompanionFeedingHandler {
 
         Player player = event.getEntity();
         ItemStack held = player.getItemInHand(event.getHand());
-        FoodProperties food = held.getFoodProperties(player);
-        if (food == null || food.getNutrition() <= 0) return;
+        FoodProperties food = held.getFoodProperties(companion);
+        if (food == null || food.getNutrition() <= 0 || !food.getEffects().isEmpty()) return;
 
         event.setCanceled(true);
-        if (!companion.isAlive() || companion.getOwnerId() == null
-                || !player.getUUID().equals(companion.getOwnerId())) {
+        if (!(player instanceof ServerPlayer serverPlayer)
+                || !CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, companion)) {
             player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_owner"));
             return;
         }
@@ -38,12 +39,14 @@ public final class CompanionFeedingHandler {
         }
 
         float before = companion.getHealth();
-        companion.heal(Math.max(1.0F, food.getNutrition() * 1.5F));
+        companion.heal(Math.min(missingHealth, Math.max(1.0F, food.getNutrition() * 0.75F)));
+        companion.playSound(net.minecraft.sounds.SoundEvents.GENERIC_EAT, 0.8F,
+                0.9F + companion.getRandom().nextFloat() * 0.2F);
         float restored = companion.getHealth() - before;
         if (restored <= 0.0F) return;
 
         if (!player.getAbilities().instabuild) held.shrink(1);
-        player.sendSystemMessage(Component.translatable(
+        serverPlayer.sendSystemMessage(Component.translatable(
                 "bodyguard_companion.feed.healed", Math.round(restored)));
     }
 }
