@@ -50,6 +50,10 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "CompanionWorkStatus.UNREACHABLE", "unreachable target status");
         require(workGoal, "CompanionWorkStatus.INVENTORY_FULL", "work storage status");
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
+        require(pickupGoal, "unreachableItems.add(target.getUUID())", "remember blocked item entities");
+        require(pickupGoal, "!unreachableItems.contains(item.getUUID())", "skip previously unreachable drops");
+        require(pickupGoal, "hasUnreachableItem()", "report unreachable drops instead of retrying forever");
+        require(pickupGoal, "unreachableItems.clear()", "reset unreachable-item cache when collection task is disabled");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
         String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
