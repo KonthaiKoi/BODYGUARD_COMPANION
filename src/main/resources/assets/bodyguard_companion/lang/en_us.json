@@ -68,7 +68,7 @@
   "bodyguard_companion.gui.active": "Active",
   "bodyguard_companion.gui.unavailable": "Unavailable",
   "bodyguard_companion.gui.talk": "Talk",
-  "bodyguard_companion.gui.behavior_hint": "Choose how your Bodyguard behaves.",
+  "bodyguard_companion.gui.behavior_hint": "Choose how your Bodyguard behaves. It only fights hostile monsters attacking you; Passive disables defense.",
   "bodyguard_companion.gui.player_name": "Online player name",
   "bodyguard_companion.gui.follow_player": "Follow player",
   "bodyguard_companion.gui.name_hint": "Set a name (up to 32 characters).",
