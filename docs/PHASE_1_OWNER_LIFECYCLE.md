@@ -1,21 +1,38 @@
 # Phase 1 — Owner identity and lifecycle foundation
 
-## Included
-- Companion entities persist their stable companion ID, owner UUID, and entity generation in entity NBT.
-- A server-side lifecycle service creates the first companion for an owner.
-- The persistent profile is written only after the entity is successfully added to the server world.
-- The service rejects a second profile for the same owner, preventing accidental duplicate creation.
-- The `/bodyguard summon` server command provides a minimal entry point for creating the owner's companion.
-- A temporary vanilla humanoid renderer is registered on the client so the entity has a visible model while dedicated artwork is pending.
+**Status:** Early implementation exists; full owner lifecycle is not complete.  
+**Target:** Minecraft 1.20.1 / Forge 47.4.5 / Java 17.
 
-## Deliberately not included
-- GUI, networking, AI, combat, death/revival timers, cross-dimension recovery, and custom companion artwork/animation.
-- Automatic recovery of an unloaded or missing active entity. This requires the later lifecycle reconciliation phase and must not spawn duplicates based on incomplete world/chunk state.
+## Included in the current code
+
+- Companion entities persist a Companion ID, owner UUID and entity generation in entity NBT.
+- A server-side lifecycle service can create a Companion for a player.
+- The basic profile map is stored in Overworld SavedData.
+- The /bodyguard summon command provides a manual entry point.
+- A temporary vanilla humanoid renderer is registered on the client.
+- Same-dimension follow, stay, wander and passive mode values exist.
+
+## Important limitations and ordering issue
+
+- The current creation method adds the entity to the world **before** storing its profile. A crash between these actions can leave an entity without an authoritative profile. This is a known defect in the early implementation, not an accepted lifecycle guarantee.
+- The current entity NBT also duplicates mutable state (owner, mode and follow target). This conflicts with the V3 target architecture and requires a versioned migration plan before replacing the old keys.
+- The profile is not a complete CompanionRecord and is not protected by a production transaction journal.
+- Creation is manual. First-join auto-spawn, logout park, login restore, cross-dimension follow, offline-owner sweep, safe-spawn validation and duplicate-generation reconciliation are not implemented.
+- Roles, invites, transfer, packets, GUI, inventory, death/drop transactions and recovery are not implemented.
+- Autonomous target/attack goals are disabled and must remain gated.
 
 ## Validation
-- GitHub Actions compiles and reobfuscates the mod JAR.
-- GitHub Actions launches a Forge 1.20.1 dedicated server and confirms the server reaches its `Done (...)` ready marker.
-- The player command and client renderer still require an in-game client test.
+
+- CI compiles and reobfuscates the mod JAR on Ubuntu.
+- CI runs five test-only verification harnesses on Ubuntu and Windows.
+- CI launches a Forge Dedicated Server to its ready marker on both Ubuntu and Windows.
+- These checks do not replace an in-game Minecraft client test of entity rendering, commands, navigation and mode changes.
+- The journal harnesses are reference/test-only and do not exercise the current production profile/lifecycle code.
 
 ## Integration contract
-Call `CompanionLifecycleService.createForOwner(ServerPlayer)` only from a server-authoritative interaction or command. A null result means creation was not performed. Do not call it on the logical client.
+
+Call CompanionLifecycleService.createForOwner(ServerPlayer) only from a server-authoritative interaction or command. A null result means creation was not performed. Do not call it on the logical client.
+
+## Required replacement before expanding lifecycle
+
+After Architecture V3 receives explicit signoff, replace the current ordering with the specified journaled intent-first protocol: durable CREATE intent, safe loaded-chunk spawn validation, entity insertion with stable Companion UUID/generation, then durable commit and idempotent restart reconciliation. Do not treat current creation ordering as crash-safe.
