@@ -171,5 +171,15 @@
   "bodyguard_companion.gui.search.item.placeholder": "รหัสไอเทม เช่น minecraft:diamond",
   "bodyguard_companion.gui.search.collect": "เริ่มเก็บไอเทม",
   "bodyguard_companion.command.work.collect_item": "สั่งให้เก็บไอเทม %s แล้ว จะค้นหาของที่ตกอยู่ใกล้บอดี้การ์ด",
-  "bodyguard_companion.command.work.collect_item_failed": "ไม่สามารถตั้งค่างานเก็บไอเทม %s ได้ กรุณาตรวจรหัสไอเทมและสถานะบอดี้การ์ด"
+  "bodyguard_companion.command.work.collect_item_failed": "ไม่สามารถตั้งค่างานเก็บไอเทม %s ได้ กรุณาตรวจรหัสไอเทมและสถานะบอดี้การ์ด",
+  "bodyguard_companion.gui.work.status": "สถานะงาน: %s",
+  "bodyguard_companion.work_status.idle": "ยังไม่มีงานที่กำลังทำ",
+  "bodyguard_companion.work_status.searching": "กำลังค้นหาเป้าหมายของงาน...",
+  "bodyguard_companion.work_status.moving": "กำลังเดินไปยังเป้าหมาย...",
+  "bodyguard_companion.work_status.working": "กำลังทำงาน...",
+  "bodyguard_companion.work_status.waiting_for_supplies": "กำลังรอเครื่องมือหรือสิ่งของที่จำเป็น",
+  "bodyguard_companion.work_status.no_target": "ไม่พบเป้าหมายที่เหมาะสมในบริเวณใกล้เคียง",
+  "bodyguard_companion.work_status.blocked_by_rules": "เซิร์ฟเวอร์ปิดการทำลายบล็อก จึงไม่สามารถทำงานนี้ได้",
+  "bodyguard_companion.work_status.unreachable": "ไปไม่ถึงเป้าหมายล่าสุด กำลังหาเป้าหมายอื่น",
+  "bodyguard_companion.work_status.inventory_full": "กระเป๋าเต็มแล้ว กรุณาเคลียร์ช่องเก็บของก่อน"
 }
