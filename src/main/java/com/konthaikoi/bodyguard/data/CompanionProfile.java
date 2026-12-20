@@ -141,11 +141,13 @@ public final class CompanionProfile {
         lastX = snapshot.x();
         lastY = snapshot.y();
         lastZ = snapshot.z();
+        // Customization belongs to the authoritative profile snapshot even
+        // when behavior restoration is intentionally skipped.
+        displayName = snapshot.displayName();
+        skinSourceId = snapshot.skinSourceId();
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
-            displayName = snapshot.displayName();
-            skinSourceId = snapshot.skinSourceId();
         } else {
             mode = existingMode;
             followTargetId = existingTarget;
