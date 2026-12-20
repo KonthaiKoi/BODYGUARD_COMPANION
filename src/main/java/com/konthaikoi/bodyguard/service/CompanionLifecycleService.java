@@ -330,6 +330,7 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
         if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
         profile.setFollowTargetId(target.getUUID());
+        profile.setWorkOrder(CompanionWorkOrder.NONE);
         profile.setMode(CompanionMode.FOLLOW_PLAYER);
         CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
         data.putProfile(profile);
@@ -344,6 +345,7 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
         if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
         profile.setMode(mode);
+        if (mode != CompanionMode.STAY_GUARD) profile.setWorkOrder(CompanionWorkOrder.NONE);
         CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
         data.putProfile(profile);
         CompanionJournal journal = JOURNALS.get(owner.getServer());
