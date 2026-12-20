@@ -25,7 +25,6 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
-    private UUID ownerId;
     private long entityGeneration;
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
