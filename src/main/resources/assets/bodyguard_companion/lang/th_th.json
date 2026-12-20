@@ -90,5 +90,7 @@
   "bodyguard_companion.gui.follow_closer": "ให้ตามใกล้ขึ้น",
   "bodyguard_companion.gui.follow_farther": "ให้ตามห่างขึ้น",
   "bodyguard_companion.gui.mode_value": "พฤติกรรม: %s",
-  "bodyguard_companion.gui.health": "พลังชีวิต: %s / %s"
+  "bodyguard_companion.gui.health": "พลังชีวิต: %s / %s",
+  "bodyguard_companion.feed.full": "บอดี้การ์ดมีพลังชีวิตเต็มอยู่แล้ว",
+  "bodyguard_companion.feed.healed": "คุณฟื้นฟูพลังชีวิตให้บอดี้การ์ด %s หน่วย"
 }
