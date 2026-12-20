@@ -27,8 +27,10 @@ public final class CompanionScreen extends Screen {
     private EditBox localSkinInput;
     private EditBox biomeSearchInput;
     private EditBox structureSearchInput;
+    private EditBox itemSearchInput;
     private String biomeSearchDraft = "";
     private String structureSearchDraft = "";
+    private String itemSearchDraft = "";
     private String localSkinDraft = "";
     private Component skinStatus = Component.empty();
     private String nameDraft = "";
@@ -73,6 +75,7 @@ public final class CompanionScreen extends Screen {
         localSkinInput = null;
         biomeSearchInput = null;
         structureSearchInput = null;
+        itemSearchInput = null;
         if (tab != Tab.APPEARANCE) skinStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
@@ -290,7 +293,7 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSearch(int left, int top) {
-        biomeSearchInput = new EditBox(font, left + 12, top + 145, 210, 20,
+        biomeSearchInput = new EditBox(font, left + 12, top + 98, 210, 20,
                 Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
         biomeSearchInput.setMaxLength(128);
         biomeSearchInput.setValue(biomeSearchDraft);
@@ -301,11 +304,11 @@ public final class CompanionScreen extends Screen {
                 button -> {
                     biomeSearchDraft = biomeSearchInput.getValue().strip();
                     send("find_biome", biomeSearchDraft);
-                }).bounds(left + 230, top + 145, 90, 20).build();
+                }).bounds(left + 230, top + 98, 90, 20).build();
         findBiome.active = isOwner();
         addRenderableWidget(findBiome);
 
-        structureSearchInput = new EditBox(font, left + 12, top + 181, 210, 20,
+        structureSearchInput = new EditBox(font, left + 12, top + 140, 210, 20,
                 Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
         structureSearchInput.setMaxLength(128);
         structureSearchInput.setValue(structureSearchDraft);
@@ -316,9 +319,24 @@ public final class CompanionScreen extends Screen {
                 button -> {
                     structureSearchDraft = structureSearchInput.getValue().strip();
                     send("find_structure", structureSearchDraft);
-                }).bounds(left + 230, top + 181, 90, 20).build();
+                }).bounds(left + 230, top + 140, 90, 20).build();
         findStructure.active = isOwner();
         addRenderableWidget(findStructure);
+
+        itemSearchInput = new EditBox(font, left + 12, top + 182, 210, 20,
+                Component.translatable("bodyguard_companion.gui.search.item.placeholder"));
+        itemSearchInput.setMaxLength(128);
+        itemSearchInput.setValue(itemSearchDraft);
+        itemSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.item.placeholder"));
+        itemSearchInput.active = isOwner();
+        addRenderableWidget(itemSearchInput);
+        Button collectItem = Button.builder(Component.translatable("bodyguard_companion.gui.search.collect"),
+                button -> {
+                    itemSearchDraft = itemSearchInput.getValue().strip();
+                    send("collect_item", itemSearchDraft);
+                }).bounds(left + 230, top + 182, 90, 20).build();
+        collectItem.active = isOwner();
+        addRenderableWidget(collectItem);
     }
 
     private void buildOwnership(int left, int top) {
@@ -443,7 +461,7 @@ public final class CompanionScreen extends Screen {
             }
         } else if (tab == Tab.SEARCH) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.hint"),
-                    left + 12, top + 118, 0xD0D8E0, false);
+                    left + 12, top + 60, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.biome.label"),
                     left + 12, top + 132, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.structure.label"),
