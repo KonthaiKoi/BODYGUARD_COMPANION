@@ -296,6 +296,17 @@ public final class JournalFormatHarness {
             if (payloadLength > MAX_PAYLOAD) throw new IOException("payload exceeds limit");
             long totalLength = FIXED_BYTES + payloadLength;
             if (remaining < totalLength) {
+                // If the complete header and payload are present but the CRC
+                // is torn, compare the uncommitted payload against already
+                // validated records sharing this operation ID. This is a
+                // conservative fail-closed check: a conflicting duplicate
+                // must not be hidden merely by truncating its checksum.
+                long bodyLength = 60L + payloadLength;
+                if (remaining >= bodyLength) {
+                    byte[] partialPayload = java.util.Arrays.copyOfRange(
+                            bytes, offset + 60, offset + 60 + (int) payloadLength);
+                    validatePartialOperationId(records, operationId, partialPayload);
+                }
                 validateOperationIds(records);
                 return new Scan(records, offset, true);
             }
@@ -318,6 +329,16 @@ public final class JournalFormatHarness {
      * This harness currently encodes PREPARE records only. The spec permits
      * duplicate operation IDs only when phase and payload are identical.
      */
+    private static void validatePartialOperationId(List<Record> records, UUID operationId,
+                                                    byte[] partialPayload) throws IOException {
+        for (Record record : records) {
+            if (record.operationId.equals(operationId)
+                    && !java.util.Arrays.equals(record.payload, partialPayload)) {
+                throw new IOException("conflicting torn duplicate operation ID");
+            }
+        }
+    }
+
     private static void validateOperationIds(List<Record> records) throws IOException {
         Map<UUID, byte[]> payloadByOperation = new HashMap<>();
         for (Record record : records) {
