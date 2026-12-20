@@ -2,15 +2,13 @@ package com.konthaikoi.bodyguard.entity.ai;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.EnumSet;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 /** Keeps the companion near its owner and recovers it if ordinary pathing fails. */
 public final class OwnerFollowGoal extends Goal {
@@ -124,51 +122,7 @@ public final class OwnerFollowGoal extends Goal {
     }
 
     private boolean trySafeRecall() {
-        if (owner == null || !(companion.level() instanceof ServerLevel level)) return false;
-        BlockPos center = owner.blockPosition();
-
-        for (int radius = 1; radius <= 4; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                    for (int dy = 1; dy >= -2; dy--) {
-                        BlockPos feet = center.offset(dx, dy, dz);
-                        BlockPos head = feet.above();
-                        BlockPos floor = feet.below();
-                        if (!level.hasChunkAt(feet) || !level.hasChunkAt(head) || !level.hasChunkAt(floor)) continue;
-
-                        BlockState floorState = level.getBlockState(floor);
-                        BlockState feetState = level.getBlockState(feet);
-                        BlockState headState = level.getBlockState(head);
-                        if (!floorState.isFaceSturdy(level, floor, Direction.UP)
-                                || !feetState.getCollisionShape(level, feet).isEmpty()
-                                || !headState.getCollisionShape(level, head).isEmpty()
-                                || !level.getFluidState(feet).isEmpty()
-                                || !level.getFluidState(head).isEmpty()
-                                || isHazard(floorState) || isHazard(feetState) || isHazard(headState)) continue;
-
-                        double oldX = companion.getX();
-                        double oldY = companion.getY();
-                        double oldZ = companion.getZ();
-                        companion.moveTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D,
-                                companion.getYRot(), companion.getXRot());
-                        if (level.noCollision(companion)) {
-                            companion.getNavigation().stop();
-                            return true;
-                        }
-                        companion.moveTo(oldX, oldY, oldZ, companion.getYRot(), companion.getXRot());
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    private boolean isHazard(BlockState state) {
-        return state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
-                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
-                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
-                || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE)
-                || state.is(Blocks.POWDER_SNOW);
+        return owner instanceof ServerPlayer serverOwner
+                && CompanionLifecycleService.trySafeRecall(serverOwner, companion);
     }
 }
