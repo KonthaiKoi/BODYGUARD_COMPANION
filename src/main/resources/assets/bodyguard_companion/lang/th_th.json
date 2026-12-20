@@ -194,8 +194,8 @@
   "bodyguard_companion.dialogue.status.unreachable": "ไปไม่ถึงเป้าหมายล่าสุด กำลังหาเส้นทางหรือเป้าหมายใหม่",
   "bodyguard_companion.dialogue.status.inventory_full": "ช่องเก็บของเต็มแล้ว ช่วยจัดพื้นที่ว่างก่อนเก็บของเพิ่มหน่อย",
   "bodyguard_companion.follow.target_unavailable": "ผู้เล่นที่ติดตามออกจากพื้นที่แล้ว บอดี้การ์ดจึงเปลี่ยนเป็นโหมดเฝ้าประจำที่",
-  "bodyguard_companion.gui.food_policy": "การกินอาหาร: {0} (กดเพื่อเปลี่ยน)",
+  "bodyguard_companion.gui.food_policy": "การกินอาหาร: %s (กดเพื่อเปลี่ยน)",
   "bodyguard_companion.food_policy.automatic": "กินเองอัตโนมัติ",
   "bodyguard_companion.food_policy.owner_only": "ให้เจ้าของป้อนเท่านั้น",
-  "bodyguard_companion.food_policy.description": "โหมดอัตโนมัติจะใช้อาหารทั่วไปจากคลังเมื่อบาดเจ็บ ส่วนโหมดเจ้าของป้อนจะปิดการกินเอง"
+  "bodyguard_companion.food_policy.description": "โหมดอัตโนมัติจะใช้อาหารทั่วไปจากคลังเมื่อบาดเจ็บ ส่วนโหมดเจ้าของป้อนจะปิดการกินเอง แต่เจ้าของยังป้อนอาหารด้วยมือได้"
 }

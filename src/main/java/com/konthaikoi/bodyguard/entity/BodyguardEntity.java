@@ -12,12 +12,15 @@ import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.nbt.ListTag;
@@ -90,6 +93,34 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
         // Threat handling is intentionally non-combat: this Companion warns and looks
         // toward hostile creatures but never acquires an attack target on its own.
+    }
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        FoodProperties food = held.getFoodProperties(this);
+        if (held.isEmpty() || food == null || food.getNutrition() <= 0
+                || !food.getEffects().isEmpty()) {
+            return super.mobInteract(player, hand);
+        }
+        if (this.level().isClientSide) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer serverPlayer)
+                || !CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, this)) {
+            return super.mobInteract(player, hand);
+        }
+        if (this.getHealth() >= this.getMaxHealth()) {
+            serverPlayer.sendSystemMessage(Component.translatable("bodyguard_companion.feed.full"));
+            return InteractionResult.CONSUME;
+        }
+
+        float restoredHealth = Math.min(this.getMaxHealth() - this.getHealth(),
+                Math.max(1.0F, food.getNutrition() * 0.75F));
+        this.heal(restoredHealth);
+        if (!serverPlayer.getAbilities().instabuild) held.shrink(1);
+        this.playSound(SoundEvents.GENERIC_EAT, 0.8F,
+                0.9F + this.getRandom().nextFloat() * 0.2F);
+        serverPlayer.sendSystemMessage(Component.translatable("bodyguard_companion.feed.healed", restoredHealth));
+        return InteractionResult.CONSUME;
     }
 
     @Override

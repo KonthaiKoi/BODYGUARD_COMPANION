@@ -25,6 +25,12 @@ public final class CompanionFoodPolicyHarness {
         require(entity, "this.getFoodPolicy() == CompanionFoodPolicy.AUTOMATIC",
                 "autonomous eating obeys the selected policy");
         require(entity, "DATA_FOOD_POLICY", "synchronized food policy");
+        require(entity, "public InteractionResult mobInteract(Player player, InteractionHand hand)",
+                "owner-controlled manual feeding");
+        require(entity, "CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, this)",
+                "manual feeding requires authoritative ownership");
+        require(entity, "held.shrink(1)", "manual feeding consumes one item outside creative mode");
+        require(entity, "food.getEffects().isEmpty()", "manual feeding rejects unsupported effect-bearing foods");
         require(service, "public static boolean setFoodPolicyForOwner", "owner-authorized policy mutation");
         require(service, "CompanionJournal.RecordType.PREPARE", "journal policy intent");
         require(service, "CompanionJournal.RecordType.COMMIT", "journal policy completion");
@@ -37,6 +43,7 @@ public final class CompanionFoodPolicyHarness {
         require(codec, "if (version >= 7)", "legacy snapshot compatibility");
         require(en, "bodyguard_companion.food_policy.automatic", "English automatic label");
         require(th, "bodyguard_companion.food_policy.owner_only", "Thai owner-only label");
+        require(en, "Food use: %s", "Minecraft formatted food policy label");
 
         System.out.println("CompanionFoodPolicyHarness: policy persistence, server authority and GUI gates passed.");
     }
