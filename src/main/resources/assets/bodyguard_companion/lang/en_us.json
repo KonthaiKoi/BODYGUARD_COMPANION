@@ -82,5 +82,7 @@
   "item.bodyguard_companion.hiring_contract": "Bodyguard Hiring Contract",
   "item.bodyguard_companion.bodyguard_remains": "Bodyguard Remains",
   "bodyguard_companion.hiring_contract.not_needed": "You can only use a hiring contract after your bodyguard has died.",
-  "bodyguard_companion.hiring_contract.used": "A new bodyguard has been hired."
+  "bodyguard_companion.hiring_contract.used": "A new bodyguard has been hired.",
+  "bodyguard_companion.gui.death_hint": "If your Bodyguard dies, collect the Remains. The old one cannot return.",
+  "bodyguard_companion.gui.hiring_hint": "Craft a Hiring Contract: 2 Paper + 1 Iron Ingot + 1 Emerald."
 }
