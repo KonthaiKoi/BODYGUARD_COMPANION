@@ -261,7 +261,7 @@ public final class LifecycleSnapshotCodec {
                 byte[] loadoutPayload = new byte[loadoutLength];
                 input.readFully(loadoutPayload);
                 try (DataInputStream loadoutInput = new DataInputStream(new ByteArrayInputStream(loadoutPayload))) {
-                    loadout = NbtIo.read(loadoutInput, NbtAccounter.create(MAX_LOADOUT_BYTES));
+                    loadout = NbtIo.read(loadoutInput, new NbtAccounter(MAX_LOADOUT_BYTES));
                     if (loadoutInput.available() != 0)
                         throw new IOException("Trailing bytes in lifecycle loadout payload");
                 }

@@ -30,7 +30,7 @@ public final class CompanionDeathEscrowHarness {
         require(entity, "public void clearCompanionLoadout()", "clear runtime loadout after escrow commit");
         require(profile, "loadout = snapshot.loadout()", "restore escrow from journal replay");
         require(codec, "MAX_LOADOUT_BYTES = 900 * 1024", "bound the maximum serialized loadout size");
-        require(codec, "NbtIo.read(loadoutInput, NbtAccounter.create(MAX_LOADOUT_BYTES))",
+        require(codec, "NbtIo.read(loadoutInput, new NbtAccounter(MAX_LOADOUT_BYTES))",
                 "decode NBT using a bounded NBT accounter");
         if (service.substring(prepare, clear).contains("entity.dropCompanionLoadout()")) {
             throw new AssertionError("The durable success path must not drop an additional copy of escrowed items.");
