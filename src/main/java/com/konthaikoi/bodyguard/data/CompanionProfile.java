@@ -6,6 +6,9 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Persistent server-side identity, behavior and lifecycle metadata for one Companion. */
 public final class CompanionProfile {
+    public static final String DEFAULT_DISPLAY_NAME = "Bodyguard";
+    public static final int MAX_DISPLAY_NAME_LENGTH = 32;
+
     private final UUID companionId;
     private UUID ownerId;
     private long entityGeneration;
@@ -18,6 +21,8 @@ public final class CompanionProfile {
     private double lastX;
     private double lastY;
     private double lastZ;
+    private String displayName = DEFAULT_DISPLAY_NAME;
+    private UUID skinSourceId;
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
         if (companionId == null) throw new IllegalArgumentException("companionId is required");
@@ -45,6 +50,26 @@ public final class CompanionProfile {
     public double getLastX() { return lastX; }
     public double getLastY() { return lastY; }
     public double getLastZ() { return lastZ; }
+    public String getDisplayName() { return displayName; }
+    public UUID getSkinSourceId() { return skinSourceId; }
+
+    public void setDisplayName(String displayName) {
+        String normalized = displayName == null ? "" : displayName.strip();
+        if (!isValidDisplayName(normalized)) throw new IllegalArgumentException("Invalid Companion display name");
+        this.displayName = normalized;
+    }
+
+    public static boolean isValidDisplayName(String name) {
+        if (name == null || name.isBlank() || name.codePointCount(0, name.length()) > MAX_DISPLAY_NAME_LENGTH) return false;
+        for (int offset = 0; offset < name.length();) {
+            int codePoint = name.codePointAt(offset);
+            if (Character.isISOControl(codePoint) || codePoint == 0x00A7) return false;
+            offset += Character.charCount(codePoint);
+        }
+        return true;
+    }
+
+    public void setSkinSourceId(UUID skinSourceId) { this.skinSourceId = skinSourceId; }
 
     public void setOwnerId(UUID ownerId) {
         if (ownerId == null) throw new IllegalArgumentException("ownerId");
@@ -100,7 +125,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ);
+                lastX, lastY, lastZ, displayName, skinSourceId);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -119,6 +144,8 @@ public final class CompanionProfile {
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
+            displayName = snapshot.displayName();
+            skinSourceId = snapshot.skinSourceId();
         } else {
             mode = existingMode;
             followTargetId = existingTarget;
@@ -127,7 +154,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 2);
+        tag.putInt("SchemaVersion", 3);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -140,6 +167,8 @@ public final class CompanionProfile {
         tag.putDouble("LastX", lastX);
         tag.putDouble("LastY", lastY);
         tag.putDouble("LastZ", lastZ);
+        tag.putString("DisplayName", displayName);
+        if (skinSourceId != null) tag.putUUID("SkinSourceId", skinSourceId);
         return tag;
     }
 
@@ -168,6 +197,9 @@ public final class CompanionProfile {
             profile.lifecycleState = profile.activeEntityId == null
                     ? CompanionLifecycleState.PARKED : CompanionLifecycleState.ACTIVE;
         }
+        String savedName = tag.getString("DisplayName");
+        if (isValidDisplayName(savedName)) profile.displayName = savedName;
+        profile.skinSourceId = tag.hasUUID("SkinSourceId") ? tag.getUUID("SkinSourceId") : null;
         if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
     }
