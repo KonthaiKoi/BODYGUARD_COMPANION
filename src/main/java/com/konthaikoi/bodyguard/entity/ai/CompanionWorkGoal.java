@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.entity.ai;
 
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -64,7 +65,21 @@ public final class CompanionWorkGoal extends Goal {
     @Override
     public boolean canUse() {
         CompanionWorkOrder order = companion.getWorkOrder();
-        if (order == CompanionWorkOrder.NONE || companion.level().isClientSide) return false;
+        if (companion.level().isClientSide) return false;
+        if (order == CompanionWorkOrder.NONE) {
+            companion.setWorkStatus(CompanionWorkStatus.IDLE);
+            return false;
+        }
+        // Item collection has its own navigation goal and status reporting.
+        if (order == CompanionWorkOrder.COLLECT_ITEMS) return false;
+        if (!companion.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
+            return false;
+        }
+        if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL) {
+            if (!companion.hasInventoryCapacity()) return false;
+            companion.setWorkStatus(CompanionWorkStatus.SEARCHING);
+        }
         if (order != lastOrder) {
             failedTargets.clear();
             lastFailedTreeRoot = null;
@@ -72,10 +87,14 @@ public final class CompanionWorkGoal extends Goal {
         }
         if (scanCooldown-- > 0) return false;
         scanCooldown = 12;
+        companion.setWorkStatus(CompanionWorkStatus.SEARCHING);
 
         if (order == CompanionWorkOrder.WOODCUTTING) {
             TreeWorkPlan plan = findTreePlan();
-            if (plan == null) return false;
+            if (plan == null) {
+                companion.setWorkStatus(CompanionWorkStatus.NO_TARGET);
+                return false;
+            }
             target = plan.anchor();
             treeAnchor = plan.anchor();
             approach = plan.approach();
@@ -85,20 +104,46 @@ public final class CompanionWorkGoal extends Goal {
             cleanupTicks = 0;
             navigationFailures = 0;
             navigationCooldown = 0;
+            companion.setWorkStatus(CompanionWorkStatus.MOVING);
             return true;
         }
 
         clearTreePlan();
         target = findTarget();
-        if (target == null) return false;
+        if (target == null) {
+            companion.setWorkStatus(hasRequiredSupplies(order)
+                    ? CompanionWorkStatus.NO_TARGET : CompanionWorkStatus.WAITING_FOR_SUPPLIES);
+            return false;
+        }
         approach = order == CompanionWorkOrder.PLANTING ? target : findApproach(target);
-        return approach != null;
+        if (approach == null) {
+            companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
+            return false;
+        }
+        companion.setWorkStatus(CompanionWorkStatus.MOVING);
+        return true;
+    }
+
+    private boolean hasRequiredSupplies(CompanionWorkOrder order) {
+        if (order == CompanionWorkOrder.STONE_MINING || order == CompanionWorkOrder.ORE_MINING) {
+            return !companion.getMainHandItem().isEmpty();
+        }
+        if (order == CompanionWorkOrder.PLANTING) {
+            for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
+                if (cropForSeed(companion.getInventory().getItem(slot)) != null) return true;
+            }
+            return false;
+        }
+        return true;
     }
 
     @Override
     public boolean canContinueToUse() {
         CompanionWorkOrder order = companion.getWorkOrder();
-        if (order == CompanionWorkOrder.NONE) return false;
+        if (order == CompanionWorkOrder.NONE || order == CompanionWorkOrder.COLLECT_ITEMS) return false;
+        if (companion.getWorkStatus() == CompanionWorkStatus.BLOCKED_BY_RULES) return false;
+        if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL
+                && !companion.hasInventoryCapacity()) return false;
         if (order == CompanionWorkOrder.WOODCUTTING) {
             return treeAnchor != null && (treeLogIndex < treeLogs.size() || cleanupTicks > 0)
                     && companion.level().hasChunkAt(treeAnchor);
@@ -114,6 +159,7 @@ public final class CompanionWorkGoal extends Goal {
         workCooldown = 0;
         navigationCooldown = 0;
         navigationFailures = 0;
+        companion.setWorkStatus(CompanionWorkStatus.MOVING);
     }
 
     @Override
@@ -143,6 +189,7 @@ public final class CompanionWorkGoal extends Goal {
             }
             if (navigationFailures >= 8) {
                 failedTargets.add(target.immutable());
+                companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
                 target = null;
                 approach = null;
                 companion.getNavigation().stop();
@@ -154,15 +201,24 @@ public final class CompanionWorkGoal extends Goal {
             return;
         }
         if (companion.distanceToSqr(
-                target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D) > 6.25D) return;
+                target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D) > 6.25D) {
+            companion.setWorkStatus(CompanionWorkStatus.MOVING);
+            return;
+        }
+        companion.setWorkStatus(CompanionWorkStatus.WORKING);
 
         Level level = companion.level();
         if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
             target = null;
+            companion.getNavigation().stop();
             return;
         }
+        if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL
+                && !companion.hasInventoryCapacity()) return;
 
         if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING) {
+            companion.setWorkStatus(CompanionWorkStatus.WORKING);
             plantCrop(level, target);
             target = null;
             companion.getNavigation().stop();
@@ -193,14 +249,22 @@ public final class CompanionWorkGoal extends Goal {
         target = null;
         approach = null;
         companion.getNavigation().stop();
+        if (companion.getWorkStatus() != CompanionWorkStatus.INVENTORY_FULL
+                && companion.getWorkStatus() != CompanionWorkStatus.BLOCKED_BY_RULES
+                && companion.getWorkStatus() != CompanionWorkStatus.UNREACHABLE) {
+            companion.setWorkStatus(CompanionWorkStatus.SEARCHING);
+        }
     }
 
     private void tickWoodcutting() {
         Level level = companion.level();
         if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
             abortWoodcutting();
             return;
         }
+        if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL
+                && !companion.hasInventoryCapacity()) return;
 
         companion.getLookControl().setLookAt(
                 treeAnchor.getX() + 0.5D, treeAnchor.getY() + 0.5D, treeAnchor.getZ() + 0.5D, 30.0F, 30.0F);
@@ -237,13 +301,17 @@ public final class CompanionWorkGoal extends Goal {
             if (navigationFailures > 10) {
                 // Abandon this tree and choose another instead of standing in place forever.
                 lastFailedTreeRoot = treeAnchor.immutable();
+                companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
                 abortWoodcutting();
+            } else {
+                companion.setWorkStatus(CompanionWorkStatus.MOVING);
             }
             return;
         }
         navigationFailures = 0;
 
         if (workCooldown > 0) {
+            companion.setWorkStatus(CompanionWorkStatus.WORKING);
             workCooldown--;
             return;
         }
@@ -254,6 +322,7 @@ public final class CompanionWorkGoal extends Goal {
         if (logDistance > 36.0D) {
             BlockPos alternateApproach = findApproach(logPos);
             if (alternateApproach == null) {
+                companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
                 treeLogIndex++;
                 return;
             }
@@ -527,8 +596,12 @@ public final class CompanionWorkGoal extends Goal {
         for (ItemEntity itemEntity : companion.level().getEntitiesOfClass(ItemEntity.class, area)) {
             if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()) continue;
             ItemStack remaining = companion.getInventory().addItem(itemEntity.getItem().copy());
-            if (remaining.isEmpty()) itemEntity.discard();
-            else itemEntity.setItem(remaining);
+            if (remaining.isEmpty()) {
+                itemEntity.discard();
+            } else {
+                itemEntity.setItem(remaining);
+                companion.setWorkStatus(CompanionWorkStatus.INVENTORY_FULL);
+            }
         }
     }
 
