@@ -417,6 +417,23 @@ public final class CompanionLifecycleService {
         }
     }
 
+    /**
+     * Checks ownership against persistent server data rather than the entity's
+     * client-synchronized cache. This prevents stale cache values after an
+     * update or ownership transfer from granting or denying GUI permissions.
+     */
+    public static boolean isAuthoritativeOwner(ServerPlayer player, BodyguardEntity entity) {
+        if (player == null || entity == null || entity.getCompanionId() == null
+                || player.getServer() == null || entity.level().isClientSide) return false;
+        CompanionProfile profile = CompanionSavedData.get(player.serverLevel())
+                .getProfile(entity.getCompanionId());
+        return profile != null
+                && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
+                && player.getUUID().equals(profile.getOwnerId())
+                && entity.getUUID().equals(profile.getActiveEntityId())
+                && entity.getEntityGeneration() == profile.getEntityGeneration();
+    }
+
     public static void reconcileEntityOnJoin(BodyguardEntity entity, ServerLevel level) {
         if (!JOURNALS.containsKey(level.getServer()) || entity.getCompanionId() == null) return;
         CompanionProfile profile = CompanionSavedData.get(level).getProfile(entity.getCompanionId());
@@ -428,8 +445,7 @@ public final class CompanionLifecycleService {
                    && !entity.getUUID().equals(profile.getActiveEntityId())
                 || profile.getEntityGeneration() != entity.getEntityGeneration()
                 || !entity.getUUID().equals(profile.getActiveEntityId())
-                || profile.getOwnerId() == null
-                || level.getServer().getPlayerList().getPlayer(profile.getOwnerId()) == null) {
+                || profile.getOwnerId() == null) {
             entity.discard();
             return;
         }
