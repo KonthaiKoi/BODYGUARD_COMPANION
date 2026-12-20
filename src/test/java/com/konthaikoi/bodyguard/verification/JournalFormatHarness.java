@@ -13,6 +13,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.CRC32C;
@@ -48,7 +50,8 @@ public final class JournalFormatHarness {
         testPartialHeaderAtEveryBoundary();
         testMultipleContiguousRecords();
         testMalformedUnsignedLengthsRejected();
-        System.out.println("JournalFormatHarness: 14 checks passed.");
+        testDuplicateOperationIdSemantics();
+        System.out.println("JournalFormatHarness: 15 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -217,6 +220,22 @@ public final class JournalFormatHarness {
         }
     }
 
+
+    private static void testDuplicateOperationIdSemantics() throws Exception {
+        UUID operationId = UUID.randomUUID();
+        UUID companionId = UUID.randomUUID();
+        byte[] payload = new byte[] {7, 8, 9};
+        byte[] first = encode(1, operationId, companionId, 4, payload);
+        byte[] identical = encode(2, operationId, companionId, 4, payload);
+        Scan accepted = scan(concat(first, identical));
+        check(accepted.records.size() == 2,
+                "identical operation ID phase/payload duplicate is accepted");
+
+        byte[] conflicting = encode(2, operationId, companionId, 4, new byte[] {7, 8, 10});
+        expectFailure(() -> scan(concat(first, conflicting)),
+                "conflicting operation ID payload duplicate is rejected");
+    }
+
     private static byte[] encode(long sequence, UUID operationId, UUID companionId,
                                  long expectedRevision, byte[] payload) throws IOException {
         if (payload.length > MAX_PAYLOAD) throw new IllegalArgumentException("payload too large");
@@ -281,7 +300,22 @@ public final class JournalFormatHarness {
             offset += (int) totalLength;
             expectedSequence++;
         }
+        validateOperationIds(records);
         return new Scan(records, offset, false);
+    }
+
+    /**
+     * This harness currently encodes PREPARE records only. The spec permits
+     * duplicate operation IDs only when phase and payload are identical.
+     */
+    private static void validateOperationIds(List<Record> records) throws IOException {
+        Map<UUID, byte[]> payloadByOperation = new HashMap<>();
+        for (Record record : records) {
+            byte[] previous = payloadByOperation.putIfAbsent(record.operationId, record.payload);
+            if (previous != null && !java.util.Arrays.equals(previous, record.payload)) {
+                throw new IOException("conflicting duplicate operation ID");
+            }
+        }
     }
 
     private static byte[] concat(byte[] a, byte[] b) {
