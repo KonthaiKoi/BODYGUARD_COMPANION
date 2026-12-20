@@ -39,9 +39,7 @@ public class BodyguardEntity extends PathfinderMob {
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
-    private final SimpleContainer inventory = new SimpleContainer(27) {
-        @Override public void setChanged() { super.setChanged(); BodyguardEntity.this.setChanged(); }
-    };
+    private final SimpleContainer inventory = new SimpleContainer(27);
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
