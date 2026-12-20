@@ -54,7 +54,7 @@ public final class JournalFormatHarness {
         testDeterministicPartialHeaderMutationFuzz();
         testTornRecordSequenceGapRejected();
         testBoundedDeterministicByteStreamFuzz();
-        System.out.println("JournalFormatHarness: 19 checks passed.");
+        System.out.println("JournalFormatHarness: 19 test groups passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -232,7 +232,7 @@ public final class JournalFormatHarness {
             for (int i = 0; i < recordCount; i++) {
                 byte[] payload = new byte[random.nextInt(129)];
                 random.nextBytes(payload);
-                records[i] = encode(i + 1L, UUID.randomUUID(), UUID.randomUUID(), i, payload);
+                records[i] = encode(i + 1L, nextUuid(random), nextUuid(random), i, payload);
             }
 
             byte[] stream = new byte[0];
@@ -310,6 +310,10 @@ public final class JournalFormatHarness {
         byte[] tornConflicting = java.util.Arrays.copyOf(conflicting, conflicting.length - 2);
         expectFailure(() -> scan(concat(first, tornConflicting)),
                 "a torn tail must not hide an earlier conflicting operation ID");
+    }
+
+    private static UUID nextUuid(Random random) {
+        return new UUID(random.nextLong(), random.nextLong());
     }
 
     private static byte[] encode(long sequence, UUID operationId, UUID companionId,
