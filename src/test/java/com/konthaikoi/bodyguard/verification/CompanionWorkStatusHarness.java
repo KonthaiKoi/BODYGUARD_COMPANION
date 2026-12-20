@@ -48,6 +48,7 @@ public final class CompanionWorkStatusHarness {
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
         require(entity, "foodUseCooldown", "self-care cooldown");
         require(entity, "candidate.getFoodProperties(this)", "item-sensitive food selection");
+        require(entity, "food.getSaturationModifier()", "saturation-aware food tie-breaker");
         require(entity, "!food.getEffects().isEmpty()", "avoid consuming effect-bearing foods");
         require(entity, "this.getHealth() <= this.getMaxHealth() * 0.55F", "low-health self-care threshold");
         require(entity, "bestFood.shrink(1)", "consume one food item from Companion inventory");
