@@ -463,9 +463,11 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.hint"),
                     left + 12, top + 60, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.biome.label"),
-                    left + 12, top + 132, 0xFFFFFF, false);
+                    left + 12, top + 82, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.structure.label"),
-                    left + 12, top + 168, 0xFFFFFF, false);
+                    left + 12, top + 124, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.item.label"),
+                    left + 12, top + 166, 0xFFFFFF, false);
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
