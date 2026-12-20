@@ -39,6 +39,8 @@ import net.minecraft.world.level.Level;
  * synchronized at runtime from the authoritative server profile.
  */
 public class BodyguardEntity extends PathfinderMob {
+    private static final EntityDataAccessor<String> DATA_COMPANION_ID =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_SKIN_SOURCE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_OWNER_ID =
@@ -114,6 +116,7 @@ public class BodyguardEntity extends PathfinderMob {
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
+        this.entityData.define(DATA_COMPANION_ID, "");
         this.entityData.define(DATA_SKIN_SOURCE, "");
         this.entityData.define(DATA_OWNER_ID, "");
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
@@ -124,6 +127,7 @@ public class BodyguardEntity extends PathfinderMob {
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
         this.companionId = companionId;
+        this.entityData.set(DATA_COMPANION_ID, companionId == null ? "" : companionId.toString());
         this.entityData.set(DATA_OWNER_ID, ownerId == null ? "" : ownerId.toString());
         String ownerName = "";
         if (ownerId != null && this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
@@ -136,7 +140,14 @@ public class BodyguardEntity extends PathfinderMob {
         this.setPersistenceRequired();
     }
 
-    public UUID getCompanionId() { return companionId; }
+    public UUID getCompanionId() {
+        String value = this.entityData.get(DATA_COMPANION_ID);
+        if (value != null && !value.isBlank()) {
+            try { return UUID.fromString(value); }
+            catch (IllegalArgumentException ignored) { return companionId; }
+        }
+        return companionId;
+    }
     public UUID getOwnerId() {
         String value = this.entityData.get(DATA_OWNER_ID);
         if (value == null || value.isBlank()) return null;

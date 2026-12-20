@@ -149,5 +149,6 @@
   "bodyguard_companion.local_skin.invalid_png": "Skin must be a valid 64x64 PNG image.",
   "bodyguard_companion.local_skin.error": "Could not read or save the local skin choice.",
   "bodyguard_companion.local_skin.folder_opened": "Opened the local skins folder.",
-  "bodyguard_companion.local_skin.folder_error": "Could not open the local skins folder."
+  "bodyguard_companion.local_skin.folder_error": "Could not open the local skins folder.",
+  "bodyguard_companion.death.location": "Your Companion fell at %s (X: %s, Y: %s, Z: %s)."
 }

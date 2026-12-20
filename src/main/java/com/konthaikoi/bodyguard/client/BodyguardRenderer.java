@@ -46,7 +46,9 @@ public final class BodyguardRenderer extends MobRenderer<BodyguardEntity, Humano
 
     @Override
     public ResourceLocation getTextureLocation(BodyguardEntity entity) {
-        ResourceLocation localSkin = LocalSkinManager.getTexture(entity.getUUID());
+        UUID companionId = entity.getCompanionId();
+        ResourceLocation localSkin = LocalSkinManager.getTexture(
+                companionId == null ? entity.getUUID() : companionId);
         if (localSkin != null) return localSkin;
 
         UUID sourceId = entity.getSkinSourceId();

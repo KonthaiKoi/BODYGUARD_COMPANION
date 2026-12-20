@@ -149,5 +149,6 @@
   "bodyguard_companion.local_skin.invalid_png": "สกินต้องเป็นไฟล์ PNG ขนาด 64x64 ที่ถูกต้อง",
   "bodyguard_companion.local_skin.error": "อ่านหรือบันทึกการตั้งค่าสกินในเครื่องไม่สำเร็จ",
   "bodyguard_companion.local_skin.folder_opened": "เปิดโฟลเดอร์สกินในเครื่องแล้ว",
-  "bodyguard_companion.local_skin.folder_error": "ไม่สามารถเปิดโฟลเดอร์สกินได้"
+  "bodyguard_companion.local_skin.folder_error": "ไม่สามารถเปิดโฟลเดอร์สกินได้",
+  "bodyguard_companion.death.location": "บอดี้การ์ดของคุณเสียชีวิตที่มิติ %s พิกัด X: %s, Y: %s, Z: %s"
 }

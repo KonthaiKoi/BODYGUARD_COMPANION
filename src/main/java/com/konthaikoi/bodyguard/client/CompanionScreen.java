@@ -228,7 +228,9 @@ public final class CompanionScreen extends Screen {
         Button applyLocal = Button.builder(Component.translatable("bodyguard_companion.gui.local_skin_apply"),
                 button -> {
                     localSkinDraft = localSkinInput.getValue();
-                    skinStatus = LocalSkinManager.apply(companion.getUUID(), localSkinDraft);
+                    UUID companionKey = companion.getCompanionId() == null
+                            ? companion.getUUID() : companion.getCompanionId();
+                    skinStatus = LocalSkinManager.apply(companionKey, localSkinDraft);
                 }).bounds(left + 230, top + 154, 90, 20).build();
         applyLocal.active = isOwner();
         addRenderableWidget(applyLocal);
@@ -240,7 +242,9 @@ public final class CompanionScreen extends Screen {
         addRenderableWidget(openFolder);
         Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.skin.default"),
                 button -> {
-                    LocalSkinManager.reset(companion.getUUID());
+                    UUID companionKey = companion.getCompanionId() == null
+                            ? companion.getUUID() : companion.getCompanionId();
+                    LocalSkinManager.reset(companionKey);
                     send("skin_reset", "");
                     skinStatus = Component.translatable("bodyguard_companion.local_skin.reset");
                 }).bounds(left + 170, top + 182, 150, 20).build();

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -237,7 +238,9 @@ public final class CompanionLifecycleService {
                 || previous.getEntityGeneration() != entity.getEntityGeneration()) return;
 
         CompanionProfile candidate = previous.copy();
-        candidate.setLastLocation(level.dimension().location().toString(),
+        BlockPos deathPos = entity.blockPosition();
+        String deathDimension = level.dimension().location().toString();
+        candidate.setLastLocation(deathDimension,
                 entity.getX(), entity.getY(), entity.getZ());
         candidate.setLoadout(new net.minecraft.nbt.CompoundTag());
         candidate.markDead(-1L);
@@ -249,9 +252,16 @@ public final class CompanionLifecycleService {
             data.putProfile(candidate);
             entity.dropCompanionLoadout();
             entity.spawnAtLocation(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
+            level.sendParticles(ParticleTypes.CLOUD, entity.getX(), entity.getY() + 0.35D,
+                    entity.getZ(), 20, 0.45D, 0.25D, 0.45D, 0.015D);
+            level.sendParticles(ParticleTypes.SOUL, entity.getX(), entity.getY() + 0.45D,
+                    entity.getZ(), 12, 0.35D, 0.25D, 0.35D, 0.02D);
             writeSnapshotIfSafe(server, journal, data);
             ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
             if (owner != null) {
+                owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.death.location", deathDimension,
+                        deathPos.getX(), deathPos.getY(), deathPos.getZ()));
                 owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "bodyguard_companion.death.awaiting_rehire"));
             }
