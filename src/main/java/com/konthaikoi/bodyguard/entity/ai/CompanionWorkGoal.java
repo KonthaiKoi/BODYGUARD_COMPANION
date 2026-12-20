@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -63,7 +64,10 @@ public final class CompanionWorkGoal extends Goal {
             return;
         }
         if (isValidTarget(level.getBlockState(target))) {
-            level.destroyBlock(target, true, companion);
+            BlockState state = level.getBlockState(target);
+            net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(target);
+            Block.dropResources(state, level, target, blockEntity, companion, companion.getMainHandItem());
+            level.destroyBlock(target, false, companion);
             workCooldown = 12;
         }
         target = null;
