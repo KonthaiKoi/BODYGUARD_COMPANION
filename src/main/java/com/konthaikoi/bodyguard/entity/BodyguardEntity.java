@@ -40,6 +40,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_WORK_ORDER =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_MODE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
     private long entityGeneration;
@@ -71,6 +73,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
         this.entityData.define(DATA_OWNER_NAME, "");
         this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
+        this.entityData.define(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -100,7 +103,13 @@ public class BodyguardEntity extends PathfinderMob {
     public void setFollowDistance(int distance) {
         this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(12, distance)));
     }
-    public CompanionMode getMode() { return mode; }
+    public CompanionMode getMode() {
+        try {
+            return CompanionMode.valueOf(this.entityData.get(DATA_MODE));
+        } catch (IllegalArgumentException ignored) {
+            return mode;
+        }
+    }
     public UUID getFollowTargetId() { return followTargetId; }
     public CompanionWorkOrder getWorkOrder() {
         try {
@@ -188,6 +197,7 @@ public class BodyguardEntity extends PathfinderMob {
 
     public void setMode(CompanionMode mode) {
         this.mode = mode == null ? CompanionMode.FOLLOW_OWNER : mode;
+        this.entityData.set(DATA_MODE, this.mode.name());
         this.getNavigation().stop();
         if (this.mode == CompanionMode.PASSIVE) this.setTarget(null);
     }
@@ -233,6 +243,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.workOrder = CompanionWorkOrder.NONE;
         this.entityData.set(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
         mode = CompanionMode.FOLLOW_OWNER;
+        this.entityData.set(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
         followTargetId = null;
         setSkinSourceId(null);
     }
