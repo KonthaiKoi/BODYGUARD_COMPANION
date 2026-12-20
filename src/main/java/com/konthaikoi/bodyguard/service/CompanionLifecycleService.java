@@ -82,7 +82,7 @@ public final class CompanionLifecycleService {
             return null;
         }
         // Death is final for this Companion generation. Login must never silently
-        // recreate it; a future recovery item will explicitly authorize hiring a new one.
+        // recreate it; only a crafted Hiring Contract can authorize a new generation.
         if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.DEAD) {
             owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.death.awaiting_rehire"));
