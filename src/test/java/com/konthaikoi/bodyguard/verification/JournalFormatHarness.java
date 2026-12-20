@@ -53,7 +53,8 @@ public final class JournalFormatHarness {
         testDuplicateOperationIdSemantics();
         testDeterministicPartialHeaderMutationFuzz();
         testTornRecordSequenceGapRejected();
-        System.out.println("JournalFormatHarness: 18 checks passed.");
+        testBoundedDeterministicByteStreamFuzz();
+        System.out.println("JournalFormatHarness: 19 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -219,6 +220,52 @@ public final class JournalFormatHarness {
             final int currentTrial = trial;
             expectFailure(() -> scan(prefix),
                     "mutated partial header must fail closed at trial " + currentTrial);
+        }
+    }
+
+
+    private static void testBoundedDeterministicByteStreamFuzz() throws Exception {
+        Random random = new Random(0xF022_2026L);
+        for (int trial = 0; trial < 512; trial++) {
+            int recordCount = 1 + random.nextInt(4);
+            byte[][] records = new byte[recordCount][];
+            for (int i = 0; i < recordCount; i++) {
+                byte[] payload = new byte[random.nextInt(129)];
+                random.nextBytes(payload);
+                records[i] = encode(i + 1L, UUID.randomUUID(), UUID.randomUUID(), i, payload);
+            }
+
+            byte[] stream = new byte[0];
+            for (byte[] record : records) stream = concat(stream, record);
+
+            // Mix valid streams, arbitrary single-byte corruption, valid-prefix
+            // truncations, and short random suffixes. All inputs remain bounded.
+            int mode = random.nextInt(4);
+            if (mode == 1 && stream.length > 0) {
+                stream[random.nextInt(stream.length)] ^= (byte) (1 + random.nextInt(255));
+            } else if (mode == 2 && stream.length > 1) {
+                stream = java.util.Arrays.copyOf(stream, random.nextInt(stream.length));
+            } else if (mode == 3) {
+                byte[] suffix = new byte[random.nextInt(60)];
+                random.nextBytes(suffix);
+                stream = concat(stream, suffix);
+            }
+
+            try {
+                Scan result = scan(stream);
+                check(result.validBytes >= 0 && result.validBytes <= stream.length,
+                        "fuzz valid-byte boundary stays in range at trial " + trial);
+                check(result.tornTail ? result.validBytes < stream.length
+                                : result.validBytes == stream.length,
+                        "fuzz torn-tail boundary is internally consistent at trial " + trial);
+                long expected = 1;
+                for (Record record : result.records) {
+                    check(record.sequence == expected++,
+                            "fuzz accepted records retain contiguous sequences at trial " + trial);
+                }
+            } catch (IOException expectedMalformedInput) {
+                // Arbitrary mutations are expected to fail closed.
+            }
         }
     }
 
