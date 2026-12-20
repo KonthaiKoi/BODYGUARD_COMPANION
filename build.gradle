@@ -149,6 +149,14 @@ tasks.register('verifyDedicatedServerClassloadingGate', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.DedicatedServerClassloadingGateHarness'
 }
 
+tasks.register('verifyProductionJournal', JavaExec) {
+    group = 'verification'
+    description = 'Runs tests against the production journal storage component.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionJournalHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
