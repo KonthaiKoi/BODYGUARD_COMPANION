@@ -17,6 +17,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.Tags;
 
 import java.util.EnumSet;
 
@@ -217,12 +218,15 @@ public final class CompanionWorkGoal extends Goal {
     private boolean isValidTarget(BlockPos pos, BlockState state) {
         return switch (companion.getWorkOrder()) {
             case WOODCUTTING -> state.is(BlockTags.LOGS) && companion.getMainHandItem().isCorrectToolForDrops(state);
-            case STONE_MINING -> (state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
+            case STONE_MINING -> (state.is(BlockTags.BASE_STONE_OVERWORLD)
+                    || state.is(BlockTags.BASE_STONE_NETHER)
+                    || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
-            case ORE_MINING -> (state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
-                    || state.is(BlockTags.COPPER_ORES) || state.is(BlockTags.GOLD_ORES)
-                    || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
-                    || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES))
+            case ORE_MINING -> (state.is(Tags.Blocks.ORES) || state.is(BlockTags.COAL_ORES)
+                    || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES)
+                    || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.REDSTONE_ORES)
+                    || state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.DIAMOND_ORES)
+                    || state.is(BlockTags.EMERALD_ORES))
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
             case FARMING -> isFarmHarvestTarget(pos, state);
             case PLANTING -> state.isAir();
