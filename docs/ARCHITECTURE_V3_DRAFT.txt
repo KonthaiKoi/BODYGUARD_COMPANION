@@ -1175,4 +1175,28 @@ confirm that the non-fatal Windows cache path warning disappears.
 
 Architecture signoff remains withheld.
 
+======================================================================
+20. EXACT-TARGET FORGE EVENT / PERSISTENCE / PACKET API PROBE — 2026-12-20
+======================================================================
+
+Initial event-only probe commit: eeeac7bc125f94e3de81d44670efbb8ba8fb108d
+Expanded probe commit: 2425372a681025e894ff239b075ce89bbb9d5c51
+CI run #111 (16 checks): https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50589222787
+CI run #112 (20 checks): https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50589521285
+
+The test-only ForgeEventApiProbeHarness is wired into Gradle check. It compiles
+against the configured Forge 47.4.5 development dependency and checks selected
+lifecycle, chunk, player, death/drop, SavedData and packet-context methods plus
+@Cancelable metadata. The initial 16-check version passed CI #111. The expanded
+20-check version passed CI #112 on Windows and Ubuntu; both logs report
+20 exact-target API checks passed. All five other verification harnesses also
+passed, both dedicated-server startup smoke tests reached their ready markers,
+and Ubuntu additionally built/reobfuscated and uploaded the mod artifact.
+
+It closes selected API compile/signature questions only. It does not prove
+event dispatch ordering, runtime timing, event priorities, packet authorization,
+SavedData durability, behavior with foreign mod listeners, or any
+lifecycle/death transaction. Architecture V3 remains unsigned; no production
+lifecycle or journal implementation is authorized by this probe.
+
 END OF ARCHITECTURE V3 DRAFT

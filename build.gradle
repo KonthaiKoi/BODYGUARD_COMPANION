@@ -135,7 +135,7 @@ tasks.register('verifyNonCombatBehaviorGate', JavaExec) {
 
 tasks.register('verifyForgeEventApi', JavaExec) {
     group = 'verification'
-    description = 'Compiles and checks the exact Forge lifecycle/death/drop event API surface.'
+    description = 'Compiles and checks exact Forge lifecycle, persistence and packet-context API surfaces.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
