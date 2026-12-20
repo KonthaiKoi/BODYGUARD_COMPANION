@@ -812,6 +812,26 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    private static CompanionProfile findProfileByManager(CompanionSavedData data, UUID playerId) {
+        if (data == null || playerId == null) return null;
+        for (CompanionProfile profile : data.getProfiles()) {
+            CompanionRole role = profile.getRole(playerId);
+            if (role != null && role.canManage()
+                    && profile.getLifecycleState() != CompanionLifecycleState.DEAD) return profile;
+        }
+        return null;
+    }
+
+    private static CompanionProfile findProfileByEveryday(CompanionSavedData data, UUID playerId) {
+        if (data == null || playerId == null) return null;
+        for (CompanionProfile profile : data.getProfiles()) {
+            CompanionRole role = profile.getRole(playerId);
+            if (role != null && role.canUseEverydayCommands()
+                    && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE) return profile;
+        }
+        return null;
+    }
+
     public static CompanionRole getAuthorizedRole(ServerPlayer player, BodyguardEntity entity) {
         if (player == null || entity == null || player.getServer() == null
                 || entity.level().isClientSide || player.getServer() != entity.level().getServer()

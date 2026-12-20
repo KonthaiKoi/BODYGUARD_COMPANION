@@ -22,6 +22,8 @@ public final class CompanionAccessControlHarness {
         require(savedData, "expiresAtGameTime", "time-limited invitation data");
         require(savedData, "invitation.inviteeId().equals(inviteeId)", "duplicate invitation check by recipient");
         require(savedData, "tag.put(\"Invitations\", pending)", "pending invitation NBT persistence");
+        require(service, "private static CompanionProfile findProfileByManager", "manager role lookup");
+        require(service, "private static CompanionProfile findProfileByEveryday", "member role lookup");
         require(service, "public static boolean inviteMemberForOwner", "owner invitation creation");
         require(service, "owner.distanceToSqr(invitee) > 64.0D * 64.0D", "nearby same-dimension invite restriction");
         require(service, "public static boolean acceptInvitation", "recipient acceptance endpoint");

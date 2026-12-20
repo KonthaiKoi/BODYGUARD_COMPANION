@@ -30,6 +30,7 @@ public final class CompanionScreen extends Screen {
     private EditBox playerInput;
     private EditBox ownerInput;
     private EditBox memberInput;
+    private String memberDraft = "";
     private CompanionRole memberRoleDraft = CompanionRole.MANAGER;
     private int memberPage;
     private EditBox localSkinInput;
@@ -422,7 +423,7 @@ public final class CompanionScreen extends Screen {
                         buildWidgets();
                     }
                 }).bounds(left + 230, top + 104, 90, 20).build();
-        transfer.active = isPrimaryOwner() && (transferArmed || !ownerInput.getValue().isBlank());
+        transfer.active = isPrimaryOwner();
         addRenderableWidget(transfer);
 
         Button cancel = Button.builder(Component.translatable("bodyguard_companion.gui.cancel"),
@@ -448,6 +449,8 @@ public final class CompanionScreen extends Screen {
         memberInput = new EditBox(font, left + 12, top + 92, 205, 20,
                 Component.translatable("bodyguard_companion.access.player"));
         memberInput.setMaxLength(16);
+        memberInput.setValue(memberDraft);
+        memberInput.setResponder(value -> memberDraft = value);
         memberInput.setHint(Component.translatable("bodyguard_companion.access.player"));
         addRenderableWidget(memberInput);
 
