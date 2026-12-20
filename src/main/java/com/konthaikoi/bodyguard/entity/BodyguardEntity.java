@@ -15,6 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -93,6 +94,61 @@ public class BodyguardEntity extends PathfinderMob {
     public UUID getFollowTargetId() { return followTargetId; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
     public SimpleContainer getInventory() { return inventory; }
+    public CompoundTag saveLoadout() {
+        CompoundTag result = new CompoundTag();
+        ListTag storedItems = new ListTag();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty()) {
+                CompoundTag itemTag = stack.save(new CompoundTag());
+                itemTag.putByte("Slot", (byte) slot);
+                storedItems.add(itemTag);
+            }
+        }
+        result.put("CompanionInventory", storedItems);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                ItemStack stack = getItemBySlot(slot);
+                if (!stack.isEmpty()) result.put("Equipment_" + slot.name(), stack.save(new CompoundTag()));
+            }
+        }
+        return result;
+    }
+
+    public void loadLoadout(CompoundTag loadout) {
+        inventory.clearContent();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                setItemSlot(slot, ItemStack.EMPTY);
+                String key = "Equipment_" + slot.name();
+                if (loadout.contains(key, 10)) setItemSlot(slot, ItemStack.of(loadout.getCompound(key)));
+            }
+        }
+        ListTag storedItems = loadout.getList("CompanionInventory", 10);
+        for (int i = 0; i < storedItems.size(); i++) {
+            CompoundTag itemTag = storedItems.getCompound(i);
+            int slot = itemTag.getByte("Slot") & 255;
+            if (slot < inventory.getContainerSize()) inventory.setItem(slot, ItemStack.of(itemTag));
+        }
+    }
+
+    public void dropCompanionLoadout() {
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty()) spawnAtLocation(stack.copy());
+            inventory.setItem(slot, ItemStack.EMPTY);
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                ItemStack stack = getItemBySlot(slot);
+                if (!stack.isEmpty()) {
+                    spawnAtLocation(stack.copy());
+                    setItemSlot(slot, ItemStack.EMPTY);
+                }
+            }
+        }
+    }
+
     public void setWorkOrder(CompanionWorkOrder order) {
         this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
         this.getNavigation().stop();
