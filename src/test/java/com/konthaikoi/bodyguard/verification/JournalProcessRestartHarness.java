@@ -1,6 +1,5 @@
 package com.konthaikoi.bodyguard.verification;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -11,6 +10,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Test-only Stage D process-restart/replay simulation.
@@ -190,11 +190,33 @@ public final class JournalProcessRestartHarness {
         command.add(System.getProperty("java.class.path"));
         command.add(JournalProcessRestartHarness.class.getName());
         command.addAll(List.of(childArgs));
-        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        process.getInputStream().transferTo(output);
-        int exit = process.waitFor();
-        return new ProcessResult(exit, output.toString(StandardCharsets.UTF_8));
+
+        Path outputFile = Files.createTempFile("bgc-child-process-", ".log");
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(outputFile.toFile())
+                    .start();
+
+            if (!process.waitFor(30, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor(5, TimeUnit.SECONDS);
+                String output = Files.readString(outputFile, StandardCharsets.UTF_8);
+                throw new IOException("child process timed out after 30 seconds: "
+                        + String.join(" ", command) + "\\n" + output);
+            }
+
+            int exit = process.exitValue();
+            String output = Files.readString(outputFile, StandardCharsets.UTF_8);
+            return new ProcessResult(exit, output);
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+                process.waitFor(5, TimeUnit.SECONDS);
+            }
+            Files.deleteIfExists(outputFile);
+        }
     }
 
     private static void appendForced(Path path, String record) throws IOException {
