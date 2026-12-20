@@ -23,6 +23,7 @@ public final class LifecycleSnapshotCodecHarness {
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
         workOrderPersistsAcrossNbtAndJournal(); count++;
+        pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
@@ -145,6 +146,33 @@ public final class LifecycleSnapshotCodecHarness {
         var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
         check(decoded.workOrder() == CompanionWorkOrder.ORE_MINING,
                 "work order must survive lifecycle journal encoding");
+    }
+
+    private static void pickupItemFilterPersistsAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        profile.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
+        profile.setPickupItemId("minecraft:diamond");
+
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getPickupItemId().equals("minecraft:diamond"),
+                "requested pickup item must survive profile NBT save/load");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.pickupItemId().equals("minecraft:diamond"),
+                "requested pickup item must survive lifecycle journal encoding");
+
+        loaded.setWorkOrder(CompanionWorkOrder.FARMING);
+        check(loaded.getPickupItemId().isEmpty(),
+                "changing away from item collection must clear the previous item filter");
+
+        CompanionProfile legacy = CompanionProfile.load(new net.minecraft.nbt.CompoundTag() {{
+            putUUID("CompanionId", UUID.randomUUID());
+            putUUID("OwnerId", UUID.randomUUID());
+            putString("WorkOrder", "COLLECT_ITEMS");
+        }});
+        check(legacy.getPickupItemId().isEmpty(),
+                "legacy profiles without an item filter must default to collect-all");
     }
 
     private static void badMagicRejected() throws Exception {
