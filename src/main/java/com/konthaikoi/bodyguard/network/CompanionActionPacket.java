@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraftforge.network.NetworkEvent;
 
 /** A bounded, allow-listed request sent by the Companion management screen. */
@@ -59,6 +60,15 @@ public final class CompanionActionPacket {
                 case "work" -> {
                     CompanionWorkOrder order = CompanionWorkOrder.fromId(packet.value);
                     success = CompanionLifecycleService.setWorkOrderForOwner(player, order);
+                }
+                case "unequip" -> {
+                    try {
+                        EquipmentSlot slot = EquipmentSlot.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = slot != EquipmentSlot.OFFHAND
+                                && CompanionLifecycleService.unequipForOwner(player, slot);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
                 }
                 case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
                 case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
