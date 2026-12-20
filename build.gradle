@@ -161,6 +161,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifySafeSpawnSource', JavaExec) {
+    group = 'verification'
+    description = 'Checks the safe spawn resolver uses full-volume and loaded-chunk-only validation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.SafeSpawnSourceHarness'
+}
+
 tasks.register('verifyDedicatedServerClassloadingGate', JavaExec) {
     group = 'verification'
     description = 'Checks that client-only API references remain isolated from common server code.'
@@ -215,4 +223,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifyCompanionWorkStatus')
     dependsOn tasks.named('verifyForgeEventApi')
     dependsOn tasks.named('verifyDedicatedServerClassloadingGate')
+    dependsOn tasks.named('verifySafeSpawnSource')
 }
