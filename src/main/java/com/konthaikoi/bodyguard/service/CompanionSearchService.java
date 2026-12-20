@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.service;
 
 import com.mojang.datafixers.util.Pair;
+import com.konthaikoi.bodyguard.network.CompanionNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -27,7 +28,7 @@ public final class CompanionSearchService {
     public static boolean findBiome(ServerPlayer owner, String rawId) {
         ResourceLocation id = ResourceLocation.tryParse(rawId == null ? "" : rawId.strip());
         if (id == null) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.invalid_id", rawId == null ? "" : rawId));
             return false;
         }
@@ -35,7 +36,7 @@ public final class CompanionSearchService {
         ServerLevel level = owner.serverLevel();
         ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, id);
         if (level.registryAccess().registryOrThrow(Registries.BIOME).getHolder(biomeKey).isEmpty()) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.biome.unknown", id));
             return false;
         }
@@ -44,13 +45,13 @@ public final class CompanionSearchService {
                 holder -> holder.is(biomeKey), owner.blockPosition(),
                 BIOME_SEARCH_RADIUS, BIOME_HORIZONTAL_STEP, BIOME_VERTICAL_STEP);
         if (result == null) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.biome.not_found", id));
             return false;
         }
 
         BlockPos pos = result.getFirst();
-        owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+        CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.search.biome.found", id,
                 pos.getX(), pos.getY(), pos.getZ()));
         return true;
@@ -69,12 +70,12 @@ public final class CompanionSearchService {
         BlockPos pos = level.findNearestMapStructure(
                 tag, owner.blockPosition(), STRUCTURE_SEARCH_RADIUS_CHUNKS, false);
         if (pos == null) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.structure.not_found", id));
             return false;
         }
 
-        owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+        CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.search.structure.found", id,
                 pos.getX(), pos.getY(), pos.getZ()));
         return true;
