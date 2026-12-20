@@ -127,5 +127,9 @@
   "bodyguard_companion.gui.equipment.slot.head": "ศีรษะ",
   "bodyguard_companion.gui.equipment.slot.chest": "ลำตัว",
   "bodyguard_companion.gui.equipment.slot.legs": "ขา",
-  "bodyguard_companion.gui.equipment.slot.feet": "เท้า"
+  "bodyguard_companion.gui.equipment.slot.feet": "เท้า",
+  "bodyguard_companion.gui.inventory.open": "เปิดกระเป๋าเก็บของ",
+  "bodyguard_companion.gui.inventory.title": "กระเป๋าบอดี้การ์ด",
+  "bodyguard_companion.gui.inventory.storage": "ช่องเก็บของ",
+  "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง"
 }
