@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
@@ -26,6 +26,10 @@ public final class CompanionScreen extends Screen {
     private EditBox playerInput;
     private EditBox ownerInput;
     private EditBox localSkinInput;
+    private EditBox biomeSearchInput;
+    private EditBox structureSearchInput;
+    private String biomeSearchDraft = "";
+    private String structureSearchDraft = "";
     private String localSkinDraft = "";
     private Component skinStatus = Component.empty();
     private String nameDraft = "";
@@ -68,6 +72,8 @@ public final class CompanionScreen extends Screen {
         playerInput = null;
         ownerInput = null;
         localSkinInput = null;
+        biomeSearchInput = null;
+        structureSearchInput = null;
         if (tab != Tab.APPEARANCE) skinStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
@@ -92,6 +98,7 @@ public final class CompanionScreen extends Screen {
             case APPEARANCE -> buildAppearance(left, contentTop);
             case SETTINGS -> buildSettings(left, contentTop);
             case OWNERSHIP -> buildOwnership(left, contentTop);
+            case SEARCH -> buildSearch(left, contentTop);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
@@ -276,6 +283,38 @@ public final class CompanionScreen extends Screen {
         // requested or transmitted by this offline-first build.
     }
 
+    private void buildSearch(int left, int top) {
+        biomeSearchInput = new EditBox(font, left + 12, top + 142, 210, 20,
+                Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
+        biomeSearchInput.setMaxLength(128);
+        biomeSearchInput.setValue(biomeSearchDraft);
+        biomeSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
+        biomeSearchInput.active = isOwner();
+        addRenderableWidget(biomeSearchInput);
+        Button findBiome = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
+                button -> {
+                    biomeSearchDraft = biomeSearchInput.getValue().strip();
+                    send("find_biome", biomeSearchDraft);
+                }).bounds(left + 230, top + 142, 90, 20).build();
+        findBiome.active = isOwner();
+        addRenderableWidget(findBiome);
+
+        structureSearchInput = new EditBox(font, left + 12, top + 178, 210, 20,
+                Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
+        structureSearchInput.setMaxLength(128);
+        structureSearchInput.setValue(structureSearchDraft);
+        structureSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
+        structureSearchInput.active = isOwner();
+        addRenderableWidget(structureSearchInput);
+        Button findStructure = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
+                button -> {
+                    structureSearchDraft = structureSearchInput.getValue().strip();
+                    send("find_structure", structureSearchDraft);
+                }).bounds(left + 230, top + 178, 90, 20).build();
+        findStructure.active = isOwner();
+        addRenderableWidget(findStructure);
+    }
+
     private void buildOwnership(int left, int top) {
         ownerInput = new EditBox(font, left + 12, top + 104, 205, 20,
                 Component.translatable("bodyguard_companion.gui.transfer_player"));
@@ -396,6 +435,13 @@ public final class CompanionScreen extends Screen {
                 graphics.drawString(font, Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
                         transferTargetDraft), left + 12, top + 186, 0xFFFFCC66, false);
             }
+        } else if (tab == Tab.SEARCH) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.hint"),
+                    left + 12, top + 118, 0xD0D8E0, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.biome.label"),
+                    left + 12, top + 148, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.structure.label"),
+                    left + 12, top + 184, 0xFFFFFF, false);
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
@@ -438,6 +484,8 @@ public final class CompanionScreen extends Screen {
         playerInput = null;
         ownerInput = null;
         localSkinInput = null;
+        biomeSearchInput = null;
+        structureSearchInput = null;
         super.removed();
     }
 
