@@ -58,10 +58,10 @@ public final class LifecycleSnapshotCodecHarness {
         UUID owner = UUID.randomUUID();
         UUID skinSource = UUID.randomUUID();
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), owner);
-        profile.setDisplayName("\\u0E19\\u0E34\\u0E27's Bodyguard");
+        profile.setDisplayName("\u0E19\u0E34\u0E27's Bodyguard");
         profile.setSkinSourceId(skinSource);
         CompanionProfile loaded = CompanionProfile.load(profile.save());
-        check("\\u0E19\\u0E34\\u0E27's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
+        check("\u0E19\u0E34\u0E27's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
         check(skinSource.equals(loaded.getSkinSourceId()), "NBT save/load must retain selected skin source");
 
         var legacy = new net.minecraft.nbt.CompoundTag();
