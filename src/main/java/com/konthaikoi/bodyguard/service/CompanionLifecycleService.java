@@ -208,6 +208,54 @@ public final class CompanionLifecycleService {
         }
     }
 
+    public static String getDisplayNameForOwner(ServerPlayer owner) {
+        CompanionProfile profile = findProfileByOwner(
+                CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        return profile == null ? null : profile.getDisplayName();
+    }
+
+    public static boolean setDisplayNameForOwner(ServerPlayer owner, String displayName) {
+        if (!CompanionProfile.isValidDisplayName(displayName)) return false;
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
+        try {
+            profile.setDisplayName(displayName);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+        data.putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) {
+            entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
+            entity.setCustomNameVisible(true);
+        }
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        return true;
+    }
+
+    public static boolean resetDisplayNameForOwner(ServerPlayer owner) {
+        return setDisplayNameForOwner(owner, CompanionProfile.DEFAULT_DISPLAY_NAME);
+    }
+
+    public static boolean setSkinSourceForOwner(ServerPlayer owner, UUID skinSourceId) {
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
+        profile.setSkinSourceId(skinSourceId);
+        data.putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) entity.setSkinSourceId(skinSourceId);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        return true;
+    }
+
+    public static boolean resetSkinForOwner(ServerPlayer owner) {
+        return setSkinSourceForOwner(owner, null);
+    }
+
     public static CompanionMode getModeForOwner(ServerPlayer owner) {
         CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
         return profile == null ? null : profile.getMode();
@@ -383,6 +431,9 @@ public final class CompanionLifecycleService {
                 profile.getEntityGeneration());
         entity.setMode(profile.getMode());
         entity.setFollowTargetId(profile.getFollowTargetId());
+        entity.setSkinSourceId(profile.getSkinSourceId());
+        entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
+        entity.setCustomNameVisible(true);
     }
 
     private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate) {
