@@ -116,7 +116,7 @@
   "bodyguard_companion.gui.work.hint": "Choose a gathering task. Drops are left nearby.",
   "bodyguard_companion.gui.owner_name": "Owner: %s",
   "bodyguard_companion.command.status.detailed": "Companion: %s | Mode: %s | Work: %s",
-  "bodyguard_companion.gui.work.equipment_hint": "Right-click with an axe, pickaxe, hoe, sword or armor to equip it.",
+  "bodyguard_companion.gui.work.equipment_hint": "Use the Gear and Inventory screens to equip tools, weapons and armor.",
   "bodyguard_companion.equipment.equipped": "Equipped: %s",
   "bodyguard_companion.gui.tab.equipment": "Gear",
   "bodyguard_companion.gui.equipment.hint": "Equipped items are shown below. Removed items return to your inventory.",
