@@ -26,8 +26,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  *
  * This class is intentionally not wired into production code and must never be called.
  * Its purpose is to make CI compile the event constructors/accessors and persistence
- * signatures that the architecture depends on. Runtime semantics remain covered by
- * GameTests and the external crash harness.
+ * signatures that the architecture depends on. This compile-only check does not prove
+ * runtime semantics; dedicated GameTests and production integration/crash tests remain open.
  */
 final class ForgeApiCompileProbe {
     private ForgeApiCompileProbe() {}

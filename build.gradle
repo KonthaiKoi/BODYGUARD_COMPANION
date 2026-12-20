@@ -125,9 +125,18 @@ tasks.register('verifyJournalProcessRestart', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.JournalProcessRestartHarness'
 }
 
+tasks.register('verifyNonCombatBehaviorGate', JavaExec) {
+    group = 'verification'
+    description = 'Checks that no autonomous attack/target goals are registered in the Companion entity.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.NonCombatBehaviorGateHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
     dependsOn tasks.named('verifyJournalSnapshotCompaction')
     dependsOn tasks.named('verifyJournalProcessRestart')
+    dependsOn tasks.named('verifyNonCombatBehaviorGate')
 }

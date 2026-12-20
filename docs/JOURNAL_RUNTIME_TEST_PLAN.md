@@ -224,6 +224,28 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 - Do not interpret a Linux atomic-move success as proof of Windows behavior.
 - Preserve test logs and summaries even when a test fails.
 
+### Cross-platform test-only evidence — CI #99
+
+CI run #99 for commit `623f9169b3954fcc489459a341a45b5eaa367f03`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50586537832
+
+The Windows `gradle check --no-daemon` job reports:
+- JournalFailureInjectionHarness: 8 scenarios passed.
+- JournalFormatHarness: 19 test groups passed.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
+- JournalSnapshotCompactionHarness: 10 scenarios passed.
+- BUILD SUCCESSFUL.
+
+The Ubuntu job also completed Gradle build, all four journal harnesses,
+Forge Dedicated Server ready-marker smoke test, and artifact upload.
+
+**Evidence boundary:** these remain test-only harnesses. Windows/Linux CI does
+not prove production journal durability, Minecraft world-save transactions,
+real power-loss behavior, event ordering, or lifecycle correctness. The
+production journal remains unimplemented and architecture signoff remains
+withheld.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.

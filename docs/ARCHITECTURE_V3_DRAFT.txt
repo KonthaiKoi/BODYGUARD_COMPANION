@@ -776,8 +776,8 @@ Verified build configuration:
 - mods.toml declares Forge and Minecraft dependencies on BOTH sides.
 - gradle.properties targets Minecraft 1.20.1 / Forge 47.4.5 and modid
   bodyguard_companion.
-- .github/workflows/build.yml runs Gradle build, dedicated-server launch smoke
-  test, and artifact upload.
+- .github/workflows/build.yml runs an Ubuntu Gradle build, dedicated-server
+  launch smoke test and artifact upload, plus a Windows Gradle check job.
 - GitHub Actions run #47 (commit b8303f495b9f59049ab58e1ca3266adbd62e0c3c)
   and run #48 (V3 draft commit f37f64c0e50e4db546e85f1bcdce2107ac04f01a)
   completed successfully. Run #51 (commit 3c41b5ff04e75f0c417e026089b463d05c56fdd5)
@@ -799,20 +799,21 @@ Targeted source audit independently re-fetched and verified in this pass:
   ALLOW_MULTIPLE.
 - CompanionProfile and entity duplicate mutable state.
 - OwnerFollowGoal does not itself implement cross-dimension following.
-- README claims fewer modes and says combat/target policy is future work,
-  despite existing target goals and modes. README is stale and must be aligned.
-- CI has no unit/GameTest invocation at present.
-- The complete current Java source tree (14 Java files) was fetched from main
-  at commit 3c41b5ff04e75f0c417e026089b463d05c56fdd5 for this review. No test
-  source files or test dependencies are present in the repository tree.
+- README mode and command documentation has been aligned with the current
+  source. The production Java tree remains a small early foundation.
+- CI runs test-only JavaExec verification harnesses through Gradle check on
+  Ubuntu and Windows. There is still no JUnit suite or Forge GameTest suite.
+- The production Java source tree contains 14 Java files; separate test-only
+  verification harnesses now exist under src/test/java. These harnesses are
+  not production persistence or lifecycle implementations.
 - CompanionLifecycleEvents only reconciles mode/follow target when an entity
   joins and a matching profile exists; it does not currently retire orphan
   entities, perform owner-offline sweeps, or reconcile duplicate generations.
-- BodyguardEntity registers MeleeAttackGoal unconditionally. OwnerDefenseTargetGoal
-  is the only explicit target-selection goal in the inspected entity class,
-  but there is no TargetPolicy chokepoint covering target assignment, canAttack
-  and pre-damage validation. The melee goal must remain disabled/gated until
-  that chokepoint is implemented.
+- BodyguardEntity no longer registers MeleeAttackGoal or
+  OwnerDefenseTargetGoal. The legacy OwnerDefenseTargetGoal class remains in
+  the source tree but is dormant and unreferenced by the entity constructor.
+  No TargetPolicy is implemented; autonomous target/attack behavior remains
+  disabled and must not be re-enabled by incidental changes.
 - The current /bodyguard commands are owner-profile lookups; no role system,
   packet layer, Admin UI, configuration system, inventory, death transaction,
   auto-spawn, park/restore, or cross-dimension lifecycle exists in the current
