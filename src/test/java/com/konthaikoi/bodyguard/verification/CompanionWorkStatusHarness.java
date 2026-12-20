@@ -69,6 +69,12 @@ public final class CompanionWorkStatusHarness {
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
         require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");
+        require(workGoal, "MAX_PATH_CANDIDATES = 24", "bounded navigation path checks per work scan");
+        require(workGoal, "candidates.sort(Comparator.comparingDouble", "nearest work targets prioritized before pathfinding");
+        require(workGoal, "if (!planting && pathChecks++ >= MAX_PATH_CANDIDATES) break;",
+                "expensive pathfinding limited to a bounded candidate shortlist");
+        require(workGoal, "Do not create a navigation path for every matching block",
+                "block scan separated from navigation path checks");
         require(workGoal, "companion.getWorkRadius()", "dynamic task scan radius");
         require(screen, "send(\"work_radius\"", "GUI work radius action");
 
