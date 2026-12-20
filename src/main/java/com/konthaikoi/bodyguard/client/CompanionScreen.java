@@ -12,10 +12,11 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.EquipmentSlot;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
@@ -57,20 +58,21 @@ public final class CompanionScreen extends Screen {
         clearWidgets();
         int left = width / 2 - 184;
         int top = height / 2 - 112;
-        int tabWidth = 48;
+        int tabWidth = 42;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             final Tab selected = tabs[i];
             addRenderableWidget(Button.builder(
                     Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
                     button -> { tab = selected; buildWidgets(); })
-                    .bounds(left + i * 51, top + 34, tabWidth, 20).build());
+                    .bounds(left + i * 45, top + 34, tabWidth, 20).build());
         }
 
         switch (tab) {
             case OVERVIEW -> buildOverview(left, top);
             case BEHAVIOR -> buildBehavior(left, top);
             case WORK -> buildWork(left, top);
+            case EQUIPMENT -> buildEquipment(left, top);
             case IDENTITY -> buildIdentity(left, top);
             case APPEARANCE -> buildAppearance(left, top);
             case SETTINGS -> buildSettings(left, top);
@@ -130,6 +132,32 @@ public final class CompanionScreen extends Screen {
                 ignored -> send("work", order.toUpperCase(Locale.ROOT)))
                 .bounds(x, y, 150, 20).build();
         button.active = isOwner();
+        addRenderableWidget(button);
+    }
+
+    private void drawEquipmentLine(GuiGraphics graphics, int x, int y, String slotName, EquipmentSlot slot) {
+        Component itemName = companion.getItemBySlot(slot).isEmpty()
+                ? Component.translatable("bodyguard_companion.gui.equipment.empty")
+                : companion.getItemBySlot(slot).getHoverName();
+        graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.item",
+                Component.translatable("bodyguard_companion.gui.equipment.slot." + slotName), itemName),
+                x, y, 0xFFFFFF, false);
+    }
+
+    private void buildEquipment(int left, int top) {
+        addUnequipButton(left + 12, top + 82, "mainhand", EquipmentSlot.MAINHAND);
+        addUnequipButton(left + 170, top + 82, "head", EquipmentSlot.HEAD);
+        addUnequipButton(left + 12, top + 110, "chest", EquipmentSlot.CHEST);
+        addUnequipButton(left + 170, top + 110, "legs", EquipmentSlot.LEGS);
+        addUnequipButton(left + 12, top + 138, "feet", EquipmentSlot.FEET);
+    }
+
+    private void addUnequipButton(int x, int y, String slotName, EquipmentSlot slot) {
+        Button button = Button.builder(Component.translatable("bodyguard_companion.gui.equipment.remove",
+                        Component.translatable("bodyguard_companion.gui.equipment.slot." + slotName)),
+                ignored -> send("unequip", slot.name()))
+                .bounds(x, y, 150, 20).build();
+        button.active = isOwner() && !companion.getItemBySlot(slot).isEmpty();
         addRenderableWidget(button);
     }
 
@@ -278,6 +306,14 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 58, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.equipment_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
+        } else if (tab == Tab.EQUIPMENT) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.hint"),
+                    left + 12, top + 58, 0xD0D8E0, false);
+            drawEquipmentLine(graphics, left + 12, top + 70, "mainhand", EquipmentSlot.MAINHAND);
+            drawEquipmentLine(graphics, left + 170, top + 70, "head", EquipmentSlot.HEAD);
+            drawEquipmentLine(graphics, left + 12, top + 98, "chest", EquipmentSlot.CHEST);
+            drawEquipmentLine(graphics, left + 170, top + 98, "legs", EquipmentSlot.LEGS);
+            drawEquipmentLine(graphics, left + 12, top + 126, "feet", EquipmentSlot.FEET);
         } else if (tab == Tab.IDENTITY) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
