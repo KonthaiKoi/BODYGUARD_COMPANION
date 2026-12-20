@@ -181,5 +181,8 @@
   "bodyguard_companion.work_status.no_target": "ไม่พบเป้าหมายที่เหมาะสมในบริเวณใกล้เคียง",
   "bodyguard_companion.work_status.blocked_by_rules": "เซิร์ฟเวอร์ปิดการทำลายบล็อก จึงไม่สามารถทำงานนี้ได้",
   "bodyguard_companion.work_status.unreachable": "ไปไม่ถึงเป้าหมายล่าสุด กำลังหาเป้าหมายอื่น",
-  "bodyguard_companion.work_status.inventory_full": "กระเป๋าเต็มแล้ว กรุณาเคลียร์ช่องเก็บของก่อน"
+  "bodyguard_companion.work_status.inventory_full": "กระเป๋าเต็มแล้ว กรุณาเคลียร์ช่องเก็บของก่อน",
+  "bodyguard_companion.gui.work_radius": "รัศมีพื้นที่ทำงาน: %s บล็อก",
+  "bodyguard_companion.gui.work_radius_smaller": "ลดพื้นที่ทำงาน",
+  "bodyguard_companion.gui.work_radius_larger": "เพิ่มพื้นที่ทำงาน"
 }
