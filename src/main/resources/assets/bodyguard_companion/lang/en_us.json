@@ -43,7 +43,7 @@
   "bodyguard_companion.mode.follow_owner": "Follow owner",
   "bodyguard_companion.mode.follow_player": "Follow player",
   "bodyguard_companion.mode.stay_guard": "Stay",
-  "bodyguard_companion.mode.wander": "Wander",
+  "bodyguard_companion.mode.wander": "Explore nearby",
   "bodyguard_companion.mode.passive": "Passive",
   "bodyguard_companion.dialogue.line.1": "I'm right here. I'll stay close.",
   "bodyguard_companion.dialogue.line.2": "Everything is quiet. I'll keep watch.",
@@ -114,7 +114,7 @@
   "bodyguard_companion.work_order.farming": "Harvest crops",
   "bodyguard_companion.work_order.planting": "Plant crops",
   "bodyguard_companion.gui.tab.work": "Work",
-  "bodyguard_companion.gui.work.hint": "Woodcutting works without equipment. Mining requires a suitable tool; collected items go into the companion inventory.",
+  "bodyguard_companion.gui.work.hint": "Woodcutting works without tools. Mining requires a suitable pickaxe. Nearby drops are picked up automatically; use Collect dropped items to search farther.",
   "bodyguard_companion.gui.owner_name": "Owner: %s",
   "bodyguard_companion.command.status.detailed": "Companion: %s | Mode: %s | Work: %s",
   "bodyguard_companion.gui.work.equipment_hint": "Use the Gear and Inventory screens to equip gathering tools and armor.",
@@ -133,5 +133,6 @@
   "bodyguard_companion.gui.inventory.title": "Bodyguard inventory",
   "bodyguard_companion.gui.inventory.storage": "Storage",
   "bodyguard_companion.gui.equipment.slot.offhand": "Off hand",
-  "bodyguard_companion.gui.work.current": "Current task: %s"
+  "bodyguard_companion.gui.work.current": "Current task: %s",
+  "bodyguard_companion.work_order.collect_items": "Collect dropped items"
 }

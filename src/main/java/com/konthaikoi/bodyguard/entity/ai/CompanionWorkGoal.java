@@ -4,6 +4,7 @@ import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -312,7 +313,7 @@ public final class CompanionWorkGoal extends Goal {
             examinedLogs.addAll(logs);
             if (logs.size() < 3 || !hasLeafCanopy(logs)) continue;
 
-            BlockPos candidateApproach = findApproach(root);
+            BlockPos candidateApproach = findTreeApproach(root);
             if (candidateApproach == null) continue;
             double distance = companion.distanceToSqr(
                     root.getX() + 0.5D, root.getY() + 0.5D, root.getZ() + 0.5D);
@@ -359,6 +360,7 @@ public final class CompanionWorkGoal extends Goal {
                 }
             }
         }
+        result.sort(Comparator.comparingInt(BlockPos::getY));
         return result;
     }
 
@@ -431,6 +433,32 @@ public final class CompanionWorkGoal extends Goal {
                 && head.getCollisionShape(level, pos.above()).isEmpty()
                 && !floor.getCollisionShape(level, pos.below()).isEmpty()
                 && floor.getFluidState().isEmpty();
+    }
+
+    private BlockPos findTreeApproach(BlockPos treeRoot) {
+        BlockPos bestReachable = null;
+        double bestDistance = Double.MAX_VALUE;
+        // Try all eight sides and one block of elevation difference. This helps
+        // the worker stand closer to trunks on uneven ground and avoid a single
+        // blocked side being mistaken for an unreachable tree.
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    BlockPos candidate = treeRoot.offset(dx, dy, dz);
+                    if (!isStandablePosition(candidate)) continue;
+                    var path = companion.getNavigation().createPath(candidate, 0);
+                    if (path == null || !path.canReach()) continue;
+                    double distance = companion.distanceToSqr(
+                            candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        bestReachable = candidate.immutable();
+                    }
+                }
+            }
+        }
+        return bestReachable != null ? bestReachable : findApproach(treeRoot);
     }
 
     private void collectNearbyDrops(BlockPos center) {

@@ -7,6 +7,8 @@ import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -56,13 +58,24 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
-        this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
+        this.goalSelector.addGoal(4, new CompanionPickupGoal(this));
+        this.goalSelector.addGoal(5, new CompanionWanderGoal(this));
         // Natural idle gaze: when no higher-priority task controls movement/look,
         // the Companion notices nearby players and occasionally looks around.
-        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         // Only hostile mobs actively targeting the owner are eligible targets.
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        // Pick up drops that the companion naturally walks past, even while a
+        // work or follow goal owns movement.
+        if (this.tickCount % 8 == 0) {
+            CompanionItemPickup.collectNearby(this, 2.75D);
+        }
     }
 
     @Override

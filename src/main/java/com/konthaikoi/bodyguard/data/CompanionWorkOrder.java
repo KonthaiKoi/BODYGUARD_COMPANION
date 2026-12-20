@@ -7,7 +7,8 @@ public enum CompanionWorkOrder {
     STONE_MINING,
     ORE_MINING,
     FARMING,
-    PLANTING;
+    PLANTING,
+    COLLECT_ITEMS;
 
     public static CompanionWorkOrder fromId(String value) {
         if (value == null) return NONE;

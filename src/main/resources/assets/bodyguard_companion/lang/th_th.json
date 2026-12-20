@@ -43,7 +43,7 @@
   "bodyguard_companion.mode.follow_owner": "ติดตามเจ้าของ",
   "bodyguard_companion.mode.follow_player": "ติดตามผู้เล่น",
   "bodyguard_companion.mode.stay_guard": "อยู่กับที่",
-  "bodyguard_companion.mode.wander": "เดินเล่น",
+  "bodyguard_companion.mode.wander": "สำรวจบริเวณรอบ ๆ",
   "bodyguard_companion.mode.passive": "สงบ",
   "bodyguard_companion.dialogue.line.1": "ผมอยู่ตรงนี้นะ จะคอยอยู่ใกล้ ๆ",
   "bodyguard_companion.dialogue.line.2": "ตอนนี้เงียบดี เดี๋ยวผมคอยดูแลเอง",
@@ -114,7 +114,7 @@
   "bodyguard_companion.work_order.farming": "เก็บเกี่ยวพืชผล",
   "bodyguard_companion.work_order.planting": "ปลูกพืชลงแปลง",
   "bodyguard_companion.gui.tab.work": "งาน",
-  "bodyguard_companion.gui.work.hint": "งานตัดไม้ทำได้แม้ไม่มีอุปกรณ์ ส่วนงานขุดต้องใช้เครื่องมือที่เหมาะสม ของที่เก็บได้จะอยู่ในช่องเก็บของบอดี้การ์ด",
+  "bodyguard_companion.gui.work.hint": "งานตัดไม้ไม่ต้องใช้อุปกรณ์ ส่วนงานขุดต้องใช้พลั่วขุดที่เหมาะสม ไอเทมใกล้ตัวจะถูกเก็บให้อัตโนมัติ และเลือกงานเก็บไอเทมที่ตกอยู่เพื่อค้นหาในระยะไกลขึ้นได้",
   "bodyguard_companion.gui.owner_name": "เจ้าของ: %s",
   "bodyguard_companion.command.status.detailed": "บอดี้การ์ด: %s | โหมด: %s | งาน: %s",
   "bodyguard_companion.gui.work.equipment_hint": "ใช้งานแท็บอุปกรณ์และกระเป๋าเพื่อเตรียมเครื่องมือเก็บเกี่ยวและชุดเกราะผ่าน GUI",
@@ -133,5 +133,6 @@
   "bodyguard_companion.gui.inventory.title": "กระเป๋าบอดี้การ์ด",
   "bodyguard_companion.gui.inventory.storage": "ช่องเก็บของ",
   "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง",
-  "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s"
+  "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s",
+  "bodyguard_companion.work_order.collect_items": "เก็บไอเทมที่ตกอยู่"
 }
