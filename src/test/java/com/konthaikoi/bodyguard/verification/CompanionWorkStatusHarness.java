@@ -28,6 +28,7 @@ public final class CompanionWorkStatusHarness {
         require(entity, "setWorkStatus(CompanionWorkStatus status)", "server status setter");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
+        require(workGoal, "instanceof DiggerItem", "mining tool type validation");
         require(workGoal, "CompanionWorkStatus.UNREACHABLE", "unreachable target status");
         require(workGoal, "CompanionWorkStatus.INVENTORY_FULL", "work storage status");
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
