@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.network;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -10,6 +11,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkEvent;
 
 /** A bounded, allow-listed request sent by the Companion management screen. */
@@ -49,6 +52,13 @@ public final class CompanionActionPacket {
 
             boolean success = false;
             switch (packet.action) {
+                case "open_inventory" -> {
+                    NetworkHooks.openScreen(player, new SimpleMenuProvider(
+                            (id, inventory) -> new CompanionMenu(id, inventory, companion),
+                            Component.translatable("bodyguard_companion.gui.inventory.title")),
+                            buffer -> buffer.writeVarInt(companion.getId()));
+                    success = true;
+                }
                 case "mode" -> {
                     try {
                         CompanionMode mode = CompanionMode.valueOf(packet.value.toUpperCase(Locale.ROOT));
