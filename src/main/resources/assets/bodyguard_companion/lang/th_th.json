@@ -104,5 +104,14 @@
   "bodyguard_companion.ownership.transferred": "คุณโอนบอดี้การ์ดให้ %s แล้ว",
   "bodyguard_companion.ownership.received": "%s โอนบอดี้การ์ดให้คุณแล้ว",
   "bodyguard_companion.ownership.replacement_ready": "คุณได้รับบอดี้การ์ดส่วนตัวคนใหม่แล้ว",
-  "bodyguard_companion.ownership.replacement_pending": "ยังเรียกบอดี้การ์ดคนใหม่ไม่ได้ ระบบจะเรียกกลับมาเมื่อคุณเข้าเกมครั้งถัดไป"
+  "bodyguard_companion.ownership.replacement_pending": "ยังเรียกบอดี้การ์ดคนใหม่ไม่ได้ ระบบจะเรียกกลับมาเมื่อคุณเข้าเกมครั้งถัดไป",
+  "bodyguard_companion.command.work.failed": "ไม่สามารถตั้งค่างานให้บอดี้การ์ดได้",
+  "bodyguard_companion.command.work.success": "ตั้งค่างานแล้ว: %s",
+  "bodyguard_companion.work_order.none": "กลับมาติดตามเจ้าของ",
+  "bodyguard_companion.work_order.woodcutting": "เก็บไม้",
+  "bodyguard_companion.work_order.stone_mining": "ขุดหิน",
+  "bodyguard_companion.work_order.ore_mining": "ขุดแร่",
+  "bodyguard_companion.work_order.farming": "เก็บเกี่ยวพืชผล",
+  "bodyguard_companion.gui.tab.work": "งาน",
+  "bodyguard_companion.gui.work.hint": "เลือกงานเก็บทรัพยากร ไอเทมที่ได้จะตกอยู่ใกล้ ๆ"
 }
