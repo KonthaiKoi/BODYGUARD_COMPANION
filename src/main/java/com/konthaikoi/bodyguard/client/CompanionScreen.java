@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.client;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
@@ -117,13 +118,13 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildWork(int left, int top) {
-        addWorkButton(left + 12, top + 78, "woodcutting");
-        addWorkButton(left + 170, top + 78, "stone_mining");
-        addWorkButton(left + 12, top + 106, "ore_mining");
-        addWorkButton(left + 170, top + 106, "farming");
-        addWorkButton(left + 12, top + 134, "planting");
+        addWorkButton(left + 12, top + 88, "woodcutting");
+        addWorkButton(left + 170, top + 88, "stone_mining");
+        addWorkButton(left + 12, top + 114, "ore_mining");
+        addWorkButton(left + 170, top + 114, "farming");
+        addWorkButton(left + 12, top + 140, "planting");
         Button stop = Button.builder(Component.translatable("bodyguard_companion.work_order.none"),
-                button -> send("work", "NONE")).bounds(left + 12, top + 160, 308, 20).build();
+                button -> send("work", "NONE")).bounds(left + 12, top + 166, 308, 20).build();
         stop.active = isOwner();
         addRenderableWidget(stop);
     }
@@ -309,9 +310,11 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
                     left + 12, top + 58, 0xD0D8E0, false);
         } else if (tab == Tab.WORK) {
+            Component activeWork = Component.translatable("bodyguard_companion.work_order."
+                    + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
+                    left + 12, top + 58, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.hint"),
-                    left + 12, top + 58, 0xD0D8E0, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.equipment_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
         } else if (tab == Tab.EQUIPMENT) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.hint"),
