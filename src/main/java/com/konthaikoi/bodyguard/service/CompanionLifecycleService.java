@@ -28,6 +28,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -708,16 +710,38 @@ public final class CompanionLifecycleService {
                     if (!floorState.isFaceSturdy(level, floor, Direction.UP)
                             || !feetState.getCollisionShape(level, feet).isEmpty()
                             || !headState.getCollisionShape(level, head).isEmpty()
+                            || !level.getFluidState(floor).isEmpty()
                             || !level.getFluidState(feet).isEmpty()
                             || !level.getFluidState(head).isEmpty()
                             || isHazard(floorState) || isHazard(feetState) || isHazard(headState)) continue;
                     candidate.moveTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D,
                             owner.getYRot(), 0.0F);
-                    if (level.noCollision(candidate)) return feet;
+                    if (level.getWorldBorder().isWithinBounds(candidate.getBoundingBox())
+                            && isSpawnVolumeSafe(level, candidate)
+                            && level.noCollision(candidate)) return feet;
                 }
             }
         }
         return null;
+    }
+
+    private static boolean isSpawnVolumeSafe(ServerLevel level, BodyguardEntity candidate) {
+        AABB bounds = candidate.getBoundingBox();
+        int minX = Mth.floor(bounds.minX);
+        int minY = Mth.floor(bounds.minY);
+        int minZ = Mth.floor(bounds.minZ);
+        int maxX = Mth.floor(bounds.maxX - 1.0E-7D);
+        int maxY = Mth.floor(bounds.maxY - 1.0E-7D);
+        int maxZ = Mth.floor(bounds.maxZ - 1.0E-7D);
+
+        // Inspect every block intersected by the full entity volume. Never ask
+        // the world to load a chunk just to find a spawn position.
+        for (BlockPos occupied : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
+            if (!level.hasChunkAt(occupied)) return false;
+            BlockState state = level.getBlockState(occupied);
+            if (isHazard(state) || !level.getFluidState(occupied).isEmpty()) return false;
+        }
+        return true;
     }
 
     private static boolean isHazard(BlockState state) {
