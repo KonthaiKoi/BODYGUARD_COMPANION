@@ -13,17 +13,18 @@ import java.util.UUID;
 /** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final int MAX_DIMENSION_LENGTH = 256;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                            String dimension, double x, double y, double z,
-                           String displayName, UUID skinSourceId) {
+                           String displayName, UUID skinSourceId, int followDistance) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
-                    || !CompanionProfile.isValidDisplayName(displayName))
+                    || !CompanionProfile.isValidDisplayName(displayName)
+                    || followDistance < 3 || followDistance > 12)
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
@@ -37,9 +38,18 @@ public final class LifecycleSnapshotCodec {
                         CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                         String dimension, double x, double y, double z) {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
-                    dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null);
+                    dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null, 5);
         }
     }
+
+        /** Backward-compatible constructor for version-2 customization snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z,
+                        String displayName, UUID skinSourceId) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
+                    dimension, x, y, z, displayName, skinSourceId, 5);
+        }
 
     private LifecycleSnapshotCodec() {}
 
@@ -62,6 +72,7 @@ public final class LifecycleSnapshotCodec {
             output.writeDouble(snapshot.z());
             output.writeUTF(snapshot.displayName());
             writeNullableUuid(output, snapshot.skinSourceId());
+            output.writeInt(snapshot.followDistance());
         }
         return bytes.toByteArray();
     }
@@ -72,7 +83,7 @@ public final class LifecycleSnapshotCodec {
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (input.readInt() != MAGIC) throw new IOException("Lifecycle payload magic mismatch");
             int version = input.readInt();
-            if (version != 1 && version != VERSION)
+            if (version < 1 || version > VERSION)
                 throw new IOException("Unsupported lifecycle payload version");
             UUID companion = readUuid(input);
             UUID owner = readUuid(input);
@@ -93,14 +104,16 @@ public final class LifecycleSnapshotCodec {
             double z = input.readDouble();
             String displayName = CompanionProfile.DEFAULT_DISPLAY_NAME;
             UUID skinSource = null;
+            int followDistance = 5;
             if (version >= 2) {
                 displayName = input.readUTF();
                 skinSource = readNullableUuid(input);
             }
+            if (version >= 3) followDistance = input.readInt();
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z, displayName, skinSource);
+                        follow, dimension, x, y, z, displayName, skinSource, followDistance);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }
