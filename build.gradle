@@ -131,7 +131,7 @@ tasks.register('verifyJournalProcessRestart', JavaExec) {
 
 tasks.register('verifyNonCombatBehaviorGate', JavaExec) {
     group = 'verification'
-    description = 'Checks that no autonomous attack/target goals are registered in the Companion entity.'
+    description = 'Checks that the Companion only targets hostile monsters already attacking its owner.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.konthaikoi.bodyguard.verification.NonCombatBehaviorGateHarness'
