@@ -369,6 +369,22 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    /** Returns one equipped item to the owner's inventory (or drops it if full). */
+    public static boolean unequipForOwner(ServerPlayer owner, net.minecraft.world.entity.EquipmentSlot slot) {
+        if (owner == null || slot == null || owner.getServer() == null) return false;
+        CompanionProfile profile = findProfileByOwner(
+                CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity == null || !isAuthoritativeOwner(owner, entity)) return false;
+        net.minecraft.world.item.ItemStack equipped = entity.getItemBySlot(slot);
+        if (equipped.isEmpty()) return false;
+        net.minecraft.world.item.ItemStack returned = equipped.copy();
+        entity.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+        if (!owner.getInventory().add(returned)) owner.drop(returned, false);
+        return true;
+    }
+
     /** Sets a persistent gathering order for the owner's active Companion. */
     public static boolean setWorkOrderForOwner(ServerPlayer owner, CompanionWorkOrder order) {
         if (owner == null || order == null) return false;
