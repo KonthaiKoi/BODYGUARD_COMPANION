@@ -145,9 +145,20 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSettings(int left, int top) {
-        // The server currently owns lifecycle and behavior settings. This page
-        // explains the real client-side language setting and the re-hire flow.
-        // AI provider credentials are intentionally not requested or transmitted.
+        Button closer = Button.builder(Component.translatable("bodyguard_companion.gui.follow_closer"),
+                button -> send("follow_distance",
+                        Integer.toString(Math.max(3, companion.getFollowDistance() - 2))))
+                .bounds(left + 12, top + 76, 150, 20).build();
+        closer.active = isOwner();
+        addRenderableWidget(closer);
+        Button farther = Button.builder(Component.translatable("bodyguard_companion.gui.follow_farther"),
+                button -> send("follow_distance",
+                        Integer.toString(Math.min(12, companion.getFollowDistance() + 2))))
+                .bounds(left + 170, top + 76, 150, 20).build();
+        farther.active = isOwner();
+        addRenderableWidget(farther);
+        // Language follows the local Minecraft client. AI credentials are not
+        // requested or transmitted by this offline-first build.
     }
 
     @Override
@@ -182,14 +193,16 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
         } else if (tab == Tab.SETTINGS) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
+                    companion.getFollowDistance()), left + 12, top + 58, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.language_hint"),
-                    left + 12, top + 72, 0xFFFFFF, false);
+                    left + 12, top + 104, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ai_hint"),
-                    left + 12, top + 100, 0xD0D8E0, false);
+                    left + 12, top + 124, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.death_hint"),
-                    left + 12, top + 128, 0xFFFFFF, false);
+                    left + 12, top + 144, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.hiring_hint"),
-                    left + 12, top + 146, 0xD0D8E0, false);
+                    left + 12, top + 162, 0xD0D8E0, false);
         }
 
         if (!isOwner()) {
