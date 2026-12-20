@@ -7,6 +7,8 @@ import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.persistence.CompanionJournal;
+import com.konthaikoi.bodyguard.persistence.CompanionSnapshotStore;
+import com.konthaikoi.bodyguard.persistence.CompanionStateSnapshotCodec;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import com.konthaikoi.bodyguard.registry.ModEntityTypes;
 import java.io.IOException;
@@ -36,23 +38,31 @@ import org.slf4j.Logger;
 public final class CompanionLifecycleService {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<MinecraftServer, CompanionJournal> JOURNALS = new HashMap<>();
+    private static final Map<MinecraftServer, CompanionSnapshotStore> SNAPSHOTS = new HashMap<>();
 
     private CompanionLifecycleService() {}
 
     public static void onServerStarted(MinecraftServer server) {
         try {
-            CompanionJournal journal = CompanionJournal.open(server.getWorldPath(LevelResource.ROOT));
+            var worldRoot = server.getWorldPath(LevelResource.ROOT);
+            CompanionJournal journal = CompanionJournal.open(worldRoot);
+            CompanionSnapshotStore snapshots = CompanionSnapshotStore.open(worldRoot);
             JOURNALS.put(server, journal);
-            replayJournal(server, journal);
+            SNAPSHOTS.put(server, snapshots);
+            CompanionSavedData savedData = CompanionSavedData.get(server.overworld());
+            long coveredSequence = restoreLatestSnapshot(savedData, snapshots, journal);
+            replayJournal(server, journal, coveredSequence);
             reconcileLoadedEntities(server);
             LOGGER.info("Bodyguard Companion persistence journal opened and reconciled.");
         } catch (IOException failure) {
             JOURNALS.remove(server);
-            LOGGER.error("Bodyguard Companion journal could not be opened; Companion mutations are disabled.", failure);
+            SNAPSHOTS.remove(server);
+            LOGGER.error("Bodyguard Companion persistence could not be opened; Companion mutations are disabled.", failure);
         }
     }
 
     public static void onServerStopping(MinecraftServer server) {
+        SNAPSHOTS.remove(server);
         CompanionJournal journal = JOURNALS.remove(server);
         if (journal != null) journal.close();
     }
@@ -130,8 +140,10 @@ public final class CompanionLifecycleService {
 
         if (!level.addFreshEntity(companion)) {
             try {
+                byte[] rollback = previous == null ? new byte[0]
+                        : LifecycleSnapshotCodec.encode(previous.toSnapshot());
                 journal.append(CompanionJournal.RecordType.ABORT, operationId,
-                        candidate.getCompanionId(), candidate.getEntityGeneration(), new byte[0]);
+                        candidate.getCompanionId(), candidate.getEntityGeneration(), rollback);
             } catch (IOException failure) {
                 LOGGER.error("Could not record aborted Companion creation.", failure);
             }
@@ -153,6 +165,7 @@ public final class CompanionLifecycleService {
         savedData.putProfile(candidate);
         bindRuntimeState(companion, candidate);
         if (oldProjection != null && oldProjection != companion) oldProjection.discard();
+        writeSnapshotIfSafe(owner.getServer(), journal, savedData);
         return companion;
     }
 
@@ -187,6 +200,7 @@ public final class CompanionLifecycleService {
         try {
             append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
             savedData.putProfile(candidate);
+            writeSnapshotIfSafe(server, journal, savedData);
         } catch (IOException failure) {
             candidate.markError();
             savedData.putProfile(candidate);
@@ -238,11 +252,32 @@ public final class CompanionLifecycleService {
         bindRuntimeState(entity, profile);
     }
 
-    private static void replayJournal(MinecraftServer server, CompanionJournal journal) throws IOException {
+    private static long restoreLatestSnapshot(CompanionSavedData savedData,
+                                               CompanionSnapshotStore store,
+                                               CompanionJournal journal) throws IOException {
+        var loaded = store.loadLatest();
+        if (loaded.isEmpty()) return 0L;
+        long covered = loaded.get().coveredSequence();
+        if (covered >= journal.nextSequence())
+            throw new IOException("Companion snapshot references journal sequence not present in the journal");
+        for (LifecycleSnapshotCodec.Snapshot snapshot :
+                CompanionStateSnapshotCodec.decode(loaded.get().payload())) {
+            CompanionProfile existing = savedData.getProfile(snapshot.companionId());
+            CompanionProfile restored = existing == null
+                    ? new CompanionProfile(snapshot.companionId(), snapshot.ownerId()) : existing.copy();
+            restored.applySnapshot(snapshot, existing == null);
+            savedData.putProfile(restored);
+        }
+        return covered;
+    }
+
+    private static void replayJournal(MinecraftServer server, CompanionJournal journal,
+                                      long coveredSequence) throws IOException {
         Map<UUID, CompanionJournal.JournalRecord> prepares = new LinkedHashMap<>();
         Map<UUID, CompanionJournal.JournalRecord> commits = new HashMap<>();
         Map<UUID, CompanionJournal.JournalRecord> aborts = new HashMap<>();
         for (CompanionJournal.JournalRecord record : journal.records()) {
+            if (record.sequence() <= coveredSequence) continue;
             switch (record.type()) {
                 case PREPARE -> prepares.put(record.operationId(), record);
                 case COMMIT -> commits.put(record.operationId(), record);
@@ -255,7 +290,21 @@ public final class CompanionLifecycleService {
         List<CompanionJournal.JournalRecord> ordered = new ArrayList<>(prepares.values());
         ordered.sort(Comparator.comparingLong(CompanionJournal.JournalRecord::sequence));
         for (CompanionJournal.JournalRecord prepare : ordered) {
-            if (aborts.containsKey(prepare.operationId())) continue;
+            CompanionJournal.JournalRecord aborted = aborts.get(prepare.operationId());
+            if (aborted != null) {
+                if (aborted.payload().length == 0) {
+                    savedData.removeProfile(prepare.companionId());
+                } else {
+                    LifecycleSnapshotCodec.Snapshot rollback =
+                            LifecycleSnapshotCodec.decode(aborted.payload());
+                    CompanionProfile existing = savedData.getProfile(rollback.companionId());
+                    CompanionProfile restored = existing == null
+                            ? new CompanionProfile(rollback.companionId(), rollback.ownerId()) : existing.copy();
+                    restored.applySnapshot(rollback, existing == null);
+                    savedData.putProfile(restored);
+                }
+                continue;
+            }
             CompanionJournal.JournalRecord committed = commits.get(prepare.operationId());
             LifecycleSnapshotCodec.Snapshot snapshot = LifecycleSnapshotCodec.decode(
                     committed == null ? prepare.payload() : committed.payload());
@@ -265,6 +314,27 @@ public final class CompanionLifecycleService {
             recovered.applySnapshot(snapshot, existing == null);
             if (committed == null) recovered.markError();
             savedData.putProfile(recovered);
+        }
+    }
+
+    private static void writeSnapshotIfSafe(MinecraftServer server, CompanionJournal journal,
+                                            CompanionSavedData savedData) {
+        CompanionSnapshotStore store = SNAPSHOTS.get(server);
+        if (store == null || journal.hasUnresolvedTransactions()) return;
+        try {
+            List<CompanionProfile> eligible = new ArrayList<>();
+            for (CompanionProfile profile : savedData.getProfiles()) {
+                if (profile.getOwnerId() != null) eligible.add(profile);
+                else LOGGER.warn("Skipping ownerless legacy Companion {} in compact snapshot.",
+                        profile.getCompanionId());
+            }
+            byte[] payload = CompanionStateSnapshotCodec.encode(eligible);
+            long coveredSequence = journal.nextSequence() - 1L;
+            store.write(new CompanionSnapshotStore.Snapshot(coveredSequence, payload));
+        } catch (IOException failure) {
+            // The journal is still authoritative; a failed snapshot never
+            // blocks an already-committed lifecycle transition or deletes logs.
+            LOGGER.error("Companion snapshot could not be written; journal retained for replay.", failure);
         }
     }
 
