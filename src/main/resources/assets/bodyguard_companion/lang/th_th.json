@@ -114,7 +114,7 @@
   "bodyguard_companion.work_order.farming": "เก็บเกี่ยวพืชผล",
   "bodyguard_companion.work_order.planting": "ปลูกพืชลงแปลง",
   "bodyguard_companion.gui.tab.work": "งาน",
-  "bodyguard_companion.gui.work.hint": "เลือกงานใกล้ตัว โดยงานตัดไม้ต้องใส่ขวานไว้ในมือหลัก ส่วนงานขุดต้องใช้เครื่องมือที่เหมาะสม ของที่เก็บได้จะอยู่ในช่องเก็บของบอดี้การ์ด",
+  "bodyguard_companion.gui.work.hint": "งานตัดไม้ทำได้แม้ไม่มีอุปกรณ์ ส่วนงานขุดต้องใช้เครื่องมือที่เหมาะสม ของที่เก็บได้จะอยู่ในช่องเก็บของบอดี้การ์ด",
   "bodyguard_companion.gui.owner_name": "เจ้าของ: %s",
   "bodyguard_companion.command.status.detailed": "บอดี้การ์ด: %s | โหมด: %s | งาน: %s",
   "bodyguard_companion.gui.work.equipment_hint": "ใช้งานแท็บอุปกรณ์และกระเป๋าเพื่อเตรียมเครื่องมือเก็บเกี่ยวและชุดเกราะผ่าน GUI",
