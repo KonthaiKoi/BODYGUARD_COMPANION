@@ -151,6 +151,30 @@ For each restart:
 
 **Pass:** every crash point has a documented recovery result, and repeated restarts converge to the same state without duplicate side effects.
 
+### Stage D — Process restart and replay
+
+**Latest verified test-only harness result: pending CI.** The new
+`JournalProcessRestartHarness` starts separate child JVMs and terminates each
+at a controlled transaction boundary using a test-only hard halt. It uses
+only disposable temporary directories and generic PREPARE/COMMIT text records;
+it does not load Minecraft, modify a world, or call production lifecycle code.
+
+The five crash points are: before PREPARE; after PREPARE is forced; after a
+simulated side-effect marker is forced but before COMMIT; during a partial
+COMMIT append; and after COMMIT is forced. A separate recovery JVM is started
+twice for every case. The harness checks stable recovery classification
+(NO_OPERATION, PENDING_RECONCILIATION, AMBIGUOUS_RECONCILIATION, or COMMITTED)
+and verifies that replay does not create, remove, or mutate the simulated
+side-effect marker.
+
+**Evidence boundary:** this is a process-level reference simulation, not a
+production journal, Minecraft server restart, production side effect, or
+power-loss test. Its newline-delimited records are intentionally simpler than
+the specified binary envelope; it does not validate production record
+schemas, filesystem metadata durability, Windows behavior, snapshot recovery,
+or real server reconciliation. A passing result is not Stage D production
+completion; production evidence remains pending architecture signoff.
+
 ### Stage E — Lifecycle and ownership integration
 
 Only after Stages A–D pass and architecture signoff is granted:

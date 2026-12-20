@@ -1,0 +1,200 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Test-only Stage D process-restart/replay simulation.
+ * Child JVMs halt at controlled transaction boundaries; all data lives in
+ * disposable temporary directories. This is not the production journal.
+ */
+public final class JournalProcessRestartHarness {
+    private static final String OPERATION = "stage-d-operation-001";
+    private static final int CRASH_EXIT = 23;
+
+    private JournalProcessRestartHarness() {}
+
+    public static void main(String[] args) throws Exception {
+        if (args.length > 0 && "child-crash".equals(args[0])) {
+            childCrash(Path.of(args[1]), Fault.valueOf(args[2]));
+            return;
+        }
+        if (args.length > 0 && "child-recover".equals(args[0])) {
+            System.out.println(recover(Path.of(args[1])));
+            return;
+        }
+
+        int scenarios = 0;
+        for (Fault fault : Fault.values()) {
+            verifyCrashAndRepeatedRestart(fault);
+            scenarios++;
+        }
+        System.out.println("JournalProcessRestartHarness: " + scenarios
+                + " separate-process crash/restart scenarios passed.");
+    }
+
+    private static void verifyCrashAndRepeatedRestart(Fault fault) throws Exception {
+        Path dir = Files.createTempDirectory("bgc-process-restart-");
+        try {
+            ProcessResult crashed = runChild("child-crash", dir.toString(), fault.name());
+            check(crashed.exitCode == CRASH_EXIT,
+                    fault + ": child must halt at the selected crash point; exit=" + crashed.exitCode
+                            + " output=" + crashed.output);
+
+            String first = runRecovery(dir);
+            String second = runRecovery(dir);
+            String expected = fault.expectedRecovery;
+            check(expected.equals(first), fault + ": expected " + expected + " but got " + first);
+            check(first.equals(second), fault + ": repeated restart must converge; "
+                    + first + " != " + second);
+
+            boolean effectExists = Files.exists(dir.resolve("simulated-effect.marker"));
+            check(effectExists == fault.effectWritten,
+                    fault + ": replay must not create or remove the simulated side-effect marker");
+            if (effectExists) {
+                byte[] marker = Files.readAllBytes(dir.resolve("simulated-effect.marker"));
+                check(new String(marker, StandardCharsets.UTF_8).equals(OPERATION),
+                        fault + ": side-effect marker remains byte-stable");
+            }
+        } finally {
+            deleteTree(dir);
+        }
+    }
+
+    private static void childCrash(Path dir, Fault fault) throws Exception {
+        Files.createDirectories(dir);
+        Path journal = dir.resolve("journal.log");
+        if (fault == Fault.BEFORE_PREPARE) halt();
+        appendForced(journal, "PREPARE|" + OPERATION + "\n");
+        if (fault == Fault.AFTER_PREPARE_FORCE) halt();
+
+        if (fault.effectWritten) {
+            Path marker = dir.resolve("simulated-effect.marker");
+            try (FileChannel channel = FileChannel.open(marker,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                ByteBuffer data = StandardCharsets.UTF_8.encode(OPERATION);
+                while (data.hasRemaining()) channel.write(data);
+                channel.force(true);
+            }
+        }
+        if (fault == Fault.AFTER_EFFECT_BEFORE_COMMIT) halt();
+        if (fault == Fault.DURING_COMMIT_APPEND) {
+            appendForced(journal, "COMMIT|");
+            halt();
+        }
+        appendForced(journal, "COMMIT|" + OPERATION + "\n");
+        halt();
+    }
+
+    private static String recover(Path dir) throws IOException {
+        Path journal = dir.resolve("journal.log");
+        if (!Files.exists(journal)) return "NO_OPERATION";
+        byte[] bytes = Files.readAllBytes(journal);
+        String content = new String(bytes, StandardCharsets.UTF_8);
+        boolean prepare = false;
+        boolean commit = false;
+        int completeEnd = content.lastIndexOf('\n') + 1;
+        String complete = content.substring(0, completeEnd);
+        for (String line : complete.split("\n")) {
+            if (line.isEmpty()) continue;
+            if (("PREPARE|" + OPERATION).equals(line)) {
+                prepare = true;
+            } else if (("COMMIT|" + OPERATION).equals(line)) {
+                if (!prepare) throw new IOException("COMMIT without PREPARE");
+                commit = true;
+            } else {
+                throw new IOException("invalid complete journal record");
+            }
+        }
+        // Any non-newline-terminated suffix is a simulated torn final append.
+        if (!prepare) return "NO_OPERATION";
+        if (commit) return "COMMITTED";
+        return Files.exists(dir.resolve("simulated-effect.marker"))
+                ? "AMBIGUOUS_RECONCILIATION" : "PENDING_RECONCILIATION";
+    }
+
+    private static String runRecovery(Path dir) throws Exception {
+        ProcessResult result = runChild("child-recover", dir.toString());
+        check(result.exitCode == 0, "recovery child failed: " + result.output);
+        return result.output.trim();
+    }
+
+    private static ProcessResult runChild(String... childArgs) throws Exception {
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
+        List<String> command = new ArrayList<>();
+        command.add(java.toString());
+        command.add("-cp");
+        command.add(System.getProperty("java.class.path"));
+        command.add(JournalProcessRestartHarness.class.getName());
+        command.addAll(List.of(childArgs));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        process.getInputStream().transferTo(output);
+        int exit = process.waitFor();
+        return new ProcessResult(exit, output.toString(StandardCharsets.UTF_8));
+    }
+
+    private static void appendForced(Path path, String record) throws IOException {
+        byte[] bytes = record.getBytes(StandardCharsets.UTF_8);
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
+    }
+
+    private static void halt() {
+        System.out.flush();
+        System.err.flush();
+        Runtime.getRuntime().halt(CRASH_EXIT);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        if (!Files.exists(root)) return;
+        try (var paths = Files.walk(root)) {
+            paths.sorted((a, b) -> b.compareTo(a)).forEach(path -> {
+                try { Files.deleteIfExists(path); }
+                catch (IOException e) { throw new RuntimeException(e); }
+            });
+        }
+    }
+
+    private enum Fault {
+        BEFORE_PREPARE("NO_OPERATION", false),
+        AFTER_PREPARE_FORCE("PENDING_RECONCILIATION", false),
+        AFTER_EFFECT_BEFORE_COMMIT("AMBIGUOUS_RECONCILIATION", true),
+        DURING_COMMIT_APPEND("AMBIGUOUS_RECONCILIATION", true),
+        AFTER_COMMIT_FORCE("COMMITTED", true);
+
+        private final String expectedRecovery;
+        private final boolean effectWritten;
+
+        Fault(String expectedRecovery, boolean effectWritten) {
+            this.expectedRecovery = expectedRecovery;
+            this.effectWritten = effectWritten;
+        }
+    }
+
+    private static final class ProcessResult {
+        private final int exitCode;
+        private final String output;
+        private ProcessResult(int exitCode, String output) {
+            this.exitCode = exitCode;
+            this.output = output;
+        }
+    }
+}
