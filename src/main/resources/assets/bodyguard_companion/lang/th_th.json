@@ -150,5 +150,6 @@
   "bodyguard_companion.local_skin.error": "อ่านหรือบันทึกการตั้งค่าสกินในเครื่องไม่สำเร็จ",
   "bodyguard_companion.local_skin.folder_opened": "เปิดโฟลเดอร์สกินในเครื่องแล้ว",
   "bodyguard_companion.local_skin.folder_error": "ไม่สามารถเปิดโฟลเดอร์สกินได้",
-  "bodyguard_companion.death.location": "บอดี้การ์ดของคุณเสียชีวิตที่มิติ %s พิกัด X: %s, Y: %s, Z: %s"
+  "bodyguard_companion.death.location": "บอดี้การ์ดของคุณเสียชีวิตที่มิติ %s พิกัด X: %s, Y: %s, Z: %s",
+  "bodyguard_companion.gui.skin.copy_owner": "คัดลอกสกินของฉัน"
 }
