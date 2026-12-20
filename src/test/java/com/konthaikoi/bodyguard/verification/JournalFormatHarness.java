@@ -45,7 +45,10 @@ public final class JournalFormatHarness {
         testUnsupportedVersionAndTypeRejected();
         testDeterministicChecksumMutationFuzz();
         testForceAndAtomicSnapshotReplacement();
-        System.out.println("JournalFormatHarness: 11 checks passed.");
+        testPartialHeaderAtEveryBoundary();
+        testMultipleContiguousRecords();
+        testMalformedUnsignedLengthsRejected();
+        System.out.println("JournalFormatHarness: 14 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -178,6 +181,40 @@ public final class JournalFormatHarness {
         }
         check(java.util.Arrays.equals(Files.readAllBytes(current), snapshot), "atomic replacement result validates");
         deleteTree(dir);
+    }
+
+
+    private static void testPartialHeaderAtEveryBoundary() throws Exception {
+        byte[] complete = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {4, 5});
+        for (int cut = 1; cut < 60; cut++) {
+            Scan partial = scan(java.util.Arrays.copyOf(complete, cut));
+            check(partial.records.isEmpty() && partial.tornTail && partial.validBytes == 0,
+                    "partial header detected at byte boundary " + cut);
+        }
+        check(!scan(complete).tornTail, "complete header and record accepted");
+    }
+
+    private static void testMultipleContiguousRecords() throws Exception {
+        byte[] one = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        byte[] two = encode(2, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {2, 2});
+        byte[] three = encode(3, UUID.randomUUID(), UUID.randomUUID(), 2, new byte[] {3, 3, 3});
+        byte[] combined = concat(concat(one, two), three);
+        Scan result = scan(combined);
+        check(result.records.size() == 3, "three contiguous records decoded");
+        check(result.records.get(0).sequence == 1 && result.records.get(1).sequence == 2
+                && result.records.get(2).sequence == 3, "contiguous sequence order retained");
+        check(result.validBytes == combined.length && !result.tornTail,
+                "all contiguous bytes consumed without torn tail");
+    }
+
+    private static void testMalformedUnsignedLengthsRejected() throws Exception {
+        int[] malformed = {MAX_PAYLOAD + 1, 0x80000000, 0xffffffff};
+        for (int length : malformed) {
+            byte[] encoded = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+            ByteBuffer.wrap(encoded, 56, 4).order(ByteOrder.BIG_ENDIAN).putInt(length);
+            expectFailure(() -> scan(encoded),
+                    "malformed unsigned payload length rejected: " + Integer.toUnsignedString(length));
+        }
     }
 
     private static byte[] encode(long sequence, UUID operationId, UUID companionId,

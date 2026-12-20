@@ -44,32 +44,35 @@ A lower level never substitutes for a higher level. In particular, a successful 
 
 ### Stage A — Format and parser hardening
 
-Current reference harness coverage (11 checks; CI run #78):
-- encode/decode a record and verify sequence, UUIDs, revision and payload;
-- detect a partial first record at every byte boundary, including payload and
-  checksum;
-- preserve a byte-identical torn-tail backup before truncation and force
-  truncation only to the last verified boundary;
-- reject CRC mismatch, sequence gap, invalid magic, unsupported version and
-  unsupported record type;
-- accept an empty journal, an exact complete-record boundary and a valid
-  zero-length payload;
-- accept a payload at the exact 1 MiB limit and reject payloads above the limit;
-- run 128 fixed-seed payload-bit mutations and require CRC32C rejection;
-- force a temporary snapshot and verify atomic replacement on the CI filesystem.
+The previously CI-verified baseline contains 11 checks (run #79 confirms the
+baseline workflow remains green). The prepared parser-hardening update expands
+the harness to 14 checks by adding:
+- partial header truncation at every byte boundary from 1 through 59;
+- three contiguous valid records decoded in sequence with the complete
+  valid-byte boundary verified;
+- malformed unsigned payload lengths rejected, including values above the
+  1 MiB cap, high-bit values and all-bits-set.
 
-CI evidence: commit
-`277264ba56d699ddca5beb874c6bfeb63a840b55`, run
+The existing baseline checks cover record encode/decode and CRC32C, sequence and
+identity retention, empty and zero-length payloads, maximum and oversized
+payloads, torn-tail backup-before-truncate, invalid magic/version/type,
+sequence gaps, deterministic payload mutation checks, and forced temporary
+snapshot plus atomic replacement.
+
+**Prepared update status:** the three additional checks are not yet CI-verified.
+Do not mark Stage A complete until a workflow for the new commit explicitly
+reports `JournalFormatHarness: 14 checks passed.`.
+
+**Last baseline CI evidence:** commit
+`fcfba8553c508dc93e3f6cc790f4878e1728c1af`, run
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50556996239.
+The workflow completed successfully with Build, Dedicated Server ready marker,
+and artifact upload. The prior 11-check result was explicitly logged by run #78:
 https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50556666529.
-The log reports `JournalFormatHarness: 11 checks passed.`, and the overall
-workflow (including build and Dedicated Server startup smoke test) succeeded.
 
 Remaining Stage A tests:
-- partial header at every byte boundary as a separately asserted parser case;
-- multiple valid records with contiguous sequences;
 - duplicate operation ID with identical phase/payload versus conflicting
   phase/payload (after the spec defines exact duplicate semantics);
-- integer overflow and malformed length values;
 - broader property-based/random byte-stream fuzzing that fails closed without
   unbounded allocation or crash.
 
