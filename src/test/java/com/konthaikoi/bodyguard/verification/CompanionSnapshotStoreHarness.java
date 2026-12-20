@@ -25,7 +25,7 @@ public final class CompanionSnapshotStoreHarness {
 
     private static void emptyStoreLoadsEmpty() throws Exception {
         Path root = Files.createTempDirectory("bgc-snapshot-empty-");
-        try (var ignored = new Scope(root)) {
+        try {
             var store = CompanionSnapshotStore.open(root);
             check(store.loadLatest().isEmpty(), "new store must be empty");
         } finally { deleteTree(root); }
@@ -37,11 +37,10 @@ public final class CompanionSnapshotStoreHarness {
             var store = CompanionSnapshotStore.open(root);
             byte[] payload = {1, 4, 9, 16};
             store.write(new CompanionSnapshotStore.Snapshot(5, payload));
-            try (var reopened = CompanionSnapshotStore.open(root)) {
-                var loaded = reopened.loadLatest().orElseThrow();
-                check(loaded.coveredSequence() == 5, "covered sequence retained");
-                check(Arrays.equals(loaded.payload(), payload), "snapshot payload retained");
-            }
+            var reopened = CompanionSnapshotStore.open(root);
+            var loaded = reopened.loadLatest().orElseThrow();
+            check(loaded.coveredSequence() == 5, "covered sequence retained");
+            check(Arrays.equals(loaded.payload(), payload), "snapshot payload retained");
         } finally { deleteTree(root); }
     }
 
@@ -133,9 +132,4 @@ public final class CompanionSnapshotStoreHarness {
         }
     }
     @FunctionalInterface private interface Checked { void run() throws Exception; }
-    private static final class Scope implements AutoCloseable {
-        private final Path root;
-        private Scope(Path root) { this.root = root; }
-        @Override public void close() {}
-    }
 }
