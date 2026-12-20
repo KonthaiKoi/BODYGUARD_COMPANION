@@ -105,8 +105,9 @@ public final class CompanionSnapshotStore {
     public void write(Snapshot snapshot) throws IOException {
         requireOwnerThread();
         if (snapshot == null) throw new IllegalArgumentException("snapshot");
-        if (Files.exists(current)) {
-            Snapshot old = readValidated(current);
+        Path baseline = Files.exists(current) ? current : (Files.exists(previous) ? previous : null);
+        if (baseline != null) {
+            Snapshot old = readValidated(baseline);
             if (snapshot.coveredSequence() <= old.coveredSequence())
                 throw new IOException("Refusing stale/non-increasing snapshot sequence");
         }
@@ -129,7 +130,7 @@ public final class CompanionSnapshotStore {
             Files.copy(current, previousTemp);
             forceExistingFile(previousTemp);
             Snapshot previousCheck = readValidated(previousTemp);
-            if (previousCheck.coveredSequence() >= snapshot.coveredSequence())
+            if (previousCheck.coveredSequence() > snapshot.coveredSequence())
                 throw new IOException("Previous snapshot sequence is not older than the next snapshot");
             Files.move(previousTemp, previous, StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING);

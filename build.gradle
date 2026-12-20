@@ -149,6 +149,14 @@ tasks.register('verifyDedicatedServerClassloadingGate', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.DedicatedServerClassloadingGateHarness'
 }
 
+tasks.register('verifyCompanionStateSnapshotCodec', JavaExec) {
+    group = 'verification'
+    description = 'Runs pure-Java tests for the full Companion state snapshot codec.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionStateSnapshotCodecHarness'
+}
+
 tasks.register('verifyLifecycleSnapshotCodec', JavaExec) {
     group = 'verification'
     description = 'Runs pure-Java tests for lifecycle transaction payload encoding.'
@@ -177,6 +185,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyProductionJournal')
     dependsOn tasks.named('verifyProductionSnapshotStore')
     dependsOn tasks.named('verifyLifecycleSnapshotCodec')
+    dependsOn tasks.named('verifyCompanionStateSnapshotCodec')
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
     dependsOn tasks.named('verifyJournalSnapshotCompaction')

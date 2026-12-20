@@ -148,6 +148,11 @@ public final class CompanionJournal implements AutoCloseable {
     }
 
     public long nextSequence() { return nextSequence; }
+
+    /** True while at least one operation still has a durable PREPARE without a terminal phase. */
+    public boolean hasUnresolvedTransactions() {
+        return transactionStates.containsValue(OperationState.PREPARED);
+    }
     public boolean isReadOnly() { return failed || closed; }
     public Path directory() { return journalDir; }
 
