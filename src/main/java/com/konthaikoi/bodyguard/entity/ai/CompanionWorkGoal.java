@@ -131,8 +131,11 @@ public final class CompanionWorkGoal extends Goal {
             ItemStack tool = companion.getMainHandItem();
             boolean matchingBlockFound = false;
             BlockPos origin = companion.blockPosition();
+            int radius = companion.getWorkRadius();
+            int verticalRange = Math.max(2, radius / 3);
             for (BlockPos pos : BlockPos.betweenClosed(
-                    origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+                    origin.offset(-radius, -verticalRange, -radius),
+                    origin.offset(radius, verticalRange, radius))) {
                 if (!companion.level().hasChunkAt(pos)) continue;
                 BlockState state = companion.level().getBlockState(pos);
                 if (!isMiningCandidate(order, state)) continue;
@@ -396,8 +399,11 @@ public final class CompanionWorkGoal extends Goal {
         BlockPos origin = companion.blockPosition();
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
+        int radius = companion.getWorkRadius();
+        int verticalRange = Math.max(2, radius / 3);
         for (BlockPos pos : BlockPos.betweenClosed(
-                origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+                origin.offset(-radius, -verticalRange, -radius),
+                origin.offset(radius, verticalRange, radius))) {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockState state = companion.level().getBlockState(pos);
             if (failedTargets.contains(pos.immutable())) continue;
@@ -422,9 +428,12 @@ public final class CompanionWorkGoal extends Goal {
         TreeWorkPlan best = null;
         double bestDistance = Double.MAX_VALUE;
         Set<BlockPos> examinedLogs = new HashSet<>();
+        int radius = companion.getWorkRadius();
+        int verticalRange = Math.max(2, radius / 3);
 
         for (BlockPos pos : BlockPos.betweenClosed(
-                origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+                origin.offset(-radius, -verticalRange, -radius),
+                origin.offset(radius, verticalRange, radius))) {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockPos root = pos.immutable();
             BlockState state = companion.level().getBlockState(root);
