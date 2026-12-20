@@ -37,6 +37,10 @@ public final class BodyguardCommands {
                                             false);
                                     return 1;
                                 }))
+                        .then(Commands.literal("come")
+                                .executes(context -> setMode(context.getSource(), CompanionMode.FOLLOW_OWNER)))
+                        .then(Commands.literal("guard")
+                                .executes(context -> setMode(context.getSource(), CompanionMode.STAY_GUARD)))
                         .then(Commands.literal("mode")
                                 .then(Commands.literal("follow")
                                         .executes(context -> setMode(context.getSource(), CompanionMode.FOLLOW_OWNER)))
@@ -152,8 +156,11 @@ public final class BodyguardCommands {
                                     }
                                     Component translatedMode = Component.translatable(
                                             "bodyguard_companion.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+                                    CompanionWorkOrder workOrder = CompanionLifecycleService.getWorkOrderForOwner(player);
+                                    Component translatedWork = Component.translatable("bodyguard_companion.work_order."
+                                            + (workOrder == null ? "none" : workOrder.name().toLowerCase(java.util.Locale.ROOT)));
                                     context.getSource().sendSuccess(() -> Component.translatable(
-                                            "bodyguard_companion.command.status.line", name, translatedMode), false);
+                                            "bodyguard_companion.command.status.detailed", name, translatedMode, translatedWork), false);
                                     return 1;
                                 })));
     }
