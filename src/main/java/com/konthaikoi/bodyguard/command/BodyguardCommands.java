@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.command;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -128,6 +129,17 @@ public final class BodyguardCommands {
                                                     "bodyguard_companion.ai.not_configured"), false);
                                             return 1;
                                         })))
+                        .then(Commands.literal("work")
+                                .then(Commands.literal("stop")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.NONE)))
+                                .then(Commands.literal("wood")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.WOODCUTTING)))
+                                .then(Commands.literal("stone")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.STONE_MINING)))
+                                .then(Commands.literal("ore")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.ORE_MINING)))
+                                .then(Commands.literal("farm")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.FARMING))))
                         .then(Commands.literal("status")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
@@ -144,6 +156,18 @@ public final class BodyguardCommands {
                                             "bodyguard_companion.command.status.line", name, translatedMode), false);
                                     return 1;
                                 })));
+    }
+
+    private static int setWorkOrder(net.minecraft.commands.CommandSourceStack source,
+                                    CompanionWorkOrder order) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setWorkOrderForOwner(player, order)) {
+            source.sendFailure(Component.translatable("bodyguard_companion.command.work.failed"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("bodyguard_companion.command.work.success",
+                Component.translatable("bodyguard_companion.work_order." + order.name().toLowerCase(java.util.Locale.ROOT))), false);
+        return 1;
     }
 
     private static int setFollowTarget(net.minecraft.commands.CommandSourceStack source,
