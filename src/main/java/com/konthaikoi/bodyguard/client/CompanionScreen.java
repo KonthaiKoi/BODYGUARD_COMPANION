@@ -3,6 +3,8 @@ package com.konthaikoi.bodyguard.client;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import net.minecraft.network.chat.Component;
+import com.konthaikoi.bodyguard.client.LocalSkinManager;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
 import java.util.Locale;
@@ -24,6 +26,9 @@ public final class CompanionScreen extends Screen {
     private EditBox nameInput;
     private EditBox playerInput;
     private EditBox ownerInput;
+    private EditBox localSkinInput;
+    private String localSkinDraft = "";
+    private Component skinStatus = Component.empty();
     private String nameDraft = "";
     private String followPlayerDraft = "";
     private String skinPlayerDraft = "";
@@ -56,7 +61,15 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildWidgets() {
+        // Rebuilding tabs must also release the previous text-field focus.
+        // Otherwise an old EditBox can keep keyboard focus after its tab is gone.
+        setFocused(null);
         clearWidgets();
+        nameInput = null;
+        playerInput = null;
+        ownerInput = null;
+        localSkinInput = null;
+        if (tab != Tab.APPEARANCE) skinStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
         Tab[] tabs = Tab.values();
@@ -193,6 +206,7 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildAppearance(int left, int top) {
+        // Online skin copy remains available, but is no longer the only option.
         playerInput = new EditBox(font, left + 12, top + 92, 210, 20,
                 Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.setMaxLength(16);
@@ -200,13 +214,38 @@ public final class CompanionScreen extends Screen {
         playerInput.setHint(Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.active = isOwner();
         addRenderableWidget(playerInput);
-        Button apply = Button.builder(Component.translatable("bodyguard_companion.gui.apply_skin"),
+        Button applyOnline = Button.builder(Component.translatable("bodyguard_companion.gui.apply_skin"),
                 button -> { skinPlayerDraft = playerInput.getValue(); send("skin_player", skinPlayerDraft); })
                 .bounds(left + 230, top + 92, 90, 20).build();
-        apply.active = isOwner();
-        addRenderableWidget(apply);
+        applyOnline.active = isOwner();
+        addRenderableWidget(applyOnline);
+
+        localSkinInput = new EditBox(font, left + 12, top + 154, 210, 20,
+                Component.translatable("bodyguard_companion.gui.local_skin_file"));
+        localSkinInput.setMaxLength(64);
+        localSkinInput.setValue(localSkinDraft);
+        localSkinInput.setHint(Component.translatable("bodyguard_companion.gui.local_skin_file"));
+        localSkinInput.active = isOwner();
+        addRenderableWidget(localSkinInput);
+        Button applyLocal = Button.builder(Component.translatable("bodyguard_companion.gui.local_skin_apply"),
+                button -> {
+                    localSkinDraft = localSkinInput.getValue();
+                    skinStatus = LocalSkinManager.apply(companion.getUUID(), localSkinDraft);
+                }).bounds(left + 230, top + 154, 90, 20).build();
+        applyLocal.active = isOwner();
+        addRenderableWidget(applyLocal);
+
+        Button openFolder = Button.builder(Component.translatable("bodyguard_companion.gui.local_skin_folder"),
+                button -> skinStatus = LocalSkinManager.openSkinFolder())
+                .bounds(left + 12, top + 182, 150, 20).build();
+        openFolder.active = isOwner();
+        addRenderableWidget(openFolder);
         Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.skin.default"),
-                button -> send("skin_reset", "")).bounds(left + 12, top + 122, 150, 20).build();
+                button -> {
+                    LocalSkinManager.reset(companion.getUUID());
+                    send("skin_reset", "");
+                    skinStatus = Component.translatable("bodyguard_companion.local_skin.reset");
+                }).bounds(left + 170, top + 182, 150, 20).build();
         reset.active = isOwner();
         addRenderableWidget(reset);
     }
@@ -333,7 +372,12 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 96, 0xD0D8E0, false);
         } else if (tab == Tab.APPEARANCE) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
-                    left + 12, top + 96, 0xD0D8E0, false);
+                    left + 12, top + 76, 0xD0D8E0, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.local_skin_hint"),
+                    left + 12, top + 138, 0xD0D8E0, false);
+            if (!skinStatus.getString().isBlank()) {
+                graphics.drawString(font, skinStatus, left + 12, top + 212, 0xFFE4C76B, false);
+            }
         } else if (tab == Tab.OWNERSHIP) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
                     left + 12, top + 88, 0xFFFFFF, false);
@@ -362,6 +406,16 @@ public final class CompanionScreen extends Screen {
                     width / 2, top + 192, 0xFFFF7777);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public void removed() {
+        setFocused(null);
+        nameInput = null;
+        playerInput = null;
+        ownerInput = null;
+        localSkinInput = null;
+        super.removed();
     }
 
     @Override

@@ -135,5 +135,19 @@
   "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง",
   "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s",
   "bodyguard_companion.work_order.collect_items": "เก็บไอเทมที่ตกอยู่",
-  "bodyguard_companion.alert.threat_nearby": "บอดี้การ์ดตรวจพบสิ่งมีชีวิตใกล้ตัวที่กำลังมุ่งเป้ามาที่คุณ"
+  "bodyguard_companion.alert.threat_nearby": "บอดี้การ์ดตรวจพบสิ่งมีชีวิตใกล้ตัวที่กำลังมุ่งเป้ามาที่คุณ",
+  "bodyguard_companion.gui.local_skin_file": "ชื่อไฟล์ PNG ในเครื่อง",
+  "bodyguard_companion.gui.local_skin_apply": "ใช้สกินออฟไลน์",
+  "bodyguard_companion.gui.local_skin_folder": "เปิดโฟลเดอร์สกิน",
+  "bodyguard_companion.gui.local_skin_hint": "สกินออฟไลน์: วางไฟล์ PNG ขนาด 64x64 ใน config/bodyguard_companion/skins แล้วกรอกชื่อไฟล์",
+  "bodyguard_companion.local_skin.applied": "ใช้สกินในเครื่องแล้ว (แสดงผลเฉพาะเครื่องนี้)",
+  "bodyguard_companion.local_skin.reset": "คืนค่าสกินในเครื่องและสกินออนไลน์แล้ว",
+  "bodyguard_companion.local_skin.invalid": "ไม่พบข้อมูลบอดี้การ์ดตัวนี้",
+  "bodyguard_companion.local_skin.invalid_name": "ใช้ชื่อไฟล์ที่มีตัวอักษร ตัวเลข จุด ขีดกลาง หรือขีดล่างเท่านั้น",
+  "bodyguard_companion.local_skin.missing": "ไม่พบไฟล์ PNG ในโฟลเดอร์สกิน",
+  "bodyguard_companion.local_skin.too_large": "ไฟล์ PNG ว่างเปล่าหรือมีขนาดใหญ่กว่า 1 MB",
+  "bodyguard_companion.local_skin.invalid_png": "สกินต้องเป็นไฟล์ PNG ขนาด 64x64 ที่ถูกต้อง",
+  "bodyguard_companion.local_skin.error": "อ่านหรือบันทึกการตั้งค่าสกินในเครื่องไม่สำเร็จ",
+  "bodyguard_companion.local_skin.folder_opened": "เปิดโฟลเดอร์สกินในเครื่องแล้ว",
+  "bodyguard_companion.local_skin.folder_error": "ไม่สามารถเปิดโฟลเดอร์สกินได้"
 }

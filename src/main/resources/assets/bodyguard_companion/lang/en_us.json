@@ -135,5 +135,19 @@
   "bodyguard_companion.gui.equipment.slot.offhand": "Off hand",
   "bodyguard_companion.gui.work.current": "Current task: %s",
   "bodyguard_companion.work_order.collect_items": "Collect dropped items",
-  "bodyguard_companion.alert.threat_nearby": "Your companion noticed a nearby creature targeting you."
+  "bodyguard_companion.alert.threat_nearby": "Your companion noticed a nearby creature targeting you.",
+  "bodyguard_companion.gui.local_skin_file": "Local PNG filename",
+  "bodyguard_companion.gui.local_skin_apply": "Apply local skin",
+  "bodyguard_companion.gui.local_skin_folder": "Open skin folder",
+  "bodyguard_companion.gui.local_skin_hint": "Offline skin: place a 64x64 PNG in config/bodyguard_companion/skins, then enter its file name.",
+  "bodyguard_companion.local_skin.applied": "Local skin applied on this client.",
+  "bodyguard_companion.local_skin.reset": "Local and online skin selection reset.",
+  "bodyguard_companion.local_skin.invalid": "Could not identify this Companion.",
+  "bodyguard_companion.local_skin.invalid_name": "Use a file name with letters, numbers, dots, dashes or underscores.",
+  "bodyguard_companion.local_skin.missing": "PNG file not found in the local skins folder.",
+  "bodyguard_companion.local_skin.too_large": "PNG is empty or larger than 1 MB.",
+  "bodyguard_companion.local_skin.invalid_png": "Skin must be a valid 64x64 PNG image.",
+  "bodyguard_companion.local_skin.error": "Could not read or save the local skin choice.",
+  "bodyguard_companion.local_skin.folder_opened": "Opened the local skins folder.",
+  "bodyguard_companion.local_skin.folder_error": "Could not open the local skins folder."
 }
