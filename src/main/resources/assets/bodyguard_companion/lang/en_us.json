@@ -77,5 +77,6 @@
   "bodyguard_companion.gui.apply_skin": "Apply skin",
   "bodyguard_companion.gui.language_hint": "Language follows Minecraft Options > Language (Thai / English).",
   "bodyguard_companion.gui.ai_hint": "AI is optional. Built-in behavior and dialogue work offline.",
-  "bodyguard_companion.gui.saved": "Companion settings updated."
+  "bodyguard_companion.gui.saved": "Companion settings updated.",
+  "bodyguard_companion.death.awaiting_rehire": "Your bodyguard has died permanently. A replacement must be hired."
 }
