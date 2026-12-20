@@ -98,6 +98,8 @@ public class BodyguardEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (companionId != null) tag.putUUID("CompanionId", companionId);
+        UUID ownerId = getOwnerId();
+        if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
     }
 
@@ -106,9 +108,10 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
-        // Mutable owner/behavior/customization fields are restored from the
-        // authoritative server profile, never trusted from entity NBT.
-        this.entityData.set(DATA_OWNER_ID, "");
+        // Owner UUID is a cache for immediate client synchronization only.
+        // Server authorization always checks the authoritative SavedData profile.
+        UUID cachedOwner = tag.hasUUID("OwnerIdCache") ? tag.getUUID("OwnerIdCache") : null;
+        this.entityData.set(DATA_OWNER_ID, cachedOwner == null ? "" : cachedOwner.toString());
         this.entityData.set(DATA_FOLLOW_DISTANCE, 5);
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
