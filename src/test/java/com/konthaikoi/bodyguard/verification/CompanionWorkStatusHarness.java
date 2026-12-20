@@ -35,6 +35,19 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
+        String entity = read("com/konthaikoi/bodyguard/entity/BodyguardEntity.java");
+        String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
+        String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
+        String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
+        String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
+        require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
+        require(profile, "tag.putInt(\"WorkRadius\", workRadius)", "persistent work radius");
+        require(codec, "private static final int VERSION = 6", "versioned work radius snapshot");
+        require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
+        require(packet, "case \"work_radius\"", "allow-listed work radius packet");
+        require(workGoal, "companion.getWorkRadius()", "dynamic task scan radius");
+        require(screen, "send(\"work_radius\"", "GUI work radius action");
+
         String statusRender = "Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());";
         if (screen.split(statusRender, -1).length - 1 < 2)
             throw new AssertionError("Task status must be visible on both Overview and Work tabs.");
@@ -46,6 +59,9 @@ public final class CompanionWorkStatusHarness {
                 require(json, "\"bodyguard_companion.work_status." + status + "\"", language + " " + status);
             }
             require(json, "\"bodyguard_companion.gui.work.status\"", language + " status label");
+            require(json, "\"bodyguard_companion.gui.work_radius\"", language + " work radius label");
+            require(json, "\"bodyguard_companion.gui.work_radius_smaller\"", language + " smaller radius");
+            require(json, "\"bodyguard_companion.gui.work_radius_larger\"", language + " larger radius");
         }
 
         System.out.println("CompanionWorkStatusHarness: checked " + statuses.size()
