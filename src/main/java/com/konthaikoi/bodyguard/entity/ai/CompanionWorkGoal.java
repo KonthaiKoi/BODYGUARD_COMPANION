@@ -15,7 +15,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -199,14 +198,6 @@ public final class CompanionWorkGoal extends Goal {
                 target = null;
                 companion.getNavigation().stop();
             }
-            return;
-        }
-
-        BlockState nextLog = level.getBlockState(treeLogs.get(treeLogIndex));
-        ItemStack axe = companion.getMainHandItem();
-        if (!(axe.getItem() instanceof AxeItem) || !axe.isCorrectToolForDrops(nextLog)) {
-            // Do not silently continue with an empty hand or a broken axe.
-            abortWoodcutting();
             return;
         }
 
@@ -540,8 +531,7 @@ public final class CompanionWorkGoal extends Goal {
     private boolean isValidTarget(BlockPos pos, BlockState state) {
         ItemStack tool = companion.getMainHandItem();
         return switch (companion.getWorkOrder()) {
-            case WOODCUTTING -> state.is(BlockTags.LOGS)
-                    && tool.getItem() instanceof AxeItem && tool.isCorrectToolForDrops(state);
+            case WOODCUTTING -> state.is(BlockTags.LOGS);
             case STONE_MINING -> (state.is(BlockTags.BASE_STONE_OVERWORLD)
                     || state.is(BlockTags.BASE_STONE_NETHER)
                     || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
