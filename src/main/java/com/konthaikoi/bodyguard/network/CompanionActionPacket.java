@@ -6,7 +6,6 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.konthaikoi.bodyguard.service.CompanionSearchService;
-import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
