@@ -113,5 +113,6 @@
   "bodyguard_companion.work_order.ore_mining": "Mine ores",
   "bodyguard_companion.work_order.farming": "Harvest crops",
   "bodyguard_companion.gui.tab.work": "Work",
-  "bodyguard_companion.gui.work.hint": "Choose a gathering task. Drops are left nearby."
+  "bodyguard_companion.gui.work.hint": "Choose a gathering task. Drops are left nearby.",
+  "bodyguard_companion.gui.owner_name": "Owner: %s"
 }
