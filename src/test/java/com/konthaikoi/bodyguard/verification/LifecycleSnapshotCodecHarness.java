@@ -20,6 +20,7 @@ public final class LifecycleSnapshotCodecHarness {
         profileNbtRoundTrip(); count++;
         deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
+        invalidFollowDistanceRejected(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
         trailingBytesRejected(); count++;
@@ -76,6 +77,7 @@ public final class LifecycleSnapshotCodecHarness {
         check(CompanionProfile.DEFAULT_DISPLAY_NAME.equals(migrated.getDisplayName()),
                 "legacy profiles must receive the default name");
         check(migrated.getSkinSourceId() == null, "legacy profiles must receive the default skin");
+        check(migrated.getFollowDistance() == 5, "legacy profiles must receive the default follow distance");
     }
     private static void deadProfileStaysDeadAfterSaveLoad() throws Exception {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
@@ -99,6 +101,15 @@ public final class LifecycleSnapshotCodecHarness {
         expectIllegalArgument(() -> new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
                 null, 0, CompanionLifecycleState.PARKED, CompanionMode.PASSIVE,
                 null, "minecraft:overworld", 0, 70, 0, "bad\nname", null));
+    }
+    private static void invalidFollowDistanceRejected() {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        try {
+            profile.setFollowDistance(99);
+            throw new AssertionError("Out-of-range follow distance must be rejected");
+        } catch (IllegalArgumentException expected) {
+            check(profile.getFollowDistance() == 5, "invalid setting must not mutate the profile");
+        }
     }
     private static void badMagicRejected() throws Exception {
         byte[] bytes = LifecycleSnapshotCodec.encode(sample());
