@@ -148,13 +148,13 @@ public final class CompanionScreen extends Screen {
     private void buildSettings(int left, int top) {
         Button closer = Button.builder(Component.translatable("bodyguard_companion.gui.follow_closer"),
                 button -> send("follow_distance",
-                        Integer.toString(Math.max(3, companion.getFollowDistance() - 2))))
+                        Integer.toString(Math.max(3, companion.getFollowDistance() - 1))))
                 .bounds(left + 12, top + 76, 150, 20).build();
         closer.active = isOwner();
         addRenderableWidget(closer);
         Button farther = Button.builder(Component.translatable("bodyguard_companion.gui.follow_farther"),
                 button -> send("follow_distance",
-                        Integer.toString(Math.min(12, companion.getFollowDistance() + 2))))
+                        Integer.toString(Math.min(12, companion.getFollowDistance() + 1))))
                 .bounds(left + 170, top + 76, 150, 20).build();
         farther.active = isOwner();
         addRenderableWidget(farther);
