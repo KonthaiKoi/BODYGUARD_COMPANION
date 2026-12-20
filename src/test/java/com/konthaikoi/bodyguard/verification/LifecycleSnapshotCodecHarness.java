@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.verification;
 
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import java.io.IOException;
 import java.util.Arrays;
@@ -16,6 +17,7 @@ public final class LifecycleSnapshotCodecHarness {
         roundTrip(); count++;
         nullableIdsRoundTrip(); count++;
         customizationFieldsRoundTrip(); count++;
+        profileNbtRoundTrip(); count++;
         invalidDisplayNameRejected(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
@@ -51,6 +53,25 @@ public final class LifecycleSnapshotCodecHarness {
         var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(original));
         check("New's Guard".equals(decoded.displayName()), "display name must survive journal encoding");
         check(skinSource.equals(decoded.skinSourceId()), "skin source UUID must survive journal encoding");
+    }
+    private static void profileNbtRoundTrip() {
+        UUID owner = UUID.randomUUID();
+        UUID skinSource = UUID.randomUUID();
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), owner);
+        profile.setDisplayName("นิว's Bodyguard");
+        profile.setSkinSourceId(skinSource);
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check("นิว's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
+        check(skinSource.equals(loaded.getSkinSourceId()), "NBT save/load must retain selected skin source");
+
+        var legacy = new net.minecraft.nbt.CompoundTag();
+        legacy.putUUID("CompanionId", UUID.randomUUID());
+        legacy.putUUID("OwnerId", owner);
+        legacy.putInt("SchemaVersion", 2);
+        CompanionProfile migrated = CompanionProfile.load(legacy);
+        check(CompanionProfile.DEFAULT_DISPLAY_NAME.equals(migrated.getDisplayName()),
+                "legacy profiles must receive the default name");
+        check(migrated.getSkinSourceId() == null, "legacy profiles must receive the default skin");
     }
     private static void invalidDisplayNameRejected() throws Exception {
         expectIllegalArgument(() -> new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
