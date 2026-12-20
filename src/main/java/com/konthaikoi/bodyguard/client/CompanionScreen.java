@@ -14,6 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.EquipmentSlot;
+import org.lwjgl.glfw.GLFW;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
@@ -218,6 +219,12 @@ public final class CompanionScreen extends Screen {
         applyOnline.active = isOwner();
         addRenderableWidget(applyOnline);
 
+        Button copyOwnerSkin = Button.builder(Component.translatable("bodyguard_companion.gui.skin.copy_owner"),
+                button -> send("skin_owner", ""))
+                .bounds(left + 12, top + 118, 308, 20).build();
+        copyOwnerSkin.active = isOwner();
+        addRenderableWidget(copyOwnerSkin);
+
         localSkinInput = new EditBox(font, left + 12, top + 154, 210, 20,
                 Component.translatable("bodyguard_companion.gui.local_skin_file"));
         localSkinInput.setMaxLength(64);
@@ -408,6 +415,20 @@ public final class CompanionScreen extends Screen {
                     width / 2, top + 192, 0xFFFF7777);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // Match the configured inventory key (E by default), just like vanilla
+        // inventory screens. Keep the key available to a focused EditBox so
+        // typing a name/username/filename cannot accidentally close this screen.
+        boolean typing = getFocused() instanceof EditBox editBox && editBox.isFocused();
+        if (!typing && minecraft != null
+                && minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
