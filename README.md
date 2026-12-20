@@ -1,62 +1,63 @@
 # BODYGUARD_COMPANION
 
-A persistent player companion mod for Minecraft Forge 1.20.1.
+A persistent, customizable player companion mod for Minecraft Java Edition 1.20.1 with Forge 47.4.5 and Java 17.
 
-## Tested environment
+## Current playable feature set
 
-- Minecraft 1.20.1
-- Forge 47.4.5
-- Java 17
-- ForgeGradle 6
-
-## Available in 0.1.1
-
-- Automatically creates one Companion profile when an eligible player first joins.
-- Parks the loaded Companion entity when its owner disconnects and restores it when the owner joins again.
-- Recreates the Companion projection after an owner dimension change while retaining the stable Companion UUID and advancing the entity generation.
-- Searches for a safe nearby spawn position in already-loaded chunks. It does not intentionally force-load chunks for the spawn search.
-- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE modes.
-- Stores the authoritative profile and behavior mode in server-side Overworld SavedData.
-- Uses a server-side transaction journal and validated snapshot store for the current create/park/recreate lifecycle path.
-- Uses entity NBT only for the stable Companion UUID and entity generation; mutable owner and behavior values are restored from the server-side profile.
-- Includes a temporary vanilla humanoid renderer.
+- Creates one Companion profile automatically when an eligible player first joins.
+- Keeps the Companion active while its owner is online; parks it on logout and restores it on login.
+- Recreates the Companion after dimension changes while retaining its persistent identity.
+- Uses a safe nearby spawn search that only checks already-loaded chunks.
+- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Autonomous attack/target selection remains disabled.
+- Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
+- Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
+- Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
+- Provides built-in local dialogue through /bodyguard talk. No AI key, network connection, or AI provider is needed for normal Companion behavior.
+- Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
+- Keeps server-side profile, lifecycle journal, and snapshot state authoritative.
 
 ## Commands
 
-```text
 /bodyguard summon
 /bodyguard mode follow
 /bodyguard mode follow_player <player>
 /bodyguard mode stay
 /bodyguard mode wander
 /bodyguard mode passive
+/bodyguard rename <name>
+/bodyguard rename reset
+/bodyguard skin <online-player>
+/bodyguard skin reset
+/bodyguard talk
+/bodyguard language
+/bodyguard ai status
 /bodyguard status
-```
 
-The first eligible login creates the Companion automatically. /bodyguard summon is retained as a manual recovery/creation entry point when the player does not already have a profile.
+/bodyguard skin <online-player> copies the Minecraft skin of a player who is currently online. It does not upload a PNG skin file. /bodyguard skin reset returns to the default skin.
+
+/bodyguard language explains the setting: open Minecraft Options > Language and select Thai or English. The mod uses the normal per-client language selection.
+
+/bodyguard ai status reports that no AI provider is configured. Built-in movement and dialogue continue to work normally.
 
 ## Install
 
-1. Use Minecraft 1.20.1 with Forge 47.x. The CI build is tested against Forge 47.4.5.
-2. Use Java 17.
-3. Put bodyguard_companion-0.1.1.jar in the mods folder.
-4. For a multiplayer server, install the mod on the server and on each client that joins it.
-5. Test in a copied world first and keep a backup of any world with important builds.
+1. Install Minecraft Java Edition 1.20.1.
+2. Install Minecraft Forge 47.4.5 (Forge 47.x may work, but 47.4.5 is the tested target).
+3. Use Java 17.
+4. Put bodyguard_companion-0.2.0.jar in the mods folder.
+5. For multiplayer, install the mod on the server and on each client that joins it.
+6. Back up important worlds before testing a new mod build.
 
-## Validation
+## Validation and limits
 
-GitHub Actions runs the Gradle verification suite on Ubuntu and Windows, then launches a Forge Dedicated Server smoke test on both operating systems. The Ubuntu job builds and reobfuscates the JAR and uploads it as an artifact.
+The CI workflow runs Gradle verification on Ubuntu and Windows and launches a Forge Dedicated Server smoke test. The Ubuntu job produces the reobfuscated JAR artifact.
 
-The CI checks cover the persistence primitives, snapshot codecs, selected Forge API surfaces, client/server source boundaries, and server startup. They are not a substitute for a full Minecraft client playtest or a dedicated lifecycle GameTest suite. Rendering, navigation, login/logout, and dimension travel should still receive an in-game test before using this mod in an important world.
+A successful server smoke test is not a replacement for a full client playtest. Rendering, online skin-source visibility, navigation, login/logout, and dimension travel should be tested in-game before using the build in an important world.
 
-## Development status
+Custom skin support in this release means selecting a currently online player Minecraft profile skin. Uploading arbitrary PNG skin files from a local device is not included yet.
 
-**This is an early playable baseline, not the complete planned companion experience.**
+The AI integration is intentionally optional and is not included in this baseline. There is no AI provider dependency or API credential requirement; local dialogue is the offline fallback and the core mod works without AI.
 
-Not yet implemented: the full Companion GUI/Quick Menu, access roles and invitations, ownership transfer, inventory/equipment and food policies, death/drop recovery, personality and approved memory, relationship settings, and optional AI chat/provider configuration.
+The full Companion GUI/Quick Menu, access roles and invitations, ownership transfer, inventory/equipment and food policies, death/drop recovery UI, personality/memory configuration, and a local PNG skin uploader remain future features.
 
-Autonomous attack and target-selection behavior is intentionally disabled. This build focuses on non-combat companionship and movement.
-
-The production journal and snapshot store are currently integrated with a limited lifecycle path. Journal segments are retained; automated journal compaction and administrator resolution UI for ambiguous records are not yet implemented. File-channel force and atomic moves do not provide an absolute power-loss guarantee across Minecraft's separate world/entity files.
-
-See [docs/ARCHITECTURE_V3_DRAFT.txt](docs/ARCHITECTURE_V3_DRAFT.txt), [docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md](docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md), and the verification documents in docs/ for the remaining architecture and test requirements. This repository is separate from THE_LAST_TUTOR and BotChat Studio.
+See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
