@@ -120,7 +120,9 @@ public final class CompanionWorkGoal extends Goal {
                     ? CompanionWorkStatus.NO_TARGET : CompanionWorkStatus.WAITING_FOR_SUPPLIES);
             return false;
         }
-        approach = order == CompanionWorkOrder.PLANTING ? target : findApproach(target);
+        // findTarget() already selected and validated the approach position.
+        // Re-running path creation here would duplicate the most expensive part
+        // of the scan and could overwrite the selected reachable position.
         if (approach == null) {
             companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
             return false;
