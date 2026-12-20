@@ -74,7 +74,7 @@ public final class LifecycleSnapshotCodecHarness {
                 "legacy profiles must receive the default name");
         check(migrated.getSkinSourceId() == null, "legacy profiles must receive the default skin");
     }
-    private static void deadProfileStaysDeadAfterSaveLoad() {
+    private static void deadProfileStaysDeadAfterSaveLoad() throws Exception {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
         profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 4, 70, 4);
         profile.markActive();
