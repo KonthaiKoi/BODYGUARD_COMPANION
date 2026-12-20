@@ -109,7 +109,16 @@ tasks.register('verifyJournalFailureInjection', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.JournalFailureInjectionHarness'
 }
 
+tasks.register('verifyJournalSnapshotCompaction', JavaExec) {
+    group = 'verification'
+    description = 'Runs the test-only persistence snapshot/compaction interruption harness.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.JournalSnapshotCompactionHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
+    dependsOn tasks.named('verifyJournalSnapshotCompaction')
 }
