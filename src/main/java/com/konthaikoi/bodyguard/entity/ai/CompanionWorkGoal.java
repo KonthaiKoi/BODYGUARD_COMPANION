@@ -213,7 +213,7 @@ public final class CompanionWorkGoal extends Goal {
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
             case FARMING -> (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
                     || (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) >= 3);
-            case PLANTING -> state.isAir() && hasPlantableSeed();
+            case PLANTING -> state.isAir();
             default -> false;
         };
     }
