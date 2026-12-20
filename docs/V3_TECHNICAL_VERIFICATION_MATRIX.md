@@ -144,7 +144,14 @@ A JDK-only executable reference harness exists at
 `src/test/java/com/konthaikoi/bodyguard/verification/JournalFormatHarness.java`.
 The Gradle `check` lifecycle runs it through `verifyJournalFormat`.
 
-The current 11 checks cover:
+**Latest verified result: 14 checks passed.** GitHub Actions run #80 for commit
+`b5a3109599aaed7164d4de688fc1b761fae638b5` completed successfully. Its job log
+explicitly reports `JournalFormatHarness: 14 checks passed.`,
+`BUILD SUCCESSFUL`, the Forge dedicated-server ready marker, and successful
+artifact upload.
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50557406911
+
+The 14 checks cover:
 - Record envelope encode/decode and CRC32C validation, including sequence,
   operation UUID, Companion UUID, expected revision and payload retention.
 - Empty journal and valid zero-length payload acceptance.
@@ -152,28 +159,30 @@ The current 11 checks cover:
 - Partial first-record truncation at every byte boundary, including payload and
   checksum; byte-identical backup before truncation and forced truncation only
   to the last verified boundary.
+- Partial header prefixes at every byte boundary from 1 through 59.
+- Three contiguous records decoded in sequence with the full valid-byte
+  boundary verified.
+- Rejection of malformed unsigned payload lengths above the configured limit,
+  including high-bit and all-bits-set values.
 - Rejection of a complete record with a bad checksum, sequence gap, invalid
   magic, unsupported format version and unsupported record type.
 - 128 fixed-seed payload-bit mutations that must be rejected by CRC32C.
 - FileChannel force, temporary snapshot validation and atomic replacement.
-
-**CI evidence:** GitHub Actions run #78 for commit
-`277264ba56d699ddca5beb874c6bfeb63a840b55` completed successfully. Its log
-explicitly reports `JournalFormatHarness: 11 checks passed.`, `BUILD SUCCESSFUL`,
-and `Forge dedicated server reached its ready marker.`.
-Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50556666529
 
 **Evidence boundary:** this remains a test-only reference implementation of the
 file format and selected filesystem primitives. It does not exercise a
 production journal (none exists yet), Minecraft world storage, entity/chunk
 persistence, event ordering, foreign mod listeners, actual process termination,
 or Windows filesystem behavior. The seeded mutation probe changes payload bytes
-only and is not general-purpose fuzzing. Passing these 11 checks is necessary
+only and is not general-purpose fuzzing. Passing these 14 checks is necessary
 groundwork, not proof that the Companion journal is implemented or crash-safe.
 
-The next verification work is to close the remaining Stage A parser gaps, then
-design and, only after architecture signoff, implement the production storage
-abstraction and failure-injection tests.
+The next Stage A gap is semantic validation for duplicate operation IDs,
+followed by broader bounded property-based byte-stream fuzzing. The specification
+already requires identical phase/payload for an allowed duplicate and treats
+conflicting duplicates as corruption. After Stage A, design the production
+storage abstraction and failure-injection tests; production writes remain gated
+on architecture signoff.
 
 ## Source and evidence limits
 
