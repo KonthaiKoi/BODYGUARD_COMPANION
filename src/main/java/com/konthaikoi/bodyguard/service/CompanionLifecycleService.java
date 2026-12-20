@@ -242,6 +242,7 @@ public final class CompanionLifecycleService {
             data.putProfile(candidate);
             append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
             data.putProfile(candidate);
+            entity.spawnAtLocation(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
             writeSnapshotIfSafe(server, journal, data);
             ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
             if (owner != null) {
@@ -253,6 +254,22 @@ public final class CompanionLifecycleService {
             data.putProfile(candidate);
             LOGGER.error("Companion death could not be durably recorded; automatic recreation was blocked.", failure);
         }
+    }
+
+    /** Only a DEAD profile may consume a crafted contract to create a new generation. */
+    public static BodyguardEntity hireReplacementForOwner(ServerPlayer owner) {
+        MinecraftServer server = owner.getServer();
+        if (server == null) return null;
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return null;
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.DEAD) {
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.hiring_contract.not_needed"));
+            return null;
+        }
+        return createOrRestore(owner, data, profile, null);
     }
 
     public static String getDisplayNameForOwner(ServerPlayer owner) {
