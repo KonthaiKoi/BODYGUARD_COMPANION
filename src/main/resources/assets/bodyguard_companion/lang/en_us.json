@@ -92,5 +92,17 @@
   "bodyguard_companion.gui.mode_value": "Behavior: %s",
   "bodyguard_companion.gui.health": "Health: %s / %s",
   "bodyguard_companion.feed.full": "Your Bodyguard is already at full health.",
-  "bodyguard_companion.feed.healed": "You healed your Bodyguard for %s health."
+  "bodyguard_companion.feed.healed": "You healed your Bodyguard for %s health.",
+  "bodyguard_companion.gui.tab.ownership": "Owner",
+  "bodyguard_companion.gui.transfer_player": "Online player's username",
+  "bodyguard_companion.gui.transfer": "Transfer",
+  "bodyguard_companion.gui.confirm_transfer": "Confirm",
+  "bodyguard_companion.gui.cancel": "Cancel",
+  "bodyguard_companion.gui.ownership_hint": "Transfer your current Companion to an online player in the same dimension.",
+  "bodyguard_companion.gui.ownership_warning": "They must not already own a Companion. You will receive a new one.",
+  "bodyguard_companion.gui.confirm_transfer_to": "Confirm transfer to %s?",
+  "bodyguard_companion.ownership.transferred": "You transferred your Bodyguard to %s.",
+  "bodyguard_companion.ownership.received": "%s transferred a Bodyguard to you.",
+  "bodyguard_companion.ownership.replacement_ready": "A new personal Bodyguard has been assigned to you.",
+  "bodyguard_companion.ownership.replacement_pending": "Your new Bodyguard could not be spawned now; it will be restored on your next login."
 }
