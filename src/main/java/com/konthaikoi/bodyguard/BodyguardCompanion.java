@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard;
 
 import com.konthaikoi.bodyguard.registry.ModEntityTypes;
+import com.konthaikoi.bodyguard.network.CompanionNetwork;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -12,5 +13,6 @@ public final class BodyguardCompanion {
     public BodyguardCompanion() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModEntityTypes.ENTITY_TYPES.register(modEventBus);
+        CompanionNetwork.register();
     }
 }
