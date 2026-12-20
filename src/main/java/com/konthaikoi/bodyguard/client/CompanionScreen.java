@@ -120,10 +120,10 @@ public final class CompanionScreen extends Screen {
 
     private void buildOverview(int left, int top) {
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.talk"),
-                button -> send("talk", "")).bounds(left + 12, top + 155, 150, 20).build()).active = isOwner();
+                button -> send("talk", "")).bounds(left + 12, top + 186, 150, 20).build()).active = isOwner();
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.tab.behavior"),
                 button -> { tab = Tab.BEHAVIOR; buildWidgets(); })
-                .bounds(left + 170, top + 155, 150, 20).build()).active = isOwner();
+                .bounds(left + 170, top + 186, 150, 20).build()).active = isOwner();
     }
 
     private void buildBehavior(int left, int top) {
@@ -438,6 +438,14 @@ public final class CompanionScreen extends Screen {
             if (filledWidth > 0) {
                 graphics.fill(left + 12, top + 169, left + 12 + filledWidth, top + 175, 0xFF52B788);
             }
+            Component activeWork = Component.translatable("bodyguard_companion.work_order."
+                    + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
+                    left + 12, top + 186, 0xFFF3F6FA, false);
+            Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());
+            Component statusLine = Component.translatable("bodyguard_companion.gui.work.status", taskStatus);
+            graphics.drawString(font, font.split(statusLine, 336).get(0),
+                    left + 12, top + 201, 0xFFB8DCCF, false);
         } else if (tab == Tab.BEHAVIOR) {
             // The four mode controls and follow-player field are self-explanatory;
             // avoid placing helper text over the first row of buttons.
