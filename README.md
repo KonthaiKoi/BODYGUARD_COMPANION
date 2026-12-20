@@ -18,13 +18,15 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
 - Provides built-in local dialogue through /bodyguard talk. No AI key, network connection, or AI provider is needed for normal Companion behavior.
 - Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
-- Keeps server-side profile, lifecycle journal, and snapshot state authoritative.
+- Keeps server-side profile, lifecycle journal, and snapshot state authoritative. Owner authorization is keyed to the stable player UUID in the persistent profile, not a cached username; the owner UUID and display name are synchronized to clients and revalidated server-side after updates.
+- Supports persistent work orders: gather wood, mine stone, mine ores, and harvest mature crops. Work orders survive profile snapshots and logout/login. The Companion searches a limited area around its work position, respects the `mobGriefing` gamerule, and leaves gathered drops nearby.
+- Owners can equip tools, swords, and armor by right-clicking the Companion while holding the item. Wood, stone, and ore work requires an appropriate equipped tool; ore drops still follow Minecraft tool-tier rules.
 
 ## In-game management GUI
 
-Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Name, Skin, and Settings tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
+Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Work, Name, Skin, Settings, and Owner tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
 
-The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy/reset an online player's skin, use built-in dialogue, and transfer ownership through the confirmed Owner tab. Transfers are limited to online players in the same dimension who do not already have a Companion; the sender receives a new personal Companion. The Companion's defense policy is automatic: it only retaliates against hostile monsters that are actively targeting its owner, and PASSIVE mode disables combat. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
+The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy/reset an online player's skin, use built-in dialogue, set work orders, and transfer ownership through the confirmed Owner tab. The Work tab explains how to equip tools and where drops are left. Transfers are limited to online players in the same dimension who do not already have a Companion; the sender receives a new personal Companion. The Companion's defense policy is automatic: it only retaliates against hostile monsters that are actively targeting its owner, and PASSIVE mode disables combat. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
 
 ## Commands
 
@@ -34,6 +36,13 @@ The current GUI can change behavior modes, follow an online player, adjust follo
 /bodyguard mode stay
 /bodyguard mode wander
 /bodyguard mode passive
+/bodyguard come
+/bodyguard guard
+/bodyguard work wood
+/bodyguard work stone
+/bodyguard work ore
+/bodyguard work farm
+/bodyguard work stop
 /bodyguard rename <name>
 /bodyguard rename reset
 /bodyguard skin <online-player>
@@ -68,6 +77,6 @@ Custom skin support in this release means selecting a currently online player Mi
 
 The AI integration is intentionally optional and is not included in this baseline. There is no AI provider dependency or API credential requirement; local dialogue is the offline fallback and the core mod works without AI.
 
-Expanded settings pages, access roles and invitations, inventory/equipment and advanced food policies, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
+Expanded settings pages, access roles and invitations, a dedicated Companion inventory and automated drop collection, crop replanting and full farming cycles, configurable work radius and task queues, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
 
 See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
