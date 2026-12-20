@@ -32,6 +32,7 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "hasSuitableTool(state)", "tool availability across Companion inventory");
         require(workGoal, "equipBestToolFor(state)", "automatic matching utility tool selection");
         require(workGoal, "candidate.getDestroySpeed(state)", "best matching tool selection");
+        require(workGoal, "held.getDestroySpeed(state)", "compare inventory tools against the currently held tool");
         require(workGoal, "companion.getInventory().setItem(bestSlot, held)", "safe inventory/tool swap");
 
         require(workGoal, "tool.isCorrectToolForDrops(state)", "item-specific mining tool validation");
