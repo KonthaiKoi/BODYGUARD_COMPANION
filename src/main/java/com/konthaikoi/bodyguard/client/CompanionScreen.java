@@ -461,7 +461,7 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.local_skin_hint"),
                     left + 12, top + 166, 0xD0D8E0, false);
             if (!skinStatus.getString().isBlank()) {
-                graphics.drawString(font, font.substrByWidth(skinStatus, 120),
+                graphics.drawString(font, font.substrByWidth(skinStatus.getString(), 120),
                         left + 12, top + 236, 0xFFE4C76B, false);
             }
         } else if (tab == Tab.OWNERSHIP) {
@@ -481,7 +481,7 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.item.label"),
                     left + 12, top + 180, 0xFFFFFF, false);
             if (!searchStatus.getString().isBlank()) {
-                graphics.drawString(font, font.substrByWidth(searchStatus, 336),
+                graphics.drawString(font, font.substrByWidth(searchStatus.getString(), 336),
                         left + 12, top + 214, 0xFFB8DCCF, false);
             }
         } else if (tab == Tab.SETTINGS) {
