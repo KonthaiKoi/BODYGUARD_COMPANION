@@ -14,7 +14,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Uses low-priority idle gaze goals so the Companion looks toward nearby players and occasionally looks around when no higher-priority task is controlling its attention; follow behavior still looks toward its current follow target.
 - Work tasks are managed from the in-game GUI: gather wood, mine stone, mine ores, harvest mature crops and the upper segments of sugar cane, cactus, and bamboo, or plant supported vanilla crops using items stored in the Companion inventory. Wheat, carrots, potatoes, beetroot, melon stems, and pumpkin stems use farmland; Nether Wart uses soul sand. Work respects the `mobGriefing` game rule.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
-- Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
+- Lets the owner rename the Companion, reset its name, copy the owner's own online skin, select another online player's skin, or use a local 64×64 PNG skin. Local skins are stored per client under `config/bodyguard_companion/skins` and are never uploaded to the server.
 - Lets the owner heal an injured Companion by right-clicking it with an edible item; the item is consumed only when health is actually restored. Creative players do not consume food.
 - Supports confirmed ownership transfer to an online player in the same dimension who does not already have a Companion profile. The sender receives a new personal Companion after the transfer; the transferred Companion keeps its identity and customization.
 - Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
@@ -23,12 +23,14 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Keeps server-side profile, lifecycle journal, and snapshot state authoritative. Owner authorization is keyed to the stable player UUID in the persistent profile, not a cached username; the owner UUID and display name are synchronized to clients and revalidated server-side after updates.
 - Supports persistent work orders: gather wood, mine stone, mine ores, harvest mature crops, and plant supported vanilla crops. Work orders survive profile snapshots and logout/login. The Companion searches a limited area around its work position, respects the `mobGriefing` gamerule, collects nearby drops into its persistent storage, and replants supported crops when matching seeds are available. Renewable sugar cane, cactus, and bamboo are harvested from the top down while their bottom segment is preserved.
 - Owners equip supported tools and armor through the Gear and Inventory GUI. Wood work uses the vanilla log tag; stone and ore work use vanilla and Forge tags, so compatible modded blocks can participate when their mods register the expected tags. Mining still requires an appropriate equipped tool and respects Minecraft tool-tier rules.
+- The Explore tab can locate a nearby biome by resource ID and a nearby structure by structure tag, then report coordinates. These searches are bounded and do not force-load chunks or move the Companion across the world.
+- The Explore tab can also request collection of all nearby dropped items or filter pickup to one registered item ID (for example `minecraft:diamond`). Filtered collection affects dropped item entities only; it does not make the Companion mine blocks or obtain items from containers.
 
 ## In-game management GUI
 
-Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Work, Gear, Name, Skin, Settings, and Owner tabs. Gear opens a real server-authoritative container screen with 27 persistent storage slots, separate main-hand/off-hand slots, and all four armor slots; items can be moved by mouse like a vanilla inventory. Equipment changes are performed through the GUI, not by right-clicking with items. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
+Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Work, Gear, Name, Skin, Settings, Owner, and Explore tabs. Press the configured inventory key (E by default) to close it, as long as a text field is not focused; when typing in a text field, E is handled as text. Gear opens a real server-authoritative container screen with 27 persistent storage slots, separate main-hand/off-hand slots, and all four armor slots; items can be moved by mouse like a vanilla inventory. Equipment changes are performed through the GUI, not by right-clicking with items. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
 
-The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy/reset an online player's skin, use built-in dialogue, set work orders, and transfer ownership through the confirmed Owner tab. The Work tab shows the active task, explains how to equip tools, and notes where drops are collected or left. Transfers are limited to online players in the same dimension who do not already have a Companion; the sender receives a new personal Companion. Threat awareness is alert-only: the Companion looks toward nearby hostile creatures already targeting it or its owner and warns the owner; autonomous attack/target AI is disabled. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
+The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy the owner's or another online player's skin, apply/reset a local PNG skin, use built-in dialogue, set work orders, search nearby biomes/structures, request collection of all dropped items or one chosen item type, and transfer ownership through the confirmed Owner tab. The Work tab shows the active task, explains how to equip tools, and notes where drops are collected or left. Transfers are limited to online players in the same dimension who do not already have a Companion; the sender receives a new personal Companion. Threat awareness is alert-only: the Companion looks toward nearby hostile creatures already targeting it or its owner and warns the owner; autonomous attack/target AI is disabled. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
 
 ## Commands
 
@@ -45,21 +47,27 @@ The current GUI can change behavior modes, follow an online player, adjust follo
 /bodyguard work ore
 /bodyguard work farm
 /bodyguard work plant
-/bodyguard work stop
+/bodyguard work collect
+/bodyguard work collect <item_id>
+/bodyguard find biome <biome_id>
+/bodyguard find structure <structure_tag>
 /bodyguard rename <name>
 /bodyguard rename reset
 /bodyguard skin <online-player>
+/bodyguard skin self
 /bodyguard skin reset
 /bodyguard talk
 /bodyguard language
 /bodyguard ai status
 /bodyguard status
 
-/bodyguard skin <online-player> copies the Minecraft skin of a player who is currently online. It does not upload a PNG skin file. /bodyguard skin reset returns to the default skin.
+/bodyguard skin <online-player> copies the Minecraft skin of a player who is currently online. `/bodyguard skin self` copies your own current skin. `/bodyguard skin reset` returns to the default skin. The GUI also supports per-client local PNG skins (64×64, maximum 1 MiB) placed in `config/bodyguard_companion/skins`; these files are not sent to the server.
 
 /bodyguard language explains the setting: open Minecraft Options > Language and select Thai or English. The mod uses the normal per-client language selection.
 
-/bodyguard ai status reports that no AI provider is configured. Built-in movement and dialogue continue to work normally.
+`/bodyguard find biome <biome_id>` and `/bodyguard find structure <structure_tag>` report nearby coordinates in the current dimension. `/bodyguard work collect` gathers nearby dropped items; adding an item ID limits collection to that item type. Collection only works on dropped item entities near the Companion, not every item in the world.
+
+`/bodyguard ai status` reports that no AI provider is configured. Built-in movement and dialogue continue to work normally.
 
 ## Install
 
@@ -76,10 +84,10 @@ The CI workflow runs Gradle verification on Ubuntu and Windows and launches a Fo
 
 A successful server smoke test is not a replacement for a full client playtest. Rendering, online skin-source visibility, navigation, login/logout, and dimension travel should be tested in-game before using the build in an important world.
 
-Custom skin support in this release means selecting a currently online player Minecraft profile skin. Uploading arbitrary PNG skin files from a local device is not included yet.
+Local skin PNG files are client-local overrides. Other multiplayer clients will not automatically receive those PNG files; each client may install its own local copy.
 
 The AI integration is intentionally optional and is not included in this baseline. There is no AI provider dependency or API credential requirement; local dialogue is the offline fallback and the core mod works without AI.
 
-Expanded settings pages, access roles and invitations, broader modded-crop integration, configurable work radius and task queues, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
+Features still outside this implementation include AI provider/model configuration, API-key storage/rotation and AI dialogue/intent handling; invite/friend roles and permission-based sharing; cross-world/pathing trips to remote search results; a full needs/hunger system; a non-graphic recovery marker with friend-looting consent workflow; broader modded-crop integration; and configurable work-radius/task queues. The current death flow records the location and drops the existing remains item, but does not provide a prone body entity or a friend-looting permission interface. The current remains item is a collectible memorial drop; it does not restore the old entity.
 
 See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
