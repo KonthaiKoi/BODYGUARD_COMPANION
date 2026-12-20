@@ -2,34 +2,56 @@ package com.konthaikoi.bodyguard.entity.ai;
 
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.Tags;
 
-import java.util.EnumSet;
-
 /**
- * Simple server-side gathering work. It respects mobGriefing, only breaks
- * explicitly supported resource blocks, and leaves drops in the world.
+ * Server-side companion work AI.
+ *
+ * Work targets are approached from a reachable neighboring block instead of
+ * asking the navigator to walk into the block being harvested. Woodcutting is
+ * tree-oriented: it finds a rooted log cluster with a leaf canopy, approaches
+ * its base, then harvests the connected logs over several ticks.
  */
 public final class CompanionWorkGoal extends Goal {
+    private static final int MAX_TREE_LOGS = 512;
+    private static final int TREE_CLEANUP_TICKS = 24;
+
     private final BodyguardEntity companion;
     private BlockPos target;
+    private BlockPos approach;
+    private BlockPos treeAnchor;
+    private List<BlockPos> treeLogs = List.of();
+    private AABB treeBounds;
+    private int treeLogIndex;
     private int scanCooldown;
     private int workCooldown;
+    private int navigationCooldown;
+    private int navigationFailures;
+    private int cleanupTicks;
 
     public CompanionWorkGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -38,41 +60,85 @@ public final class CompanionWorkGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (companion.getWorkOrder() == CompanionWorkOrder.NONE || companion.level().isClientSide) return false;
+        CompanionWorkOrder order = companion.getWorkOrder();
+        if (order == CompanionWorkOrder.NONE || companion.level().isClientSide) return false;
         if (scanCooldown-- > 0) return false;
-        scanCooldown = 20;
+        scanCooldown = 12;
+
+        if (order == CompanionWorkOrder.WOODCUTTING) {
+            TreeWorkPlan plan = findTreePlan();
+            if (plan == null) return false;
+            target = plan.anchor();
+            treeAnchor = plan.anchor();
+            approach = plan.approach();
+            treeLogs = plan.logs();
+            treeBounds = plan.bounds();
+            treeLogIndex = 0;
+            cleanupTicks = 0;
+            navigationFailures = 0;
+            navigationCooldown = 0;
+            return true;
+        }
+
+        clearTreePlan();
         target = findTarget();
-        return target != null;
+        if (target == null) return false;
+        approach = order == CompanionWorkOrder.PLANTING ? target : findApproach(target);
+        return approach != null;
     }
 
     @Override
     public boolean canContinueToUse() {
-        if (companion.getWorkOrder() == CompanionWorkOrder.NONE || target == null
-                || !companion.level().hasChunkAt(target)) return false;
+        CompanionWorkOrder order = companion.getWorkOrder();
+        if (order == CompanionWorkOrder.NONE) return false;
+        if (order == CompanionWorkOrder.WOODCUTTING) {
+            return treeAnchor != null && (treeLogIndex < treeLogs.size() || cleanupTicks > 0)
+                    && companion.level().hasChunkAt(treeAnchor);
+        }
+        if (target == null || !companion.level().hasChunkAt(target)) return false;
         BlockState state = companion.level().getBlockState(target);
-        return companion.getWorkOrder() == CompanionWorkOrder.PLANTING
+        return order == CompanionWorkOrder.PLANTING
                 ? isPlantingTarget(target, state) : isValidTarget(target, state);
     }
 
     @Override
     public void start() {
         workCooldown = 0;
+        navigationCooldown = 0;
+        navigationFailures = 0;
     }
 
     @Override
     public void tick() {
         if (target == null) return;
-        companion.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, 1.0D);
+        if (companion.getWorkOrder() == CompanionWorkOrder.WOODCUTTING) {
+            tickWoodcutting();
+            return;
+        }
+
+        if (approach == null) {
+            target = null;
+            companion.getNavigation().stop();
+            return;
+        }
+        if (navigationCooldown-- <= 0 || companion.getNavigation().isDone()) {
+            companion.getNavigation().moveTo(
+                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D, 1.0D);
+            navigationCooldown = 10;
+        }
         if (workCooldown > 0) {
             workCooldown--;
             return;
         }
-        if (companion.distanceToSqr(target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D) > 6.25D) return;
+        if (companion.distanceToSqr(
+                target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D) > 6.25D) return;
+
         Level level = companion.level();
         if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
             target = null;
             return;
         }
+
         if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING) {
             plantCrop(level, target);
             target = null;
@@ -80,55 +146,294 @@ public final class CompanionWorkGoal extends Goal {
             workCooldown = 8;
             return;
         }
-        if (isValidTarget(target, level.getBlockState(target))) {
-            BlockState state = level.getBlockState(target);
-            net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(target);
+
+        BlockState state = level.getBlockState(target);
+        if (isValidTarget(target, state)) {
+            BlockPos harvestedPos = target;
+            net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(harvestedPos);
             ItemStack tool = companion.getMainHandItem();
-            Block.dropResources(state, level, target, blockEntity, companion, tool);
-            level.destroyBlock(target, false, companion);
-            collectNearbyDrops(target);
-            ItemStack replantingItem = seedForCrop(state);
-            if (!replantingItem.isEmpty() && consumeOne(replantingItem)) {
-                Block replantingBlock = cropForSeed(replantingItem);
-                if (replantingBlock != null) {
-                    level.setBlock(target, replantingBlock.defaultBlockState(), 3);
-                }
-            }
-            if (!tool.isEmpty() && tool.isDamageableItem()) {
-                tool.hurtAndBreak(1, companion, entity -> entity.broadcastBreakEvent(EquipmentSlot.MAINHAND));
-            }
-            workCooldown = 12;
+            companion.swing(InteractionHand.MAIN_HAND);
+            level.levelEvent(2001, harvestedPos, Block.getId(state));
+            Block.dropResources(state, level, harvestedPos, blockEntity, companion, tool);
+            level.destroyBlock(harvestedPos, false, companion);
+            collectNearbyDrops(harvestedPos);
+            damageTool(tool);
+            workCooldown = 8;
         }
         target = null;
+        approach = null;
         companion.getNavigation().stop();
+    }
+
+    private void tickWoodcutting() {
+        Level level = companion.level();
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            target = null;
+            companion.getNavigation().stop();
+            return;
+        }
+
+        // Skip logs already removed by leaf-decay or another world action.
+        while (treeLogIndex < treeLogs.size()) {
+            BlockPos candidate = treeLogs.get(treeLogIndex);
+            if (level.hasChunkAt(candidate) && level.getBlockState(candidate).is(BlockTags.LOGS)) break;
+            treeLogIndex++;
+        }
+
+        if (treeLogIndex >= treeLogs.size()) {
+            if (cleanupTicks <= 0) cleanupTicks = TREE_CLEANUP_TICKS;
+            collectTreeDrops();
+            cleanupTicks--;
+            if (cleanupTicks <= 0) {
+                target = null;
+                companion.getNavigation().stop();
+            }
+            return;
+        }
+
+        BlockState nextLog = level.getBlockState(treeLogs.get(treeLogIndex));
+        ItemStack axe = companion.getMainHandItem();
+        if (!(axe.getItem() instanceof AxeItem) || !axe.isCorrectToolForDrops(nextLog)) {
+            // Do not silently continue with an empty hand or a broken axe.
+            target = null;
+            companion.getNavigation().stop();
+            return;
+        }
+
+        if (navigationCooldown-- <= 0 || companion.getNavigation().isDone()) {
+            companion.getNavigation().moveTo(
+                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D, 1.0D);
+            navigationCooldown = 10;
+        }
+
+        double distanceToTreeBase = companion.distanceToSqr(
+                treeAnchor.getX() + 0.5D, treeAnchor.getY() + 0.5D, treeAnchor.getZ() + 0.5D);
+        if (distanceToTreeBase > 9.0D) {
+            if (companion.getNavigation().isDone()) navigationFailures++;
+            else navigationFailures = 0;
+            if (navigationFailures > 10) {
+                // Abandon an unreachable tree instead of standing in place forever.
+                target = null;
+                companion.getNavigation().stop();
+            }
+            return;
+        }
+        navigationFailures = 0;
+
+        if (workCooldown > 0) {
+            workCooldown--;
+            return;
+        }
+
+        BlockPos logPos = treeLogs.get(treeLogIndex);
+        BlockState state = level.getBlockState(logPos);
+        if (state.is(BlockTags.LOGS)) {
+            net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(logPos);
+            companion.swing(InteractionHand.MAIN_HAND);
+            level.levelEvent(2001, logPos, Block.getId(state));
+            Block.dropResources(state, level, logPos, blockEntity, companion, axe);
+            level.destroyBlock(logPos, false, companion);
+            damageTool(axe);
+            collectTreeDrops();
+            workCooldown = 4 + companion.getRandom().nextInt(4);
+        }
+        treeLogIndex++;
     }
 
     @Override
     public void stop() {
         target = null;
+        approach = null;
+        clearTreePlan();
         companion.getNavigation().stop();
+    }
+
+    private void clearTreePlan() {
+        treeAnchor = null;
+        treeLogs = List.of();
+        treeBounds = null;
+        treeLogIndex = 0;
+        cleanupTicks = 0;
+        navigationFailures = 0;
+    }
+
+    private void damageTool(ItemStack tool) {
+        if (!tool.isEmpty() && tool.isDamageableItem()) {
+            tool.hurtAndBreak(1, companion,
+                    entity -> entity.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        }
     }
 
     private BlockPos findTarget() {
         BlockPos origin = companion.blockPosition();
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockState state = companion.level().getBlockState(pos);
             if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING
                     ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
-            double distance = companion.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+            BlockPos candidateApproach = companion.getWorkOrder() == CompanionWorkOrder.PLANTING
+                    ? pos.immutable() : findApproach(pos);
+            if (candidateApproach == null) continue;
+            double distance = companion.distanceToSqr(
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             if (distance < bestDistance) {
                 bestDistance = distance;
                 best = pos.immutable();
+                approach = candidateApproach;
             }
         }
         return best;
     }
 
+    private TreeWorkPlan findTreePlan() {
+        BlockPos origin = companion.blockPosition();
+        TreeWorkPlan best = null;
+        double bestDistance = Double.MAX_VALUE;
+        Set<BlockPos> examinedLogs = new HashSet<>();
+
+        for (BlockPos pos : BlockPos.betweenClosed(
+                origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+            if (!companion.level().hasChunkAt(pos)) continue;
+            BlockPos root = pos.immutable();
+            BlockState state = companion.level().getBlockState(root);
+            if (!state.is(BlockTags.LOGS) || !isTreeRoot(root) || examinedLogs.contains(root)) continue;
+
+            List<BlockPos> logs = collectConnectedLogs(root);
+            examinedLogs.addAll(logs);
+            if (logs.size() < 3 || !hasLeafCanopy(logs)) continue;
+
+            BlockPos candidateApproach = findApproach(root);
+            if (candidateApproach == null) continue;
+            double distance = companion.distanceToSqr(
+                    root.getX() + 0.5D, root.getY() + 0.5D, root.getZ() + 0.5D);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = new TreeWorkPlan(root, candidateApproach, logs, boundsFor(logs));
+            }
+        }
+        return best;
+    }
+
+    private boolean isTreeRoot(BlockPos pos) {
+        BlockPos below = pos.below();
+        if (!companion.level().hasChunkAt(below)) return false;
+        BlockState belowState = companion.level().getBlockState(below);
+        return !belowState.isAir() && !belowState.is(BlockTags.LOGS)
+                && belowState.getFluidState().isEmpty();
+    }
+
+    private List<BlockPos> collectConnectedLogs(BlockPos root) {
+        List<BlockPos> result = new ArrayList<>();
+        Set<BlockPos> visited = new HashSet<>();
+        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+        pending.add(root.immutable());
+        visited.add(root.immutable());
+
+        while (!pending.isEmpty() && result.size() < MAX_TREE_LOGS) {
+            BlockPos current = pending.removeFirst();
+            if (!companion.level().hasChunkAt(current)
+                    || !companion.level().getBlockState(current).is(BlockTags.LOGS)) continue;
+            result.add(current.immutable());
+
+            // 26-way adjacency handles branches and common modded tree shapes.
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        BlockPos neighbor = current.offset(dx, dy, dz).immutable();
+                        if (visited.add(neighbor) && companion.level().hasChunkAt(neighbor)
+                                && companion.level().getBlockState(neighbor).is(BlockTags.LOGS)) {
+                            pending.addLast(neighbor);
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private boolean hasLeafCanopy(List<BlockPos> logs) {
+        int topY = logs.stream().mapToInt(BlockPos::getY).max().orElse(companion.blockPosition().getY());
+        BlockPos top = logs.stream().filter(pos -> pos.getY() == topY).findFirst()
+                .orElse(companion.blockPosition());
+        int leaves = 0;
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dy = -4; dy <= 5; dy++) {
+                for (int dz = -6; dz <= 6; dz++) {
+                    BlockPos pos = top.offset(dx, dy, dz);
+                    if (!companion.level().hasChunkAt(pos)) continue;
+                    if (companion.level().getBlockState(pos).is(BlockTags.LEAVES) && ++leaves >= 3) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private AABB boundsFor(List<BlockPos> logs) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockPos pos : logs) {
+            minX = Math.min(minX, pos.getX());
+            minY = Math.min(minY, pos.getY());
+            minZ = Math.min(minZ, pos.getZ());
+            maxX = Math.max(maxX, pos.getX());
+            maxY = Math.max(maxY, pos.getY());
+            maxZ = Math.max(maxZ, pos.getZ());
+        }
+        return new AABB(minX - 2.0D, minY - 2.0D, minZ - 2.0D,
+                maxX + 3.0D, maxY + 3.0D, maxZ + 3.0D);
+    }
+
+    private BlockPos findApproach(BlockPos blockPos) {
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        Level level = companion.level();
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos candidate = blockPos.relative(direction);
+            if (!isStandablePosition(candidate)) continue;
+            double distance = companion.distanceToSqr(
+                    candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate.immutable();
+            }
+        }
+        return best;
+    }
+
+    private boolean isStandablePosition(BlockPos pos) {
+        Level level = companion.level();
+        if (!level.hasChunkAt(pos) || !level.hasChunkAt(pos.above()) || !level.hasChunkAt(pos.below())) {
+            return false;
+        }
+        BlockState feet = level.getBlockState(pos);
+        BlockState head = level.getBlockState(pos.above());
+        BlockState floor = level.getBlockState(pos.below());
+        return feet.getCollisionShape(level, pos).isEmpty()
+                && head.getCollisionShape(level, pos.above()).isEmpty()
+                && !floor.getCollisionShape(level, pos.below()).isEmpty()
+                && floor.getFluidState().isEmpty();
+    }
+
     private void collectNearbyDrops(BlockPos center) {
         AABB area = new AABB(center).inflate(1.75D);
+        collectDropsIn(area);
+    }
+
+    private void collectTreeDrops() {
+        if (treeBounds != null) collectDropsIn(treeBounds);
+    }
+
+    private void collectDropsIn(AABB area) {
         for (ItemEntity itemEntity : companion.level().getEntitiesOfClass(ItemEntity.class, area)) {
             if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()) continue;
             ItemStack remaining = companion.getInventory().addItem(itemEntity.getItem().copy());
@@ -206,8 +511,7 @@ public final class CompanionWorkGoal extends Goal {
         if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) return true;
         if (state.is(Blocks.NETHER_WART)) return state.getValue(NetherWartBlock.AGE) >= 3;
 
-        // Harvest only the upper segments of renewable plants. The bottom
-        // block is deliberately left in place so the farm can keep growing.
+        // Harvest upper segments of renewable plants while preserving the base.
         boolean stackedPlant = state.is(Blocks.SUGAR_CANE)
                 || state.is(Blocks.CACTUS) || state.is(Blocks.BAMBOO);
         return stackedPlant
@@ -216,21 +520,25 @@ public final class CompanionWorkGoal extends Goal {
     }
 
     private boolean isValidTarget(BlockPos pos, BlockState state) {
+        ItemStack tool = companion.getMainHandItem();
         return switch (companion.getWorkOrder()) {
-            case WOODCUTTING -> state.is(BlockTags.LOGS) && companion.getMainHandItem().isCorrectToolForDrops(state);
+            case WOODCUTTING -> state.is(BlockTags.LOGS)
+                    && tool.getItem() instanceof AxeItem && tool.isCorrectToolForDrops(state);
             case STONE_MINING -> (state.is(BlockTags.BASE_STONE_OVERWORLD)
                     || state.is(BlockTags.BASE_STONE_NETHER)
                     || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
-                    && companion.getMainHandItem().isCorrectToolForDrops(state);
+                    && !tool.isEmpty() && tool.isCorrectToolForDrops(state);
             case ORE_MINING -> (state.is(Tags.Blocks.ORES) || state.is(BlockTags.COAL_ORES)
                     || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES)
                     || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.REDSTONE_ORES)
                     || state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.DIAMOND_ORES)
                     || state.is(BlockTags.EMERALD_ORES))
-                    && companion.getMainHandItem().isCorrectToolForDrops(state);
+                    && !tool.isEmpty() && tool.isCorrectToolForDrops(state);
             case FARMING -> isFarmHarvestTarget(pos, state);
             case PLANTING -> state.isAir();
             default -> false;
         };
     }
+
+    private record TreeWorkPlan(BlockPos anchor, BlockPos approach, List<BlockPos> logs, AABB bounds) {}
 }
