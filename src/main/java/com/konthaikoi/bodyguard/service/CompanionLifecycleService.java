@@ -218,7 +218,10 @@ public final class CompanionLifecycleService {
         if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
         profile.setFollowTargetId(target.getUUID());
         profile.setMode(CompanionMode.FOLLOW_PLAYER);
-        CompanionSavedData.get(owner.serverLevel()).putProfile(profile);
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        data.putProfile(profile);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
         BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
         if (entity != null) bindRuntimeState(entity, profile);
         return true;
@@ -228,7 +231,10 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
         if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
         profile.setMode(mode);
-        CompanionSavedData.get(owner.serverLevel()).putProfile(profile);
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        data.putProfile(profile);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
         BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
         if (entity != null) bindRuntimeState(entity, profile);
         return true;

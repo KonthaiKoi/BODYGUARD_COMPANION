@@ -108,7 +108,7 @@ public final class CompanionSnapshotStore {
         Path baseline = Files.exists(current) ? current : (Files.exists(previous) ? previous : null);
         if (baseline != null) {
             Snapshot old = readValidated(baseline);
-            if (snapshot.coveredSequence() <= old.coveredSequence())
+            if (snapshot.coveredSequence() < old.coveredSequence())
                 throw new IOException("Refusing stale/non-increasing snapshot sequence");
         }
 
