@@ -86,7 +86,7 @@ public final class CompanionWorkGoal extends Goal {
             level.destroyBlock(target, false, companion);
             collectNearbyDrops(target);
             if (state.getBlock() instanceof CropBlock crop) {
-                ItemStack seed = state.getBlock().getCloneItemStack(level, target, state);
+                ItemStack seed = seedForCrop(state);
                 if (!seed.isEmpty() && consumeOne(seed)) {
                     level.setBlock(target, crop.defaultBlockState(), 3);
                 }
@@ -147,6 +147,14 @@ public final class CompanionWorkGoal extends Goal {
             }
             return;
         }
+    }
+
+    private ItemStack seedForCrop(BlockState state) {
+        if (state.is(Blocks.WHEAT)) return new ItemStack(Items.WHEAT_SEEDS);
+        if (state.is(Blocks.CARROTS)) return new ItemStack(Items.CARROT);
+        if (state.is(Blocks.POTATOES)) return new ItemStack(Items.POTATO);
+        if (state.is(Blocks.BEETROOTS)) return new ItemStack(Items.BEETROOT_SEEDS);
+        return ItemStack.EMPTY;
     }
 
     private Block cropForSeed(ItemStack stack) {
