@@ -43,8 +43,9 @@ public final class NonCombatBehaviorGateHarness {
             String source = Files.readString(path, StandardCharsets.UTF_8);
             if (source.contains("new MeleeAttackGoal(")
                     || source.contains("new OwnerDefenseTargetGoal(")
-                    || source.contains("targetSelector.addGoal(")) {
-                throw new AssertionError(path + ": autonomous attack/target AI is disabled in this build.");
+                    || source.contains("targetSelector.addGoal(")
+                    || source.contains(".setTarget(")) {
+                throw new AssertionError(path + ": autonomous attack/target redirection is disabled in this build.");
             }
         }
 
