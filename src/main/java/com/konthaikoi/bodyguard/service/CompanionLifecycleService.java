@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.persistence.CompanionJournal;
@@ -366,6 +367,27 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    /** Sets a persistent gathering order for the owner's active Companion. */
+    public static boolean setWorkOrderForOwner(ServerPlayer owner, CompanionWorkOrder order) {
+        if (owner == null || order == null) return false;
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        profile.setWorkOrder(order);
+        profile.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
+        data.putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) bindRuntimeState(entity, profile);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        return true;
+    }
+
+    public static CompanionWorkOrder getWorkOrderForOwner(ServerPlayer owner) {
+        CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        return profile == null ? null : profile.getWorkOrder();
+    }
+
     /** Transfers the existing Companion to an online player who does not already own a profile. */
     public static boolean transferOwnershipForOwner(ServerPlayer owner, ServerPlayer target) {
         if (owner == null || target == null || owner == target
@@ -579,6 +601,7 @@ public final class CompanionLifecycleService {
         entity.setFollowTargetId(profile.getFollowTargetId());
         entity.setSkinSourceId(profile.getSkinSourceId());
         entity.setFollowDistance(profile.getFollowDistance());
+        entity.setWorkOrder(profile.getWorkOrder());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
         entity.setCustomNameVisible(true);
     }
