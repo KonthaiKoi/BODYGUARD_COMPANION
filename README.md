@@ -4,9 +4,11 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 ## Current playable feature set
 
-- Creates one Companion profile automatically when an eligible player first joins.
+- Creates exactly one owner-bound Companion profile automatically when each eligible player first joins; one player's Companion is never shared as another player's Companion.
 - Keeps the Companion active while its owner is online; parks it on logout and restores it on login.
 - Recreates the Companion after dimension changes while retaining its persistent identity.
+- A Companion death is permanent for that generation: it drops a collectible Bodyguard Remains item and is not silently revived on login.
+- A player can craft one Bodyguard Hiring Contract (2 paper, 1 iron ingot, 1 emerald) and use it after their Companion dies to hire exactly one replacement. The contract is not consumed if the player already has a living Companion or has no dead Companion profile.
 - Uses a safe nearby spawn search that only checks already-loaded chunks.
 - Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Autonomous attack/target selection remains disabled.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
@@ -20,7 +22,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Name, Skin, and Settings tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
 
-The current GUI can change behavior modes, follow an online player, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included.
+The current GUI can change behavior modes, follow an online player, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
 
 ## Commands
 
@@ -64,6 +66,6 @@ Custom skin support in this release means selecting a currently online player Mi
 
 The AI integration is intentionally optional and is not included in this baseline. There is no AI provider dependency or API credential requirement; local dialogue is the offline fallback and the core mod works without AI.
 
-The full Companion GUI/Quick Menu, access roles and invitations, ownership transfer, inventory/equipment and food policies, death/drop recovery UI, personality/memory configuration, and a local PNG skin uploader remain future features.
+Expanded settings pages, access roles and invitations, ownership transfer, inventory/equipment and food policies, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
 
 See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
