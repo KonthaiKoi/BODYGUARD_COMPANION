@@ -1,32 +1,64 @@
 package com.konthaikoi.bodyguard.service;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
-import com.konthaikoi.bodyguard.data.CompanionProfile;
-import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Reconciles loaded entity behavior with the persistent server-side companion profile. */
+/** Server lifecycle and login/logout hooks for persistent Companion instances. */
 @Mod.EventBusSubscriber(modid = BodyguardCompanion.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CompanionLifecycleEvents {
     private CompanionLifecycleEvents() {}
 
     @SubscribeEvent
-    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
-        if (!(event.getEntity() instanceof BodyguardEntity companion)
-                || !(event.getLevel() instanceof ServerLevel level)
-                || companion.getCompanionId() == null) {
-            return;
-        }
+    public static void onServerStarted(ServerStartedEvent event) {
+        CompanionLifecycleService.onServerStarted(event.getServer());
+    }
 
-        CompanionProfile profile = CompanionSavedData.get(level)
-                .getProfile(companion.getCompanionId());
-        if (profile != null) {
-            companion.setFollowTargetId(profile.getFollowTargetId());
-            companion.setMode(profile.getMode());
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        CompanionLifecycleService.onServerStopping(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            BodyguardEntity companion = CompanionLifecycleService.ensureActiveForOwner(player);
+            if (companion != null) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "Your Bodyguard Companion is ready."));
+            } else {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "Your Companion could not be restored. Check server status or ask an operator."));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.parkForOwner(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.ensureActiveForOwner(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity companion
+                && event.getLevel() instanceof ServerLevel level) {
+            CompanionLifecycleService.reconcileEntityOnJoin(companion, level);
         }
     }
 }

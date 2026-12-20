@@ -1,113 +1,349 @@
 package com.konthaikoi.bodyguard.service;
 
-import java.util.UUID;
-import com.konthaikoi.bodyguard.data.CompanionProfile;
+import com.mojang.logging.LogUtils;
+import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.persistence.CompanionJournal;
+import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import com.konthaikoi.bodyguard.registry.ModEntityTypes;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
 
-/** Server-side creation and identity binding. One persistent companion profile per owner. */
+/**
+ * Server-thread coordinator for initial creation, respawn, dimension-follow
+ * recreation, logout parking and journal recovery.
+ */
 public final class CompanionLifecycleService {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Map<MinecraftServer, CompanionJournal> JOURNALS = new HashMap<>();
+
     private CompanionLifecycleService() {}
 
-    /**
-     * Creates the owner's first companion. Returns null if an owner profile already exists,
-     * entity creation fails, or the entity cannot be added to the world.
-     */
-    public static BodyguardEntity createForOwner(ServerPlayer owner) {
-        ServerLevel level = owner.serverLevel();
-        CompanionSavedData savedData = CompanionSavedData.get(level);
-
-        for (CompanionProfile existing : savedData.getProfiles()) {
-            if (owner.getUUID().equals(existing.getOwnerId())) {
-                return null;
-            }
+    public static void onServerStarted(MinecraftServer server) {
+        try {
+            CompanionJournal journal = CompanionJournal.open(server.getWorldPath(LevelResource.ROOT));
+            JOURNALS.put(server, journal);
+            replayJournal(server, journal);
+            reconcileLoadedEntities(server);
+            LOGGER.info("Bodyguard Companion persistence journal opened and reconciled.");
+        } catch (IOException failure) {
+            JOURNALS.remove(server);
+            LOGGER.error("Bodyguard Companion journal could not be opened; Companion mutations are disabled.", failure);
         }
+    }
 
-        BodyguardEntity companion = ModEntityTypes.BODYGUARD.get().create(level);
-        if (companion == null) {
+    public static void onServerStopping(MinecraftServer server) {
+        CompanionJournal journal = JOURNALS.remove(server);
+        if (journal != null) journal.close();
+    }
+
+    /** Called automatically after a player joins. Also used by /bodyguard summon. */
+    public static BodyguardEntity ensureActiveForOwner(ServerPlayer owner) {
+        MinecraftServer server = owner.getServer();
+        if (server == null) return null;
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return null;
+
+        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(savedData, owner.getUUID());
+        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ERROR) {
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "Your Companion is in recovery-required state. Ask a server operator to inspect the journal."));
             return null;
         }
 
-        UUID companionId = UUID.randomUUID();
-        CompanionProfile profile = new CompanionProfile(companionId, owner.getUUID());
-        long generation = profile.beginNewEntityGeneration(companion.getUUID());
-        companion.setCompanionIdentity(companionId, owner.getUUID(), generation);
-        companion.moveTo(owner.getX() + 1.0D, owner.getY(), owner.getZ(),
+        BodyguardEntity active = profile == null ? null : findLoadedEntity(server, profile.getActiveEntityId());
+        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
+                && active != null && active.level() == owner.serverLevel()
+                && active.getEntityGeneration() == profile.getEntityGeneration()) {
+            bindRuntimeState(active, profile);
+            return active;
+        }
+
+        return createOrRestore(owner, savedData, profile, active);
+    }
+
+    /** Backwards-compatible command entry point. */
+    public static BodyguardEntity createForOwner(ServerPlayer owner) {
+        return ensureActiveForOwner(owner);
+    }
+
+    private static BodyguardEntity createOrRestore(ServerPlayer owner, CompanionSavedData savedData,
+                                                    CompanionProfile previous, BodyguardEntity oldProjection) {
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal == null || journal.isReadOnly()) return null;
+        ServerLevel level = owner.serverLevel();
+        BodyguardEntity companion = ModEntityTypes.BODYGUARD.get().create(level);
+        if (companion == null) return null;
+
+        BlockPos spawn = findSafeSpawn(level, owner, companion);
+        if (spawn == null) {
+            companion.discard();
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "No safe loaded place was found nearby for your Companion."));
+            return null;
+        }
+
+        CompanionProfile candidate = previous == null
+                ? new CompanionProfile(UUID.randomUUID(), owner.getUUID()) : previous.copy();
+        candidate.beginNewEntityGeneration(companion.getUUID(),
+                level.dimension().location().toString(),
+                spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D);
+        candidate.setLifecycleState(CompanionLifecycleState.CREATING);
+        UUID operationId = UUID.randomUUID();
+
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+        } catch (IOException failure) {
+            companion.discard();
+            LOGGER.error("Could not persist Companion creation intent; entity insertion was blocked.", failure);
+            return null;
+        }
+
+        savedData.putProfile(candidate);
+        companion.setCompanionIdentity(candidate.getCompanionId(), candidate.getOwnerId(),
+                candidate.getEntityGeneration());
+        companion.setMode(candidate.getMode());
+        companion.setFollowTargetId(candidate.getFollowTargetId());
+        companion.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                 owner.getYRot(), 0.0F);
 
         if (!level.addFreshEntity(companion)) {
+            try {
+                journal.append(CompanionJournal.RecordType.ABORT, operationId,
+                        candidate.getCompanionId(), candidate.getEntityGeneration(), new byte[0]);
+            } catch (IOException failure) {
+                LOGGER.error("Could not record aborted Companion creation.", failure);
+            }
+            if (previous == null) savedData.removeProfile(candidate.getCompanionId());
+            else savedData.putProfile(previous);
             return null;
         }
 
-        savedData.putProfile(profile);
+        candidate.markActive();
+        try {
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+        } catch (IOException failure) {
+            candidate.markError();
+            savedData.putProfile(candidate);
+            companion.discard();
+            LOGGER.error("Companion was inserted but its commit could not be forced; it was retired.", failure);
+            return null;
+        }
+        savedData.putProfile(candidate);
+        bindRuntimeState(companion, candidate);
+        if (oldProjection != null && oldProjection != companion) oldProjection.discard();
         return companion;
     }
 
-    public static CompanionMode getModeForOwner(ServerPlayer owner) {
+    public static void parkForOwner(ServerPlayer owner) {
+        MinecraftServer server = owner.getServer();
+        if (server == null) return;
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+
         CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
-        for (CompanionProfile profile : savedData.getProfiles()) {
-            if (owner.getUUID().equals(profile.getOwnerId())) {
-                return profile.getMode();
+        CompanionProfile previous = findProfileByOwner(savedData, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return;
+
+        CompanionProfile candidate = previous.copy();
+        BodyguardEntity projection = findLoadedEntity(server, previous.getActiveEntityId());
+        if (projection != null) {
+            candidate.setLastLocation(projection.level().dimension().location().toString(),
+                    projection.getX(), projection.getY(), projection.getZ());
+        }
+        candidate.setLifecycleState(CompanionLifecycleState.PARKING);
+        UUID operationId = UUID.randomUUID();
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+        } catch (IOException failure) {
+            LOGGER.error("Could not persist Companion parking intent; projection was left in place.", failure);
+            return;
+        }
+
+        savedData.putProfile(candidate);
+        if (projection != null) projection.discard();
+        candidate.markParked();
+        try {
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            savedData.putProfile(candidate);
+        } catch (IOException failure) {
+            candidate.markError();
+            savedData.putProfile(candidate);
+            LOGGER.error("Companion parking outcome is ambiguous; automatic restoration was blocked.", failure);
+        }
+    }
+
+    public static CompanionMode getModeForOwner(ServerPlayer owner) {
+        CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        return profile == null ? null : profile.getMode();
+    }
+
+    public static boolean setFollowTargetForOwner(ServerPlayer owner, ServerPlayer target) {
+        CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
+        profile.setFollowTargetId(target.getUUID());
+        profile.setMode(CompanionMode.FOLLOW_PLAYER);
+        CompanionSavedData.get(owner.serverLevel()).putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) bindRuntimeState(entity, profile);
+        return true;
+    }
+
+    public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
+        CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
+        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
+        profile.setMode(mode);
+        CompanionSavedData.get(owner.serverLevel()).putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) bindRuntimeState(entity, profile);
+        return true;
+    }
+
+    public static void reconcileEntityOnJoin(BodyguardEntity entity, ServerLevel level) {
+        if (!JOURNALS.containsKey(level.getServer()) || entity.getCompanionId() == null) return;
+        CompanionProfile profile = CompanionSavedData.get(level).getProfile(entity.getCompanionId());
+        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.PARKED
+                || profile.getLifecycleState() == CompanionLifecycleState.PARKING
+                || profile.getLifecycleState() == CompanionLifecycleState.ERROR
+                || profile.getLifecycleState() == CompanionLifecycleState.CREATING
+                   && !entity.getUUID().equals(profile.getActiveEntityId())
+                || profile.getEntityGeneration() != entity.getEntityGeneration()
+                || !entity.getUUID().equals(profile.getActiveEntityId())
+                || level.getServer().getPlayerList().getPlayer(profile.getOwnerId()) == null) {
+            entity.discard();
+            return;
+        }
+        bindRuntimeState(entity, profile);
+    }
+
+    private static void replayJournal(MinecraftServer server, CompanionJournal journal) throws IOException {
+        Map<UUID, CompanionJournal.JournalRecord> prepares = new LinkedHashMap<>();
+        Map<UUID, CompanionJournal.JournalRecord> commits = new HashMap<>();
+        Map<UUID, CompanionJournal.JournalRecord> aborts = new HashMap<>();
+        for (CompanionJournal.JournalRecord record : journal.records()) {
+            switch (record.type()) {
+                case PREPARE -> prepares.put(record.operationId(), record);
+                case COMMIT -> commits.put(record.operationId(), record);
+                case ABORT -> aborts.put(record.operationId(), record);
+                default -> { }
+            }
+        }
+
+        CompanionSavedData savedData = CompanionSavedData.get(server.overworld());
+        List<CompanionJournal.JournalRecord> ordered = new ArrayList<>(prepares.values());
+        ordered.sort(Comparator.comparingLong(CompanionJournal.JournalRecord::sequence));
+        for (CompanionJournal.JournalRecord prepare : ordered) {
+            if (aborts.containsKey(prepare.operationId())) continue;
+            CompanionJournal.JournalRecord committed = commits.get(prepare.operationId());
+            LifecycleSnapshotCodec.Snapshot snapshot = LifecycleSnapshotCodec.decode(
+                    committed == null ? prepare.payload() : committed.payload());
+            CompanionProfile existing = savedData.getProfile(snapshot.companionId());
+            CompanionProfile recovered = existing == null
+                    ? new CompanionProfile(snapshot.companionId(), snapshot.ownerId()) : existing.copy();
+            recovered.applySnapshot(snapshot, existing == null);
+            if (committed == null) recovered.markError();
+            savedData.putProfile(recovered);
+        }
+    }
+
+    private static void reconcileLoadedEntities(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            CompanionSavedData data = CompanionSavedData.get(level);
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof BodyguardEntity companion) {
+                    reconcileEntityOnJoin(companion, level);
+                }
+            }
+        }
+    }
+
+    private static void append(CompanionJournal journal, CompanionJournal.RecordType type,
+                               UUID operationId, CompanionProfile profile) throws IOException {
+        byte[] payload = LifecycleSnapshotCodec.encode(profile.toSnapshot());
+        journal.append(type, operationId, profile.getCompanionId(),
+                profile.getEntityGeneration(), payload);
+    }
+
+    private static CompanionProfile findProfileByOwner(CompanionSavedData data, UUID ownerId) {
+        for (CompanionProfile profile : data.getProfiles()) {
+            if (ownerId.equals(profile.getOwnerId())) return profile;
+        }
+        return null;
+    }
+
+    private static BodyguardEntity findLoadedEntity(MinecraftServer server, UUID entityId) {
+        if (server == null || entityId == null) return null;
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(entityId);
+            if (entity instanceof BodyguardEntity companion) return companion;
+        }
+        return null;
+    }
+
+    private static void bindRuntimeState(BodyguardEntity entity, CompanionProfile profile) {
+        entity.setCompanionIdentity(profile.getCompanionId(), profile.getOwnerId(),
+                profile.getEntityGeneration());
+        entity.setMode(profile.getMode());
+        entity.setFollowTargetId(profile.getFollowTargetId());
+    }
+
+    private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate) {
+        BlockPos origin = owner.blockPosition();
+        for (int radius = 1; radius <= 4; radius++) {
+            int samples = radius * 8;
+            for (int sample = 0; sample < samples; sample++) {
+                double angle = (Math.PI * 2.0D * sample) / samples;
+                int dx = (int) Math.round(Math.cos(angle) * radius);
+                int dz = (int) Math.round(Math.sin(angle) * radius);
+                for (int dy = 1; dy >= -2; dy--) {
+                    BlockPos feet = origin.offset(dx, dy, dz);
+                    BlockPos head = feet.above();
+                    BlockPos floor = feet.below();
+                    if (!level.hasChunkAt(feet) || !level.hasChunkAt(head) || !level.hasChunkAt(floor)) continue;
+                    BlockState floorState = level.getBlockState(floor);
+                    BlockState feetState = level.getBlockState(feet);
+                    BlockState headState = level.getBlockState(head);
+                    if (!floorState.isFaceSturdy(level, floor, Direction.UP)
+                            || !feetState.getCollisionShape(level, feet).isEmpty()
+                            || !headState.getCollisionShape(level, head).isEmpty()
+                            || !level.getFluidState(feet).isEmpty()
+                            || !level.getFluidState(head).isEmpty()
+                            || isHazard(floorState) || isHazard(feetState) || isHazard(headState)) continue;
+                    candidate.moveTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D,
+                            owner.getYRot(), 0.0F);
+                    if (level.noCollision(candidate)) return feet;
+                }
             }
         }
         return null;
     }
 
-    /** Assigns an online player as the companion's follow target. */
-    public static boolean setFollowTargetForOwner(ServerPlayer owner, ServerPlayer target) {
-        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
-        for (CompanionProfile profile : savedData.getProfiles()) {
-            if (!owner.getUUID().equals(profile.getOwnerId())) {
-                continue;
-            }
-
-            profile.setFollowTargetId(target.getUUID());
-            profile.setMode(CompanionMode.FOLLOW_PLAYER);
-            savedData.putProfile(profile);
-
-            UUID activeEntityId = profile.getActiveEntityId();
-            if (activeEntityId != null) {
-                for (ServerLevel level : owner.getServer().getAllLevels()) {
-                    Entity entity = level.getEntity(activeEntityId);
-                    if (entity instanceof BodyguardEntity companion) {
-                        companion.setFollowTargetId(target.getUUID());
-                        companion.setMode(CompanionMode.FOLLOW_PLAYER);
-                        break;
-                    }
-                }
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** Changes the owner's companion mode and updates its loaded entity when available. */
-    public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
-        CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
-        for (CompanionProfile profile : savedData.getProfiles()) {
-            if (!owner.getUUID().equals(profile.getOwnerId())) {
-                continue;
-            }
-
-            profile.setMode(mode);
-            savedData.putProfile(profile);
-            UUID activeEntityId = profile.getActiveEntityId();
-            if (activeEntityId != null) {
-                for (ServerLevel level : owner.getServer().getAllLevels()) {
-                    Entity entity = level.getEntity(activeEntityId);
-                    if (entity instanceof BodyguardEntity companion) {
-                        companion.setMode(mode);
-                        break;
-                    }
-                }
-            }
-            return true;
-        }
-        return false;
+    private static boolean isHazard(BlockState state) {
+        return state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
+                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
+                || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE)
+                || state.is(Blocks.POWDER_SNOW);
     }
 }
