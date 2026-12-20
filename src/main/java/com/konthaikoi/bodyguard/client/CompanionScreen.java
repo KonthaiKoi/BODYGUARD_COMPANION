@@ -461,7 +461,8 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.local_skin_hint"),
                     left + 12, top + 166, 0xD0D8E0, false);
             if (!skinStatus.getString().isBlank()) {
-                graphics.drawString(font, skinStatus, left + 12, top + 212, 0xFFE4C76B, false);
+                graphics.drawString(font, font.substrByWidth(skinStatus, 120),
+                        left + 12, top + 236, 0xFFE4C76B, false);
             }
         } else if (tab == Tab.OWNERSHIP) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
