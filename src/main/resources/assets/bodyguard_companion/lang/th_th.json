@@ -192,5 +192,6 @@
   "bodyguard_companion.dialogue.status.no_target": "ยังไม่พบเป้าหมายของงาน %s ในบริเวณนี้",
   "bodyguard_companion.dialogue.status.blocked_by_rules": "กฎของเซิร์ฟเวอร์ยังไม่อนุญาตให้ทำงานนี้",
   "bodyguard_companion.dialogue.status.unreachable": "ไปไม่ถึงเป้าหมายล่าสุด กำลังหาเส้นทางหรือเป้าหมายใหม่",
-  "bodyguard_companion.dialogue.status.inventory_full": "ช่องเก็บของเต็มแล้ว ช่วยจัดพื้นที่ว่างก่อนเก็บของเพิ่มหน่อย"
+  "bodyguard_companion.dialogue.status.inventory_full": "ช่องเก็บของเต็มแล้ว ช่วยจัดพื้นที่ว่างก่อนเก็บของเพิ่มหน่อย",
+  "bodyguard_companion.follow.target_unavailable": "ผู้เล่นที่ติดตามออกจากพื้นที่แล้ว บอดี้การ์ดจึงเปลี่ยนเป็นโหมดเฝ้าประจำที่"
 }
