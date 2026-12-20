@@ -141,6 +141,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyDedicatedServerClassloadingGate', JavaExec) {
+    group = 'verification'
+    description = 'Checks that client-only API references remain isolated from common server code.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.DedicatedServerClassloadingGateHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
@@ -148,4 +156,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifyJournalProcessRestart')
     dependsOn tasks.named('verifyNonCombatBehaviorGate')
     dependsOn tasks.named('verifyForgeEventApi')
+    dependsOn tasks.named('verifyDedicatedServerClassloadingGate')
 }

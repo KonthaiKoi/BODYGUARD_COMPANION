@@ -1199,4 +1199,19 @@ SavedData durability, behavior with foreign mod listeners, or any
 lifecycle/death transaction. Architecture V3 remains unsigned; no production
 lifecycle or journal implementation is authorized by this probe.
 
+======================================================================
+21. DEDICATED-SERVER CLIENT-CLASSLOADING SOURCE GATE — 2026-12-20
+======================================================================
+
+A test-only DedicatedServerClassloadingGateHarness has been added to Gradle
+check. It scans all production Java files for obvious client-only API
+references outside the client package, rejects direct common-code references
+to BodyguardRenderer, and verifies the renderer subscriber is restricted to
+Dist.CLIENT. It is a static source regression guard, not proof of every
+transitive classloading path. Dedicated-server startup smoke tests remain a
+separate runtime check, and full classloading verification remains open.
+
+CI #115 is required to confirm the new source gate on Windows and Ubuntu.
+Architecture V3 remains unsigned.
+
 END OF ARCHITECTURE V3 DRAFT

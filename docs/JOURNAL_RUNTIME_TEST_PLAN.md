@@ -398,3 +398,18 @@ signatures and cancelability metadata exist in the resolved compile/runtime
 classpath. It does not prove that the published Forge 47.4.5 binary is
 byte-for-byte identical to the dated public source snapshot, establish event
 ordering or listener priority, or replace in-process Forge integration tests.
+
+
+### Dedicated-server classloading source gate
+
+The test-only `DedicatedServerClassloadingGateHarness` is wired into
+`gradle check`. It scans all production Java sources for obvious
+`net.minecraft.client`, `net.minecraftforge.client` and
+`com.mojang.blaze3d` references outside the client package, rejects direct
+common-code references to the renderer, and verifies the renderer subscriber
+is restricted to `Dist.CLIENT`.
+
+**Evidence boundary:** this is a static source regression guard. It does not
+prove every transitive classloading path or runtime behavior; CI's separate
+Forge Dedicated Server startup smoke test remains required, and a complete
+classloading audit is still open.
