@@ -54,7 +54,7 @@ public final class CompanionActionPacket {
             switch (packet.action) {
                 case "open_inventory" -> {
                     NetworkHooks.openScreen(player, new SimpleMenuProvider(
-                            (id, inventory) -> new CompanionMenu(id, inventory, companion),
+                            (id, inventory, user) -> new CompanionMenu(id, inventory, companion),
                             Component.translatable("bodyguard_companion.gui.inventory.title")),
                             buffer -> buffer.writeVarInt(companion.getId()));
                     success = true;
