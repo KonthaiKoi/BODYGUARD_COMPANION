@@ -1,0 +1,201 @@
+package com.konthaikoi.bodyguard.client;
+
+import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.network.CompanionActionPacket;
+import com.konthaikoi.bodyguard.network.CompanionNetwork;
+import java.util.UUID;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+
+/** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
+public final class CompanionScreen extends Screen {
+    private enum Tab { OVERVIEW, BEHAVIOR, IDENTITY, APPEARANCE, SETTINGS }
+
+    private final BodyguardEntity companion;
+    private Tab tab = Tab.OVERVIEW;
+    private EditBox nameInput;
+    private EditBox playerInput;
+    private String nameDraft = "";
+    private String playerDraft = "";
+
+    public CompanionScreen(BodyguardEntity companion) {
+        super(Component.translatable("bodyguard_companion.gui.title"));
+        this.companion = companion;
+    }
+
+    private boolean isOwner() {
+        Player player = minecraft == null ? null : minecraft.player;
+        UUID owner = companion.getOwnerId();
+        return player != null && owner != null && owner.equals(player.getUUID());
+    }
+
+    private void send(String action, String value) {
+        if (!isOwner()) return;
+        CompanionNetwork.CHANNEL.sendToServer(
+                new CompanionActionPacket(companion.getId(), action, value));
+    }
+
+    @Override
+    protected void init() {
+        buildWidgets();
+    }
+
+    private void buildWidgets() {
+        clearWidgets();
+        int left = width / 2 - 184;
+        int top = height / 2 - 112;
+        int tabWidth = 72;
+        Tab[] tabs = Tab.values();
+        for (int i = 0; i < tabs.length; i++) {
+            final Tab selected = tabs[i];
+            addRenderableWidget(Button.builder(
+                    Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
+                    button -> { tab = selected; buildWidgets(); })
+                    .bounds(left + i * 74, top + 34, tabWidth, 20).build());
+        }
+
+        switch (tab) {
+            case OVERVIEW -> buildOverview(left, top);
+            case BEHAVIOR -> buildBehavior(left, top);
+            case IDENTITY -> buildIdentity(left, top);
+            case APPEARANCE -> buildAppearance(left, top);
+            case SETTINGS -> buildSettings(left, top);
+        }
+
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
+                .bounds(width / 2 - 45, top + 188, 90, 20).build());
+    }
+
+    private void buildOverview(int left, int top) {
+        addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.talk"),
+                button -> send("talk", "")).bounds(left + 12, top + 112, 150, 20).build()).active = isOwner();
+        addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.tab.behavior"),
+                button -> { tab = Tab.BEHAVIOR; buildWidgets(); })
+                .bounds(left + 170, top + 112, 150, 20).build()).active = isOwner();
+    }
+
+    private void buildBehavior(int left, int top) {
+        addModeButton(left + 12, top + 72, "follow_owner", CompanionMode.FOLLOW_OWNER);
+        addModeButton(left + 170, top + 72, "stay_guard", CompanionMode.STAY_GUARD);
+        addModeButton(left + 12, top + 98, "wander", CompanionMode.WANDER);
+        addModeButton(left + 170, top + 98, "passive", CompanionMode.PASSIVE);
+
+        playerInput = new EditBox(font, left + 12, top + 145, 205, 20,
+                Component.translatable("bodyguard_companion.gui.player_name"));
+        playerInput.setMaxLength(16);
+        playerInput.setValue(playerDraft);
+        playerInput.setHint(Component.translatable("bodyguard_companion.gui.player_name"));
+        addRenderableWidget(playerInput);
+        addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.follow_player"),
+                button -> { playerDraft = playerInput.getValue(); send("follow_player", playerDraft); })
+                .bounds(left + 224, top + 145, 96, 20).build()).active = isOwner();
+        playerInput.active = isOwner();
+    }
+
+    private void addModeButton(int x, int y, String key, CompanionMode mode) {
+        Button button = Button.builder(Component.translatable("bodyguard_companion.mode." + key),
+                ignored -> send("mode", mode.name())).bounds(x, y, 150, 20).build();
+        button.active = isOwner();
+        addRenderableWidget(button);
+    }
+
+    private void buildIdentity(int left, int top) {
+        nameInput = new EditBox(font, left + 12, top + 92, 210, 20,
+                Component.translatable("bodyguard_companion.companion.name"));
+        nameInput.setMaxLength(32);
+        nameInput.setValue(nameDraft);
+        nameInput.setHint(Component.translatable("bodyguard_companion.companion.name"));
+        nameInput.active = isOwner();
+        addRenderableWidget(nameInput);
+        Button apply = Button.builder(Component.translatable("bodyguard_companion.companion.rename"),
+                button -> { nameDraft = nameInput.getValue(); send("rename", nameDraft); })
+                .bounds(left + 230, top + 92, 90, 20).build();
+        apply.active = isOwner();
+        addRenderableWidget(apply);
+        Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.rename.reset"),
+                button -> { nameDraft = ""; send("rename_reset", ""); })
+                .bounds(left + 12, top + 122, 150, 20).build();
+        reset.active = isOwner();
+        addRenderableWidget(reset);
+    }
+
+    private void buildAppearance(int left, int top) {
+        playerInput = new EditBox(font, left + 12, top + 92, 210, 20,
+                Component.translatable("bodyguard_companion.gui.skin_player"));
+        playerInput.setMaxLength(16);
+        playerInput.setValue(playerDraft);
+        playerInput.setHint(Component.translatable("bodyguard_companion.gui.skin_player"));
+        playerInput.active = isOwner();
+        addRenderableWidget(playerInput);
+        Button apply = Button.builder(Component.translatable("bodyguard_companion.gui.apply_skin"),
+                button -> { playerDraft = playerInput.getValue(); send("skin_player", playerDraft); })
+                .bounds(left + 230, top + 92, 90, 20).build();
+        apply.active = isOwner();
+        addRenderableWidget(apply);
+        Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.skin.default"),
+                button -> send("skin_reset", "")).bounds(left + 12, top + 122, 150, 20).build();
+        reset.active = isOwner();
+        addRenderableWidget(reset);
+    }
+
+    private void buildSettings(int left, int top) {
+        // Settings here deliberately explain client language and optional AI.
+        // Provider credentials are not stored or transmitted by this baseline.
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics);
+        int left = width / 2 - 184;
+        int top = height / 2 - 112;
+        graphics.fill(left, top, left + 368, top + 220, 0xE8101420);
+        graphics.fill(left, top, left + 368, top + 27, 0xFF26364A);
+        graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFFFFF);
+        graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status",
+                isOwner() ? Component.translatable("bodyguard_companion.gui.owner") :
+                        Component.translatable("bodyguard_companion.gui.read_only")),
+                left + 12, top + 62, 0xD0D8E0, false);
+
+        if (tab == Tab.OVERVIEW) {
+            Component displayName = companion.getCustomName() == null
+                    ? companion.getDisplayName() : companion.getCustomName();
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_value", displayName),
+                    left + 12, top + 82, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.entity_status",
+                    companion.isAlive() ? Component.translatable("bodyguard_companion.gui.active") :
+                            Component.translatable("bodyguard_companion.gui.unavailable")),
+                    left + 12, top + 98, 0xD0D8E0, false);
+        } else if (tab == Tab.BEHAVIOR) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
+                    left + 12, top + 58, 0xD0D8E0, false);
+        } else if (tab == Tab.IDENTITY) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
+                    left + 12, top + 72, 0xD0D8E0, false);
+        } else if (tab == Tab.APPEARANCE) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
+                    left + 12, top + 72, 0xD0D8E0, false);
+        } else if (tab == Tab.SETTINGS) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.language_hint"),
+                    left + 12, top + 72, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ai_hint"),
+                    left + 12, top + 100, 0xD0D8E0, false);
+        }
+
+        if (!isOwner()) {
+            graphics.drawCenteredString(font,
+                    Component.translatable("bodyguard_companion.error.not_owner"),
+                    width / 2, top + 168, 0xFFFF7777);
+        }
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
