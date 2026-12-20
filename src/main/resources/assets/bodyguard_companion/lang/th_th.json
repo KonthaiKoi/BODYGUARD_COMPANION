@@ -134,5 +134,6 @@
   "bodyguard_companion.gui.inventory.storage": "ช่องเก็บของ",
   "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง",
   "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s",
-  "bodyguard_companion.work_order.collect_items": "เก็บไอเทมที่ตกอยู่"
+  "bodyguard_companion.work_order.collect_items": "เก็บไอเทมที่ตกอยู่",
+  "bodyguard_companion.alert.threat_nearby": "บอดี้การ์ดตรวจพบสิ่งมีชีวิตใกล้ตัวที่กำลังมุ่งเป้ามาที่คุณ"
 }

@@ -1,6 +1,8 @@
 package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
+import java.util.Comparator;
+import java.util.List;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
@@ -19,6 +21,11 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -51,6 +58,7 @@ public class BodyguardEntity extends PathfinderMob {
     private UUID followTargetId;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
     private final SimpleContainer inventory = new SimpleContainer(27);
+    private int threatAlertCooldown;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -75,6 +83,31 @@ public class BodyguardEntity extends PathfinderMob {
         // work or follow goal owns movement.
         if (this.tickCount % 8 == 0) {
             CompanionItemPickup.collectNearby(this, 2.75D);
+        }
+
+        // Non-combat threat awareness: detect creatures already targeting the
+        // owner/companion, look toward them, and warn the owner without initiating
+        // an attack or changing the creature's target.
+        if (this.tickCount % 20 == 0) {
+            threatAlertCooldown = Math.max(0, threatAlertCooldown - 20);
+            if (this.level() instanceof ServerLevel level && getOwnerId() != null) {
+                ServerPlayer owner = level.getServer().getPlayerList().getPlayer(getOwnerId());
+                if (owner != null && owner.isAlive()) {
+                    List<Mob> threats = level.getEntitiesOfClass(Mob.class,
+                            owner.getBoundingBox().inflate(16.0D),
+                            mob -> mob.isAlive() && (mob.getTarget() == owner || mob.getTarget() == this));
+                    if (!threats.isEmpty()) {
+                        threats.sort(Comparator.comparingDouble(this::distanceToSqr));
+                        Mob nearest = threats.get(0);
+                        this.getLookControl().setLookAt(nearest, 20.0F, this.getMaxHeadXRot());
+                        if (threatAlertCooldown <= 0) {
+                            owner.displayClientMessage(
+                                    Component.translatable("bodyguard_companion.alert.threat_nearby"), true);
+                            threatAlertCooldown = 100;
+                        }
+                    }
+                }
+            }
         }
     }
 

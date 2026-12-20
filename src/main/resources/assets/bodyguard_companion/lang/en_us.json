@@ -134,5 +134,6 @@
   "bodyguard_companion.gui.inventory.storage": "Storage",
   "bodyguard_companion.gui.equipment.slot.offhand": "Off hand",
   "bodyguard_companion.gui.work.current": "Current task: %s",
-  "bodyguard_companion.work_order.collect_items": "Collect dropped items"
+  "bodyguard_companion.work_order.collect_items": "Collect dropped items",
+  "bodyguard_companion.alert.threat_nearby": "Your companion noticed a nearby creature targeting you."
 }
