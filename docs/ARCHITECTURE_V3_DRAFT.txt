@@ -1049,6 +1049,7 @@ receives final review.
 
 Follow-up commit: ed6e656eea57ae0861ecdc9080274707c8d75f23
 CI run #100: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50586917580
+CI run #102: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50587364962
 
 The follow-up source change removes the MeleeAttackGoal and
 OwnerDefenseTargetGoal registrations from BodyguardEntity. The legacy
@@ -1068,9 +1069,11 @@ CI #100 completed successfully on both Windows and Ubuntu:
 - JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
 - JournalSnapshotCompactionHarness: 10 scenarios passed.
 - NonCombatBehaviorGateHarness: scanned the production source tree and passed.
-- Ubuntu Gradle build, Forge Dedicated Server ready-marker smoke test and
-  artifact upload passed.
-- Windows Gradle check passed.
+- Ubuntu and Windows both passed the Forge Dedicated Server ready-marker
+  startup smoke test.
+- Ubuntu Gradle build and artifact upload passed.
+- The server smoke tests create a disposable EULA and minimal server.properties
+  file; they do not use a player's existing world.
 
 Follow-up source blob identifiers:
 - src/main/java/com/konthaikoi/bodyguard/entity/BodyguardEntity.java —

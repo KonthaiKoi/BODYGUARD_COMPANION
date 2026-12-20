@@ -41,6 +41,8 @@ jobs:
           os.makedirs("run", exist_ok=True)
           with open("run/eula.txt", "w", encoding="utf-8") as eula:
               eula.write("eula=true\n")
+          with open("run/server.properties", "w", encoding="ascii") as properties:
+              properties.write("motd=Bodyguard Companion CI smoke test\n")
 
           with open(log_path, "w", encoding="utf-8") as log:
               process = subprocess.Popen(
@@ -118,6 +120,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "run" | Out-Null
           Set-Content -Path "run/eula.txt" -Value "eula=true" -Encoding ascii
+          Set-Content -Path "run/server.properties" -Value "motd=Bodyguard Companion CI smoke test" -Encoding ascii
           $stdout = Join-Path $PWD "server-smoke-windows.stdout.log"
           $stderr = Join-Path $PWD "server-smoke-windows.stderr.log"
           Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue

@@ -285,6 +285,27 @@ checks only. A separate Windows dedicated-server startup step has been added
 in the next workflow revision and will not be considered verified until its
 own CI result is successful.
 
+### CI #102 — dedicated-server startup on both operating systems
+
+CI run #102 for commit `c3948cd3a6d47456ad951bbc64d85ae0de16c1c0`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50587364962
+
+Both Windows and Ubuntu passed all five test-only verification tasks:
+- JournalFailureInjectionHarness: 8 scenarios passed.
+- JournalFormatHarness: 19 test groups passed.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
+- JournalSnapshotCompactionHarness: 10 scenarios passed.
+- NonCombatBehaviorGateHarness: scanned all 14 production Java files and passed.
+
+Both operating systems also launched the Forge Dedicated Server to its ready
+marker. The Ubuntu job built/reobfuscated the mod JAR and uploaded the artifact.
+
+**Evidence boundary:** this proves build/startup smoke coverage on both OSes,
+not full client-class absence, world lifecycle correctness, production journal
+durability, power-loss recovery, or integrated gameplay behavior. The server
+smoke tests use disposable run directories and do not load player worlds.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.
