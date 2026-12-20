@@ -50,7 +50,7 @@ public final class CompanionWorkGoal extends Goal {
                 || !companion.level().hasChunkAt(target)) return false;
         BlockState state = companion.level().getBlockState(target);
         return companion.getWorkOrder() == CompanionWorkOrder.PLANTING
-                ? isPlantingTarget(target, state) : isValidTarget(state);
+                ? isPlantingTarget(target, state) : isValidTarget(target, state);
     }
 
     @Override
@@ -116,7 +116,7 @@ public final class CompanionWorkGoal extends Goal {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockState state = companion.level().getBlockState(pos);
             if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING
-                    ? !isPlantingTarget(pos, state) : !isValidTarget(state)) continue;
+                    ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
             double distance = companion.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -201,7 +201,20 @@ public final class CompanionWorkGoal extends Goal {
         return false;
     }
 
-    private boolean isValidTarget(BlockState state) {
+    private boolean isFarmHarvestTarget(BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) return true;
+        if (state.is(Blocks.NETHER_WART)) return state.getValue(NetherWartBlock.AGE) >= 3;
+
+        // Harvest only the upper segments of renewable plants. The bottom
+        // block is deliberately left in place so the farm can keep growing.
+        boolean stackedPlant = state.is(Blocks.SUGAR_CANE)
+                || state.is(Blocks.CACTUS) || state.is(Blocks.BAMBOO);
+        return stackedPlant
+                && companion.level().getBlockState(pos.below()).is(state.getBlock())
+                && !companion.level().getBlockState(pos.above()).is(state.getBlock());
+    }
+
+    private boolean isValidTarget(BlockPos pos, BlockState state) {
         return switch (companion.getWorkOrder()) {
             case WOODCUTTING -> state.is(BlockTags.LOGS) && companion.getMainHandItem().isCorrectToolForDrops(state);
             case STONE_MINING -> (state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
@@ -211,8 +224,7 @@ public final class CompanionWorkGoal extends Goal {
                     || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
                     || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES))
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
-            case FARMING -> (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
-                    || (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) >= 3);
+            case FARMING -> isFarmHarvestTarget(pos, state);
             case PLANTING -> state.isAir();
             default -> false;
         };
