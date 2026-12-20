@@ -56,10 +56,12 @@ public final class LifecycleSnapshotCodecHarness {
         expectFailure(() -> LifecycleSnapshotCodec.decode(extended));
     }
     private static void invalidCoordinatesRejected() throws Exception {
-        var invalid = new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
-                null, 0, CompanionLifecycleState.PARKED, CompanionMode.STAY_GUARD,
-                null, "minecraft:overworld", Double.NaN, 0, 0);
-        expectFailure(() -> LifecycleSnapshotCodec.encode(invalid));
+        try {
+            new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
+                    null, 0, CompanionLifecycleState.PARKED, CompanionMode.STAY_GUARD,
+                    null, "minecraft:overworld", Double.NaN, 0, 0);
+            throw new AssertionError("Non-finite coordinates must be rejected");
+        } catch (IllegalArgumentException expected) { }
     }
     private static void oversizedPayloadRejected() throws Exception {
         expectFailure(() -> LifecycleSnapshotCodec.decode(new byte[2049]));

@@ -230,6 +230,7 @@ public final class CompanionLifecycleService {
                    && !entity.getUUID().equals(profile.getActiveEntityId())
                 || profile.getEntityGeneration() != entity.getEntityGeneration()
                 || !entity.getUUID().equals(profile.getActiveEntityId())
+                || profile.getOwnerId() == null
                 || level.getServer().getPlayerList().getPlayer(profile.getOwnerId()) == null) {
             entity.discard();
             return;

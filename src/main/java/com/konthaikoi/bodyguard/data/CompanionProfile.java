@@ -20,11 +20,12 @@ public final class CompanionProfile {
     private double lastZ;
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
-        if (companionId == null || ownerId == null) throw new IllegalArgumentException("Companion and owner IDs are required");
+        if (companionId == null) throw new IllegalArgumentException("companionId is required");
         this.companionId = companionId;
         this.ownerId = ownerId;
         this.entityGeneration = 0L;
         this.reviveAtGameTime = -1L;
+        if (ownerId == null) this.lifecycleState = CompanionLifecycleState.ERROR;
     }
 
     public UUID getCompanionId() { return companionId; }
@@ -56,8 +57,8 @@ public final class CompanionProfile {
 
     public long beginNewEntityGeneration(UUID entityId, String dimension,
                                          double x, double y, double z) {
-        if (entityId == null || dimension == null || dimension.isBlank())
-            throw new IllegalArgumentException("Entity identity and dimension are required");
+        if (ownerId == null || entityId == null || dimension == null || dimension.isBlank())
+            throw new IllegalArgumentException("Owner, entity identity and dimension are required");
         this.entityGeneration++;
         this.activeEntityId = entityId;
         this.reviveAtGameTime = -1L;
@@ -76,9 +77,7 @@ public final class CompanionProfile {
         lifecycleState = CompanionLifecycleState.PARKED;
     }
 
-    public void markError() {
-        lifecycleState = CompanionLifecycleState.ERROR;
-    }
+    public void markError() { lifecycleState = CompanionLifecycleState.ERROR; }
 
     public void setLastLocation(String dimension, double x, double y, double z) {
         if (dimension != null && !dimension.isBlank()) this.dimension = dimension;
@@ -95,11 +94,10 @@ public final class CompanionProfile {
         this.lifecycleState = CompanionLifecycleState.PARKED;
     }
 
-    public CompanionProfile copy() {
-        return load(save());
-    }
+    public CompanionProfile copy() { return load(save()); }
 
     public LifecycleSnapshotCodec.Snapshot toSnapshot() {
+        if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
                 lastX, lastY, lastZ);
@@ -131,7 +129,7 @@ public final class CompanionProfile {
         CompoundTag tag = new CompoundTag();
         tag.putInt("SchemaVersion", 2);
         tag.putUUID("CompanionId", companionId);
-        tag.putUUID("OwnerId", ownerId);
+        if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
         if (activeEntityId != null) tag.putUUID("ActiveEntityId", activeEntityId);
         tag.putLong("ReviveAtGameTime", reviveAtGameTime);
@@ -148,11 +146,6 @@ public final class CompanionProfile {
     public static CompanionProfile load(CompoundTag tag) {
         UUID companionId = tag.getUUID("CompanionId");
         UUID ownerId = tag.hasUUID("OwnerId") ? tag.getUUID("OwnerId") : null;
-        if (ownerId == null) {
-            // Legacy entries without an owner are retained as quarantined data,
-            // rather than assigning them to an unrelated player.
-            throw new IllegalArgumentException("Legacy Companion profile is missing OwnerId");
-        }
         CompanionProfile profile = new CompanionProfile(companionId, ownerId);
         profile.entityGeneration = Math.max(0L, tag.getLong("EntityGeneration"));
         profile.activeEntityId = tag.hasUUID("ActiveEntityId")
@@ -175,6 +168,7 @@ public final class CompanionProfile {
             profile.lifecycleState = profile.activeEntityId == null
                     ? CompanionLifecycleState.PARKED : CompanionLifecycleState.ACTIVE;
         }
+        if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
     }
 }
