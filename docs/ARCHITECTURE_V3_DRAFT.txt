@@ -1092,4 +1092,28 @@ safe-spawn algorithm, inventory ownership, dedicated-server classloading
 coverage beyond startup, and full Forge GameTests remain unimplemented or
 unverified. The compile probe and test-only harnesses do not close those gates.
 
+======================================================================
+17. LATEST CI CONFIRMATION — 2026-12-20
+======================================================================
+
+CI run #103 for commit 24192481a73fd4957ed9f514568838214f358009 completed
+successfully on Ubuntu and Windows:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50587740174
+
+Both operating systems passed all five test-only verification harnesses and
+Forge Dedicated Server startup smoke tests. Ubuntu also produced and uploaded
+the reobfuscated mod artifact. The smoke-test setup now creates a minimal
+server.properties file before startup, removing the first-boot missing-file
+log message from both environments.
+
+A non-fatal Windows Gradle cache-save path warning remains after the job has
+completed all verification and smoke-test steps successfully. It does not
+change the CI conclusion.
+
+No architecture signoff is granted. The production journal, lifecycle
+transactions, permissions, safe-spawn system, CompanionRecord migration,
+inventory/death policies and full Forge GameTests remain future implementation
+and verification gates. The successful test-only CI does not close these
+gates.
+
 END OF ARCHITECTURE V3 DRAFT

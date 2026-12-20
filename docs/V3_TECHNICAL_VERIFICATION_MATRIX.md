@@ -43,6 +43,8 @@
 
 | Cross-platform server startup | CI #102 (commit `c3948cd3a6d47456ad951bbc64d85ae0de16c1c0`) passed the five verification tasks and Forge Dedicated Server ready-marker smoke test on both Ubuntu and Windows. Ubuntu also uploaded the mod artifact. | TEST-ONLY CI EVIDENCE CONFIRMED | A ready marker proves startup only; it does not prove full client-class absence, world lifecycle correctness, or persistence durability. |
 
+| Latest dual-OS smoke run | CI #103 (commit `24192481a73fd4957ed9f514568838214f358009`) passes five verification harnesses and Forge Dedicated Server ready-marker startup on Ubuntu and Windows. Ubuntu artifact upload succeeds. | TEST-ONLY CI EVIDENCE CONFIRMED | Windows Gradle cache emits a non-fatal cache-save warning; no effect on test conclusions. Startup is not full gameplay or durability proof. |
+
 ## Forge 1.20.1 source snapshot review
 
 A source-level review was performed against the MinecraftForge/MinecraftForge `1.20.1` branch commit:

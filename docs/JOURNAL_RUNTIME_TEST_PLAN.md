@@ -306,6 +306,27 @@ not full client-class absence, world lifecycle correctness, production journal
 durability, power-loss recovery, or integrated gameplay behavior. The server
 smoke tests use disposable run directories and do not load player worlds.
 
+### CI #103 — clean cross-platform smoke-test setup
+
+CI run #103 for commit `24192481a73fd4957ed9f514568838214f358009`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50587740174
+
+Both Ubuntu and Windows passed all five test-only verification tasks and
+reached the Forge Dedicated Server ready marker. Ubuntu also built the
+reobfuscated mod JAR and uploaded the artifact. The run setup now writes a
+minimal disposable `server.properties` file before server startup; the
+previous first-boot `NoSuchFileException: server.properties` log noise is
+absent from both successful smoke tests.
+
+The Windows Gradle cache post-step still emits a non-fatal cache path warning;
+the Windows job and overall workflow conclude successfully. This warning
+affects cache saving only and is not a test failure.
+
+**Evidence boundary:** same as CI #102. Harnesses remain test-only; server
+ready markers do not prove full lifecycle correctness, production journal
+durability, event ordering, or power-loss recovery.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.
