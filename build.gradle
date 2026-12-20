@@ -161,6 +161,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyFollowTargetFallback', JavaExec) {
+    group = 'verification'
+    description = 'Checks FOLLOW_PLAYER disconnect/dimension fallback and shared safe recall routing.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.FollowTargetFallbackHarness'
+}
+
 tasks.register('verifySafeSpawnSource', JavaExec) {
     group = 'verification'
     description = 'Checks the safe spawn resolver uses full-volume and loaded-chunk-only validation.'
@@ -224,4 +232,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifyForgeEventApi')
     dependsOn tasks.named('verifyDedicatedServerClassloadingGate')
     dependsOn tasks.named('verifySafeSpawnSource')
+    dependsOn tasks.named('verifyFollowTargetFallback')
 }
