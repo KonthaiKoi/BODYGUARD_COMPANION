@@ -79,7 +79,7 @@ public final class CompanionWorkGoal extends Goal {
             workCooldown = 8;
             return;
         }
-        if (isValidTarget(level.getBlockState(target))) {
+        if (isValidTarget(target, level.getBlockState(target))) {
             BlockState state = level.getBlockState(target);
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(target);
             ItemStack tool = companion.getMainHandItem();
