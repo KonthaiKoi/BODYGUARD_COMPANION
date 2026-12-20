@@ -114,7 +114,7 @@
   "bodyguard_companion.work_order.farming": "Harvest crops",
   "bodyguard_companion.work_order.planting": "Plant crops",
   "bodyguard_companion.gui.tab.work": "Work",
-  "bodyguard_companion.gui.work.hint": "Choose a nearby job. Woodcutting requires an axe in the main hand; mining requires a suitable tool. Collected items go into the companion inventory.",
+  "bodyguard_companion.gui.work.hint": "Woodcutting works without equipment. Mining requires a suitable tool; collected items go into the companion inventory.",
   "bodyguard_companion.gui.owner_name": "Owner: %s",
   "bodyguard_companion.command.status.detailed": "Companion: %s | Mode: %s | Work: %s",
   "bodyguard_companion.gui.work.equipment_hint": "Use the Gear and Inventory screens to equip gathering tools and armor.",
