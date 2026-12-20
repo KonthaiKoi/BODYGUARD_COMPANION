@@ -16,6 +16,8 @@ public final class CompanionAccessControlHarness {
         String packet = read(root + "network/CompanionActionPacket.java");
         String menu = read(root + "menu/CompanionMenu.java");
         String entity = read(root + "entity/BodyguardEntity.java");
+        String feeding = read(root + "service/CompanionFeedingHandler.java");
+        String equipment = read(root + "service/CompanionEquipmentHandler.java");
         String screen = read(root + "client/CompanionScreen.java");
 
         require(savedData, "MAX_PENDING_INVITATIONS = 128", "bounded pending invitation store");
@@ -41,14 +43,25 @@ public final class CompanionAccessControlHarness {
         require(service, "\"invite_member\"", "invite administration action");
         require(service, "\"member_role\"", "role-change administration action");
         require(service, "\"revoke_member\"", "revoke administration action");
-        require(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
-                "member everyday action permissions");
+        require(service, "if (\"talk\".equals(action)) return true;",
+                "Member everyday dialogue permission");
         require(service, "public static boolean canAccessInventory", "shared inventory permission check");
         require(service, "return role != null && role.canManage()", "mutable inventory restricted to owner and Manager");
+        require(service, "if (\"talk\".equals(action)) return true;", "Member is limited to everyday dialogue");
+        forbid(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
+                "Member cannot open the mutable inventory menu");
         require(service, 'if ("talk".equals(action)) return true;', "Member access excludes mutable inventory");
         require(packet, "canPerformCompanionAction(player, companion, packet.action, packet.value)",
                 "every GUI packet revalidates server role");
         require(packet, "case \"invite_member\"", "invite packet handling");
+        require(feeding, "CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, companion)",
+                "only the primary owner can manually feed the Companion");
+        require(feeding, "held.getFoodProperties(companion)", "food properties evaluated for the Companion");
+        require(feeding, "!food.getEffects().isEmpty()", "manual feeding cannot apply unapproved status effects");
+        forbid(entity, "public InteractionResult mobInteract(Player player, InteractionHand hand)",
+                "manual feeding is handled by one event path only");
+        require(equipment, "CompanionLifecycleService.isAuthorizedManager(player, companion)",
+                "Manager can equip approved utility tools and armor");
         require(menu, "CompanionLifecycleService.canAccessInventory(serverPlayer, companion)",
                 "inventory menu remains valid only for authorized members");
         require(entity, "getAuthorizedMembers()", "synced member list for owner GUI");

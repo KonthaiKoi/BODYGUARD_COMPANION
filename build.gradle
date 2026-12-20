@@ -193,6 +193,14 @@ tasks.register('verifyCompanionRolePersistence', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.CompanionRolePersistenceHarness'
 }
 
+tasks.register('verifyCompanionFeeding', JavaExec) {
+    group = 'verification'
+    description = 'Checks manual feeding is single-path, owner-authorized and safe for status-effect foods.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionFeedingHarness'
+}
+
 tasks.register('verifyCompanionFoodPolicy', JavaExec) {
     group = 'verification'
     description = 'Checks persisted autonomous food-consumption policy and GUI routing.'
@@ -274,6 +282,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifySafeSpawnSource')
     dependsOn tasks.named('verifyFollowTargetFallback')
     dependsOn tasks.named('verifyCompanionFoodPolicy')
+    dependsOn tasks.named('verifyCompanionFeeding')
     dependsOn tasks.named('verifyCompanionRolePersistence')
     dependsOn tasks.named('verifyCompanionAccessControl')
     dependsOn tasks.named('verifyCompanionInvitationPersistence')
