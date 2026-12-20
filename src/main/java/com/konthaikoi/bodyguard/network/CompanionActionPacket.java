@@ -6,6 +6,7 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.konthaikoi.bodyguard.service.CompanionSearchService;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -88,6 +89,7 @@ public final class CompanionActionPacket {
                         CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
                 case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
                 case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
+                case "collect_item" -> success = CompanionLifecycleService.setPickupItemForOwner(player, packet.value);
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
@@ -129,7 +131,7 @@ public final class CompanionActionPacket {
                     player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
                 }
             } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
-                    && !searchAction) {
+                    && !"collect_item".equals(packet.action) && !searchAction) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
         });
