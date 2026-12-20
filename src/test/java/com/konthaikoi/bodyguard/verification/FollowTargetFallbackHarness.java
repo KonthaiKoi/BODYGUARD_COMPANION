@@ -1,0 +1,70 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Source gate for follow-target disconnect/dimension fallback and shared safe recall. */
+public final class FollowTargetFallbackHarness {
+    private FollowTargetFallbackHarness() {}
+
+    public static void main(String[] args) throws IOException {
+        String root = "src/main/java/com/konthaikoi/bodyguard/";
+        String service = read(root + "service/CompanionLifecycleService.java");
+        String events = read(root + "service/CompanionLifecycleEvents.java");
+        String follow = read(root + "entity/ai/OwnerFollowGoal.java");
+        String en = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/en_us.json"),
+                StandardCharsets.UTF_8);
+        String th = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/th_th.json"),
+                StandardCharsets.UTF_8);
+
+        require(service, "public static void onFollowTargetUnavailable(ServerPlayer unavailable)",
+                "server-side unavailable-target handler");
+        require(service, "previous.getMode() != CompanionMode.FOLLOW_PLAYER",
+                "only explicit player-follow profiles are changed");
+        require(service, "unavailable.getUUID().equals(previous.getFollowTargetId())",
+                "match the exact selected follow target");
+        require(service, "candidate.setMode(CompanionMode.STAY_GUARD)",
+                "fallback to stay/guard mode");
+        require(service, "candidate.setFollowTargetId(null)", "clear stale follow target");
+        require(service, "CompanionJournal.RecordType.PREPARE", "journal fallback intent");
+        require(service, "CompanionJournal.RecordType.COMMIT", "journal fallback completion");
+        require(service, "candidate.markError()", "fail closed if a prepared fallback cannot commit");
+        require(service, "public static boolean trySafeRecall(ServerPlayer destination, BodyguardEntity companion)",
+                "shared safe recall entry point");
+        require(service, "findSafeSpawn(destination.serverLevel(), destination, companion)",
+                "safe recall uses the full safe-spawn resolver");
+        require(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)",
+                "logout and dimension-change handlers invoke fallback");
+        if (count(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)") < 2) {
+            throw new AssertionError("Both logout and dimension-change handlers must invoke fallback.");
+        }
+        require(follow, "CompanionLifecycleService.trySafeRecall(serverOwner, companion)",
+                "follow recovery uses shared safe recall");
+        forbid(follow, "private boolean isHazard(", "duplicate local hazard policy");
+        forbid(follow, "level.noCollision(companion)", "duplicate partial recall collision check");
+        require(en, "bodyguard_companion.follow.target_unavailable", "English fallback notification");
+        require(th, "bodyguard_companion.follow.target_unavailable", "Thai fallback notification");
+
+        System.out.println("FollowTargetFallbackHarness: disconnect, dimension fallback and shared recall gates passed.");
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+    }
+
+    private static int count(String source, String fragment) {
+        int count = 0;
+        for (int from = 0, at; (at = source.indexOf(fragment, from)) >= 0; from = at + fragment.length()) count++;
+        return count;
+    }
+
+    private static void require(String source, String fragment, String label) {
+        if (!source.contains(fragment)) throw new AssertionError("Missing " + label + ": " + fragment);
+    }
+
+    private static void forbid(String source, String fragment, String label) {
+        if (source.contains(fragment)) throw new AssertionError("Unexpected " + label + ": " + fragment);
+    }
+}
