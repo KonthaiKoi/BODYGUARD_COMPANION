@@ -153,9 +153,9 @@ For each restart:
 
 ### Stage D — Process restart and replay
 
-**Latest verified test-only harness result: 5 separate-process scenarios passed in CI #95** for commit `0116128b74e4e411a8769bc825b00e4f01a63098`. The workflow log reports `JournalProcessRestartHarness: 5 separate-process crash/restart scenarios passed.`, and the same run reports the Stage A, B and C harnesses passing, `BUILD SUCCESSFUL`, Forge dedicated-server ready marker and successful artifact upload.
+**Latest verified test-only harness result: 8 separate-process scenarios passed in CI #107** for commit `da6c8b6b5942c8b60bb04e5dd8911b9e3ccbd67e`. The workflow logs report `JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.`, and all other verification harnesses passed on both operating systems.
 
-Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50585471778
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50588518934
 
 The new `JournalProcessRestartHarness` starts separate child JVMs and terminates each
 at a controlled transaction boundary using a test-only hard halt. It uses
@@ -326,6 +326,22 @@ affects cache saving only and is not a test failure.
 **Evidence boundary:** same as CI #102. Harnesses remain test-only; server
 ready markers do not prove full lifecycle correctness, production journal
 durability, event ordering, or power-loss recovery.
+
+### CI #107 — latest process-restart verification
+
+CI run #107 for commit `da6c8b6b5942c8b60bb04e5dd8911b9e3ccbd67e`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50588518934
+
+Both Windows and Ubuntu passed:
+- JournalFailureInjectionHarness: 8 scenarios.
+- JournalFormatHarness: 19 test groups.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios.
+- JournalSnapshotCompactionHarness: 10 scenarios.
+- NonCombatBehaviorGateHarness: all 14 production Java files scanned.
+
+Both systems reached the Forge Dedicated Server ready marker. Ubuntu also
+built/reobfuscated and uploaded the mod artifact.
 
 ### CI #106 — bounded child JVM execution
 

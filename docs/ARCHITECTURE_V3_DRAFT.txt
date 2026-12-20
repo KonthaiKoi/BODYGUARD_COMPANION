@@ -1144,4 +1144,35 @@ Additional current-source clarification:
 These are source-audit findings, not new implementations. No signoff is
 granted; all findings remain part of the pre-implementation lifecycle gate.
 
+======================================================================
+19. LATEST STAGE D AND CI CACHE CLEANUP — 2026-12-20
+======================================================================
+
+CI run #107 for commit da6c8b6b5942c8b60bb04e5dd8911b9e3ccbd67e completed
+successfully on both Windows and Ubuntu:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50588518934
+
+Verified on both operating systems:
+- JournalFailureInjectionHarness: 8 scenarios passed.
+- JournalFormatHarness: 19 test groups passed.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
+- JournalSnapshotCompactionHarness: 10 scenarios passed.
+- NonCombatBehaviorGateHarness scanned all 14 production Java files and passed.
+- Forge Dedicated Server reached its ready marker.
+- Ubuntu additionally built/reobfuscated and uploaded the mod artifact.
+
+The process-restart harness now uses a 30-second child-JVM timeout and
+file-backed output capture. The Stage D reference harness implements eight
+controlled process-restart scenarios, corresponding to all eight conceptual
+crash points. This is still test-only reference evidence, not production
+journal or Minecraft lifecycle verification. The append interruption cases
+use unterminated text suffixes rather than arbitrary OS-level write cuts;
+the snapshot case interrupts before the atomic replacement, not during rename.
+
+The duplicate Gradle cache declaration in setup-java has now been removed;
+setup-gradle remains the Gradle cache provider. The subsequent CI run must
+confirm that the non-fatal Windows cache path warning disappears.
+
+Architecture signoff remains withheld.
+
 END OF ARCHITECTURE V3 DRAFT

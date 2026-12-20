@@ -47,6 +47,8 @@
 
 | Child-process test liveness | CI #106 confirms the process-restart harness runs with a 30-second per-child timeout, log capture and forced termination of hung child JVMs on Windows and Ubuntu. | TEST-ONLY CI EVIDENCE CONFIRMED | This bounds test execution only; it does not add production crash recovery or prove the timeout path itself under a fault. |
 
+| Latest process-restart regression | CI #107 (commit `da6c8b6b5942c8b60bb04e5dd8911b9e3ccbd67e`) passes all eight separate-process reference crash/restart cases, the other four verification harnesses and dedicated-server startup on Windows and Ubuntu. | TEST-ONLY CI EVIDENCE CONFIRMED | This is not production journal/world persistence, actual arbitrary-byte OS write interruption, power-loss or gameplay lifecycle proof. |
+
 ## Forge 1.20.1 source snapshot review
 
 A source-level review was performed against the MinecraftForge/MinecraftForge `1.20.1` branch commit:
