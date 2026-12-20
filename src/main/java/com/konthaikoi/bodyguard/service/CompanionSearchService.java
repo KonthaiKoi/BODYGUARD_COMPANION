@@ -60,7 +60,7 @@ public final class CompanionSearchService {
     public static boolean findStructure(ServerPlayer owner, String rawTag) {
         ResourceLocation id = ResourceLocation.tryParse(rawTag == null ? "" : rawTag.strip());
         if (id == null) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.invalid_id", rawTag == null ? "" : rawTag));
             return false;
         }
