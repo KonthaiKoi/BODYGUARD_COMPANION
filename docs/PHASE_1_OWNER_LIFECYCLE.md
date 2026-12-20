@@ -18,6 +18,8 @@
 - The current entity NBT also duplicates mutable state (owner, mode and follow target). This conflicts with the V3 target architecture and requires a versioned migration plan before replacing the old keys.
 - The profile is not a complete CompanionRecord and is not protected by a production transaction journal.
 - Creation is manual. First-join auto-spawn, logout park, login restore, cross-dimension follow, offline-owner sweep, safe-spawn validation and duplicate-generation reconciliation are not implemented.
+- The current summon path places the entity at owner X + 1 block without a full collision, support, hazard or loaded-chunk safe-spawn search. It must not be treated as a safe-spawn implementation.
+- Entity-join reconciliation currently restores mode and follow-target fields only when a matching profile is found. It does not retire orphan entities, detect duplicate generations or reconcile offline owners.
 - Roles, invites, transfer, packets, GUI, inventory, death/drop transactions and recovery are not implemented.
 - Autonomous target/attack goals are disabled and must remain gated.
 

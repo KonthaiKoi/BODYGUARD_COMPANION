@@ -1116,4 +1116,32 @@ inventory/death policies and full Forge GameTests remain future implementation
 and verification gates. The successful test-only CI does not close these
 gates.
 
+======================================================================
+18. PROCESS-HARNESS LIVENESS AND LEGACY SPAWN AUDIT — 2026-12-20
+======================================================================
+
+CI run #106 for commit d68c86a268c7ea3d588c95185e2924756fd95015 completed
+successfully on Windows and Ubuntu:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50588289274
+
+JournalProcessRestartHarness now applies a 30-second timeout to each child
+JVM. A hung child is forcibly terminated, its output is captured from a
+temporary log file, and the log is removed after process exit. This is a
+test-execution liveness safeguard, not proof that a real production process
+can be recovered after every filesystem interruption.
+
+Additional current-source clarification:
+- The summon path currently places the entity at owner X + 1 block. It does
+  not implement collision/support/hazard validation or safe loaded-chunk
+  spawn search.
+- EntityJoinLevelEvent reconciliation currently restores mode and follow
+  target only when a matching SavedData profile is found. It does not handle
+  orphan retirement, duplicate generations or offline-owner reconciliation.
+- PASSIVE currently still satisfies OwnerFollowGoal and therefore follows
+  the owner UUID. It is not currently a stay-still mode; the product meaning
+  remains an open behavior decision.
+
+These are source-audit findings, not new implementations. No signoff is
+granted; all findings remain part of the pre-implementation lifecycle gate.
+
 END OF ARCHITECTURE V3 DRAFT

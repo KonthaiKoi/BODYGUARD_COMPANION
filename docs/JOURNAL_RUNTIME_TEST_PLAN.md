@@ -327,6 +327,24 @@ affects cache saving only and is not a test failure.
 ready markers do not prove full lifecycle correctness, production journal
 durability, event ordering, or power-loss recovery.
 
+### CI #106 — bounded child JVM execution
+
+CI run #106 for commit `d68c86a268c7ea3d588c95185e2924756fd95015`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50588289274
+
+The process-restart harness now bounds each child JVM to 30 seconds, forcibly
+terminates a hung child, captures its output to a temporary log file, and
+cleans up the log after the process exits. This prevents a broken child scenario
+from hanging the entire harness indefinitely.
+
+Both Windows and Ubuntu passed all five verification tasks. Both also reached
+the Forge Dedicated Server ready marker; Ubuntu uploaded the artifact.
+
+**Evidence boundary:** the timeout is a harness liveness guard, not an extra
+crash scenario. The process-restart cases remain reference simulations, not
+production journal/world-save recovery tests.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.

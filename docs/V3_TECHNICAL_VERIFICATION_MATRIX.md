@@ -45,6 +45,8 @@
 
 | Latest dual-OS smoke run | CI #103 (commit `24192481a73fd4957ed9f514568838214f358009`) passes five verification harnesses and Forge Dedicated Server ready-marker startup on Ubuntu and Windows. Ubuntu artifact upload succeeds. | TEST-ONLY CI EVIDENCE CONFIRMED | Windows Gradle cache emits a non-fatal cache-save warning; no effect on test conclusions. Startup is not full gameplay or durability proof. |
 
+| Child-process test liveness | CI #106 confirms the process-restart harness runs with a 30-second per-child timeout, log capture and forced termination of hung child JVMs on Windows and Ubuntu. | TEST-ONLY CI EVIDENCE CONFIRMED | This bounds test execution only; it does not add production crash recovery or prove the timeout path itself under a fault. |
+
 ## Forge 1.20.1 source snapshot review
 
 A source-level review was performed against the MinecraftForge/MinecraftForge `1.20.1` branch commit:

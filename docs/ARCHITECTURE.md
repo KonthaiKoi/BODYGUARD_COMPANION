@@ -32,7 +32,7 @@
 - FOLLOW_PLAYER: navigates toward the selected online player while in the same dimension and within the current tracking range. The current command path does not provide the future membership/role permission model.
 - STAY_GUARD: stops owner-follow navigation and holds position.
 - WANDER: enables local water-avoiding random stroll.
-- PASSIVE: currently still permits the follow goal to track its selected player; its precise product meaning needs to be reconciled before expanding behavior.
+- PASSIVE: currently still runs OwnerFollowGoal and therefore follows the owner UUID; it does not currently mean 'stay still'. Its precise product meaning needs to be reconciled before expanding behavior.
 
 Commands currently present:
 - /bodyguard summon
