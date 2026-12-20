@@ -39,8 +39,7 @@ public final class CompanionActionPacket {
             if (player == null) return;
             if (!(player.level().getEntity(packet.entityId) instanceof BodyguardEntity companion)
                     || !companion.isAlive()
-                    || companion.getOwnerId() == null
-                    || !player.getUUID().equals(companion.getOwnerId())
+                    || !CompanionLifecycleService.isAuthoritativeOwner(player, companion)
                     || player.distanceToSqr(companion) > 64.0D) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_owner"));
                 return;
