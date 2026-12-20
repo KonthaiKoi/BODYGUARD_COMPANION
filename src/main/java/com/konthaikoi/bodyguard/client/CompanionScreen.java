@@ -84,8 +84,13 @@ public final class CompanionScreen extends Screen {
             final Tab selected = tabs[i];
             int column = i % 4;
             int row = i / 4;
+            Component tabLabel = Component.translatable("bodyguard_companion.gui.tab."
+                    + selected.name().toLowerCase());
+            if (selected == tab) {
+                tabLabel = Component.literal("◆ ").append(tabLabel);
+            }
             addRenderableWidget(Button.builder(
-                    Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
+                    tabLabel,
                     button -> { tab = selected; buildWidgets(); })
                     .bounds(left + 4 + column * 90, top + 34 + row * 22, 86, 20).build());
         }
@@ -279,13 +284,13 @@ public final class CompanionScreen extends Screen {
         Button closer = Button.builder(Component.translatable("bodyguard_companion.gui.follow_closer"),
                 button -> send("follow_distance",
                         Integer.toString(Math.max(3, companion.getFollowDistance() - 1))))
-                .bounds(left + 12, top + 76, 150, 20).build();
+                .bounds(left + 12, top + 92, 150, 20).build();
         closer.active = isOwner();
         addRenderableWidget(closer);
         Button farther = Button.builder(Component.translatable("bodyguard_companion.gui.follow_farther"),
                 button -> send("follow_distance",
                         Integer.toString(Math.min(12, companion.getFollowDistance() + 1))))
-                .bounds(left + 170, top + 76, 150, 20).build();
+                .bounds(left + 170, top + 92, 150, 20).build();
         farther.active = isOwner();
         addRenderableWidget(farther);
         // Language follows the local Minecraft client. AI credentials are not
@@ -386,9 +391,16 @@ public final class CompanionScreen extends Screen {
         renderBackground(graphics);
         int left = width / 2 - 184;
         int top = height / 2 - 130;
-        graphics.fill(left, top, left + 368, top + 260, 0xE8101420);
-        graphics.fill(left, top, left + 368, top + 27, 0xFF26364A);
-        graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFFFFF);
+        // Layered, low-contrast surfaces keep the management screen readable
+        // without hiding the world completely.
+        graphics.fill(left - 2, top - 2, left + 370, top + 262, 0x66000000);
+        graphics.fill(left, top, left + 368, top + 260, 0xF0121A26);
+        graphics.fillGradient(left, top, left + 368, top + 28, 0xFF344B62, 0xFF202D3D);
+        graphics.fill(left, top + 28, left + 3, top + 260, 0xFF5B9A91);
+        graphics.fill(left + 3, top + 82, left + 365, top + 83, 0xFF34495D);
+        graphics.fill(left + 8, top + 90, left + 360, top + 220, 0xAA1B2633);
+        graphics.fill(left + 8, top + 90, left + 360, top + 91, 0xFF31465A);
+        graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFF3F6FA);
         graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status",
                 isOwner() ? Component.translatable("bodyguard_companion.gui.owner") :
                         Component.translatable("bodyguard_companion.gui.read_only")),
@@ -421,18 +433,14 @@ public final class CompanionScreen extends Screen {
                 graphics.fill(left + 12, top + 169, left + 12 + filledWidth, top + 175, 0xFF52B788);
             }
         } else if (tab == Tab.BEHAVIOR) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
-                    left + 12, top + 106, 0xD0D8E0, false);
+            // The four mode controls and follow-player field are self-explanatory;
+            // avoid placing helper text over the first row of buttons.
         } else if (tab == Tab.WORK) {
             Component activeWork = Component.translatable("bodyguard_companion.work_order."
                     + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
-                    left + 12, top + 106, 0xFFFFFF, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.hint"),
-                    left + 12, top + 96, 0xD0D8E0, false);
+                    left + 12, top + 96, 0xFFF3F6FA, false);
         } else if (tab == Tab.EQUIPMENT) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.hint"),
-                    left + 12, top + 106, 0xD0D8E0, false);
             drawEquipmentLine(graphics, left + 12, top + 94, "mainhand", EquipmentSlot.MAINHAND);
             drawEquipmentLine(graphics, left + 170, top + 94, "offhand", EquipmentSlot.OFFHAND);
             drawEquipmentLine(graphics, left + 12, top + 122, "head", EquipmentSlot.HEAD);
@@ -444,7 +452,7 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 96, 0xD0D8E0, false);
         } else if (tab == Tab.APPEARANCE) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
-                    left + 12, top + 76, 0xD0D8E0, false);
+                    left + 12, top + 96, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.local_skin_hint"),
                     left + 12, top + 138, 0xD0D8E0, false);
             if (!skinStatus.getString().isBlank()) {
