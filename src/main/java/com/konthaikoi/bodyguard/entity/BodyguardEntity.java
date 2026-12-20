@@ -2,9 +2,11 @@ package com.konthaikoi.bodyguard.entity;
 
 import java.util.UUID;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -32,12 +34,14 @@ public class BodyguardEntity extends PathfinderMob {
     private long entityGeneration;
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
+    private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
+        this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
         this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
         // Only hostile mobs actively targeting the owner are eligible targets.
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
@@ -72,6 +76,11 @@ public class BodyguardEntity extends PathfinderMob {
     }
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
+    public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public void setWorkOrder(CompanionWorkOrder order) {
+        this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
+        this.getNavigation().stop();
+    }
 
     public UUID getSkinSourceId() {
         String value = this.entityData.get(DATA_SKIN_SOURCE);
