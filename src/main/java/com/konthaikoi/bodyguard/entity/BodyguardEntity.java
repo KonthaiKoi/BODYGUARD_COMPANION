@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
@@ -51,6 +52,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_WORK_ORDER =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_WORK_STATUS =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_MODE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_PICKUP_ITEM_ID =
@@ -61,6 +64,7 @@ public class BodyguardEntity extends PathfinderMob {
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
+    private CompanionWorkStatus workStatus = CompanionWorkStatus.IDLE;
     private final SimpleContainer inventory = new SimpleContainer(27);
     private int threatAlertCooldown;
 
@@ -123,6 +127,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
         this.entityData.define(DATA_OWNER_NAME, "");
         this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
+        this.entityData.define(DATA_WORK_STATUS, CompanionWorkStatus.IDLE.name());
         this.entityData.define(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
         this.entityData.define(DATA_PICKUP_ITEM_ID, "");
     }
@@ -176,6 +181,20 @@ public class BodyguardEntity extends PathfinderMob {
         } catch (IllegalArgumentException ignored) {
             return workOrder;
         }
+    }
+    public CompanionWorkStatus getWorkStatus() {
+        return CompanionWorkStatus.fromId(this.entityData.get(DATA_WORK_STATUS));
+    }
+    public void setWorkStatus(CompanionWorkStatus status) {
+        this.workStatus = status == null ? CompanionWorkStatus.IDLE : status;
+        this.entityData.set(DATA_WORK_STATUS, this.workStatus.name());
+    }
+    public boolean hasInventoryCapacity() {
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) return true;
+        }
+        return false;
     }
     public SimpleContainer getInventory() { return inventory; }
     public String getPickupItemId() { return this.entityData.get(DATA_PICKUP_ITEM_ID); }
@@ -252,6 +271,8 @@ public class BodyguardEntity extends PathfinderMob {
     public void setWorkOrder(CompanionWorkOrder order) {
         this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
         this.entityData.set(DATA_WORK_ORDER, this.workOrder.name());
+        setWorkStatus(this.workOrder == CompanionWorkOrder.NONE
+                ? CompanionWorkStatus.IDLE : CompanionWorkStatus.SEARCHING);
         this.getNavigation().stop();
     }
 
@@ -319,6 +340,8 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.set(DATA_FOLLOW_DISTANCE, 5);
         this.workOrder = CompanionWorkOrder.NONE;
         this.entityData.set(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
+        this.workStatus = CompanionWorkStatus.IDLE;
+        this.entityData.set(DATA_WORK_STATUS, CompanionWorkStatus.IDLE.name());
         mode = CompanionMode.FOLLOW_OWNER;
         this.entityData.set(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
         followTargetId = null;
