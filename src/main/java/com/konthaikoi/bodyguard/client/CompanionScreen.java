@@ -15,7 +15,7 @@ import net.minecraft.world.entity.player.Player;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
@@ -55,19 +55,20 @@ public final class CompanionScreen extends Screen {
         clearWidgets();
         int left = width / 2 - 184;
         int top = height / 2 - 112;
-        int tabWidth = 58;
+        int tabWidth = 48;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             final Tab selected = tabs[i];
             addRenderableWidget(Button.builder(
                     Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
                     button -> { tab = selected; buildWidgets(); })
-                    .bounds(left + i * 61, top + 34, tabWidth, 20).build());
+                    .bounds(left + i * 51, top + 34, tabWidth, 20).build());
         }
 
         switch (tab) {
             case OVERVIEW -> buildOverview(left, top);
             case BEHAVIOR -> buildBehavior(left, top);
+            case WORK -> buildWork(left, top);
             case IDENTITY -> buildIdentity(left, top);
             case APPEARANCE -> buildAppearance(left, top);
             case SETTINGS -> buildSettings(left, top);
@@ -107,6 +108,25 @@ public final class CompanionScreen extends Screen {
     private void addModeButton(int x, int y, String key, CompanionMode mode) {
         Button button = Button.builder(Component.translatable("bodyguard_companion.mode." + key),
                 ignored -> send("mode", mode.name())).bounds(x, y, 150, 20).build();
+        button.active = isOwner();
+        addRenderableWidget(button);
+    }
+
+    private void buildWork(int left, int top) {
+        addWorkButton(left + 12, top + 78, "woodcutting");
+        addWorkButton(left + 170, top + 78, "stone_mining");
+        addWorkButton(left + 12, top + 106, "ore_mining");
+        addWorkButton(left + 170, top + 106, "farming");
+        Button stop = Button.builder(Component.translatable("bodyguard_companion.work_order.none"),
+                button -> send("work", "NONE")).bounds(left + 12, top + 138, 308, 20).build();
+        stop.active = isOwner();
+        addRenderableWidget(stop);
+    }
+
+    private void addWorkButton(int x, int y, String order) {
+        Button button = Button.builder(Component.translatable("bodyguard_companion.work_order." + order),
+                ignored -> send("work", order.toUpperCase(Locale.ROOT)))
+                .bounds(x, y, 150, 20).build();
         button.active = isOwner();
         addRenderableWidget(button);
     }
@@ -247,6 +267,9 @@ public final class CompanionScreen extends Screen {
             }
         } else if (tab == Tab.BEHAVIOR) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
+                    left + 12, top + 58, 0xD0D8E0, false);
+        } else if (tab == Tab.WORK) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.hint"),
                     left + 12, top + 58, 0xD0D8E0, false);
         } else if (tab == Tab.IDENTITY) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
