@@ -56,4 +56,4 @@ Autonomous attack and target goals are not registered by BodyguardEntity. The le
 7. **Personality, dialogue and approved memory:** not implemented.
 8. **Optional AI adapter and server-only credential management:** not implemented.
 
-CI currently runs five test-only verification harnesses and dedicated-server startup smoke tests on Ubuntu and Windows. The Ubuntu job also builds/reobfuscates and uploads the mod JAR. This proves compilation, the bounded harnesses and server startup only; it does not prove gameplay correctness, world lifecycle behavior, client rendering, permission security, production persistence durability or full classloading safety.
+CI currently runs six test-only verification harnesses and dedicated-server startup smoke tests on Ubuntu and Windows. The Ubuntu job also builds/reobfuscates and uploads the mod JAR. This proves compilation, the bounded harnesses and server startup only; it does not prove gameplay correctness, world lifecycle behavior, client rendering, permission security, production persistence durability or full classloading safety.

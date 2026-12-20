@@ -26,7 +26,7 @@
 ## Validation
 
 - CI compiles and reobfuscates the mod JAR on Ubuntu.
-- CI runs five test-only verification harnesses on Ubuntu and Windows.
+- CI runs six test-only verification harnesses on Ubuntu and Windows.
 - CI launches a Forge Dedicated Server to its ready marker on both Ubuntu and Windows.
 - These checks do not replace an in-game Minecraft client test of entity rendering, commands, navigation and mode changes.
 - The journal harnesses are reference/test-only and do not exercise the current production profile/lifecycle code.

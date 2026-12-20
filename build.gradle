@@ -133,10 +133,19 @@ tasks.register('verifyNonCombatBehaviorGate', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.NonCombatBehaviorGateHarness'
 }
 
+tasks.register('verifyForgeEventApi', JavaExec) {
+    group = 'verification'
+    description = 'Compiles and checks the exact Forge lifecycle/death/drop event API surface.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
     dependsOn tasks.named('verifyJournalSnapshotCompaction')
     dependsOn tasks.named('verifyJournalProcessRestart')
     dependsOn tasks.named('verifyNonCombatBehaviorGate')
+    dependsOn tasks.named('verifyForgeEventApi')
 }

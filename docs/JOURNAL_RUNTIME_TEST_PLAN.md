@@ -23,7 +23,7 @@ This plan does not authorize autonomous combat, target selection, weapon handlin
 Every result must be labeled accurately:
 
 1. **Unit/reference harness:** pure Java tests of the documented binary contract and filesystem primitives.
-2. **Forge compile probe:** compile-time confirmation that the exact target workspace exposes the required APIs.
+2. **Forge API compile probe:** compile-time and reflective confirmation that the resolved exact-target workspace exposes selected event types, methods and cancelability annotations. This does not prove event ordering.
 3. **In-process integration test:** test the actual production journal implementation inside a controlled server test environment.
 4. **Process-crash test:** terminate a separate test server process at a controlled transaction boundary, restart it, and inspect recovered state.
 5. **Platform test:** repeat relevant filesystem tests on supported Windows and Linux environments.
@@ -63,10 +63,7 @@ rejected); rejection of a torn conflicting duplicate operation ID; 256
 fixed-seed mutations of partial header prefixes; and rejection of a torn
 record whose sequence is not contiguous.
 
-**Evidence boundary:** this is still a test-only reference harness. It does
-not exercise a production journal, Minecraft world storage, entity/chunk
-persistence, event ordering, foreign mod listeners, actual process
-termination, or Windows filesystem behavior.
+**Evidence boundary:** this is still a test-only reference harness. The harnesses execute on both Windows and Ubuntu in CI #107, including their temporary-file operations. They do not exercise a production journal, Minecraft world storage, entity/chunk persistence, event ordering, foreign mod listeners, actual process termination of a server, or production filesystem durability on either OS.
 
 Additional bounded fuzz evidence in CI #90: 512 fixed-seed byte-stream trials exercise generated records and payloads with truncation, mutation and random suffix variations. Record UUIDs are generated from the same seeded random source, so the complete test input is deterministic. This remains a bounded regression probe, not an exhaustive or general-purpose property-based fuzzing framework.
 
@@ -112,11 +109,13 @@ interruption verifies that the new snapshot can be reopened and the journal
 is retained until validation.
 
 **Evidence boundary:** this is a test-only temporary-file simulation, not the
-production journal or Minecraft world save path. It does not kill a separate
-server process, test actual power-loss behavior, prove filesystem metadata
-durability, exercise production snapshot schemas, or cover Windows. Atomic
-move unsupported is verified as a fail-closed interruption; no fallback
-replacement strategy is claimed. Therefore Stage C production evidence remains
+production journal or Minecraft world save path. CI #107 executes the harness
+on both Windows and Ubuntu, so its reference temp-file operations are exercised
+on both platforms. It does not kill a separate server process, test actual
+power-loss behavior, prove filesystem metadata durability, or exercise
+production snapshot schemas or the production save path. Atomic move unsupported
+is verified as a fail-closed interruption; no fallback replacement strategy
+is claimed. Therefore Stage C production evidence remains
 pending, and the harness result alone does not complete Stage C.
 
 After architecture signoff, repeat the interruption matrix against the
@@ -183,7 +182,9 @@ arbitrary byte boundary. The snapshot-replacement interruption is injected
 after staging the temporary file but before the atomic move; the harness does
 not simulate interruption inside the filesystem's atomic rename operation.
 It does not validate production record schemas, filesystem metadata
-durability, Windows behavior, or real server reconciliation. A passing result
+durability, production filesystem behavior on Windows or Linux, or real server
+reconciliation. CI #107 does confirm that this reference harness itself passes
+on both operating systems. A passing result
 is not Stage D production completion; production evidence remains pending
 architecture signoff.
 
@@ -381,3 +382,19 @@ The current CI Dedicated Server step proves only that Forge reaches its ready ma
 - [ ] Final architecture review and explicit signoff recorded.
 
 Until every applicable item is evidenced, architecture signoff remains withheld and production lifecycle/ownership persistence remains disabled.
+
+
+### Forge API compile probe — exact-target surface only
+
+The test-only `ForgeEventApiProbeHarness` is wired into `gradle check`. It
+forces javac to resolve the selected Forge 1.20.1 event signatures from the
+project's configured Forge 47.4.5 development dependency and reflectively
+checks the public methods and `@Cancelable` annotations. It covers entity join,
+chunk load, player login/logout/respawn/dimension change, living death, item
+drops and XP drops.
+
+**Evidence boundary:** a passing probe confirms selected types, method
+signatures and cancelability metadata exist in the resolved compile/runtime
+classpath. It does not prove that the published Forge 47.4.5 binary is
+byte-for-byte identical to the dated public source snapshot, establish event
+ordering or listener priority, or replace in-process Forge integration tests.
