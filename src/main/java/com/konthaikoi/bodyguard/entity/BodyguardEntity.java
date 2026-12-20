@@ -13,7 +13,8 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.ContainerHelper;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -126,7 +127,16 @@ public class BodyguardEntity extends PathfinderMob {
         if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
         tag.putString("OwnerNameCache", getOwnerName());
         tag.putLong("EntityGeneration", entityGeneration);
-        ContainerHelper.saveAllItems(tag, inventory.getItems());
+        ListTag storedItems = new ListTag();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty()) {
+                CompoundTag itemTag = stack.save(new CompoundTag());
+                itemTag.putByte("Slot", (byte) slot);
+                storedItems.add(itemTag);
+            }
+        }
+        tag.put("CompanionInventory", storedItems);
     }
 
     @Override
@@ -134,7 +144,14 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
-        ContainerHelper.loadAllItems(tag, inventory.getItems());
+        ListTag storedItems = tag.getList("CompanionInventory", 10);
+        for (int i = 0; i < storedItems.size(); i++) {
+            CompoundTag itemTag = storedItems.getCompound(i);
+            int slot = itemTag.getByte("Slot") & 255;
+            if (slot < inventory.getContainerSize()) {
+                inventory.setItem(slot, ItemStack.of(itemTag));
+            }
+        }
         // Owner UUID is a cache for immediate client synchronization only.
         // Server authorization always checks the authoritative SavedData profile.
         UUID cachedOwner = tag.hasUUID("OwnerIdCache") ? tag.getUUID("OwnerIdCache") : null;
