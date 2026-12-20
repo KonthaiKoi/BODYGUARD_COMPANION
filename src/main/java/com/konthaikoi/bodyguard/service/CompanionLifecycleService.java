@@ -124,6 +124,7 @@ public final class CompanionLifecycleService {
 
         CompanionProfile candidate = previous == null
                 ? new CompanionProfile(UUID.randomUUID(), owner.getUUID()) : previous.copy();
+        if (oldProjection != null) candidate.setLoadout(oldProjection.saveLoadout());
         candidate.beginNewEntityGeneration(companion.getUUID(),
                 level.dimension().location().toString(),
                 spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D);
@@ -143,6 +144,7 @@ public final class CompanionLifecycleService {
                 candidate.getEntityGeneration());
         companion.setMode(candidate.getMode());
         companion.setFollowTargetId(candidate.getFollowTargetId());
+        companion.loadLoadout(candidate.getLoadout());
         companion.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                 owner.getYRot(), 0.0F);
 
@@ -192,6 +194,7 @@ public final class CompanionLifecycleService {
         if (projection != null) {
             candidate.setLastLocation(projection.level().dimension().location().toString(),
                     projection.getX(), projection.getY(), projection.getZ());
+            candidate.setLoadout(projection.saveLoadout());
         }
         candidate.setLifecycleState(CompanionLifecycleState.PARKING);
         UUID operationId = UUID.randomUUID();
@@ -236,6 +239,7 @@ public final class CompanionLifecycleService {
         CompanionProfile candidate = previous.copy();
         candidate.setLastLocation(level.dimension().location().toString(),
                 entity.getX(), entity.getY(), entity.getZ());
+        candidate.setLoadout(new net.minecraft.nbt.CompoundTag());
         candidate.markDead(-1L);
         UUID operationId = UUID.randomUUID();
         try {
@@ -243,6 +247,7 @@ public final class CompanionLifecycleService {
             data.putProfile(candidate);
             append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
             data.putProfile(candidate);
+            entity.dropCompanionLoadout();
             entity.spawnAtLocation(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
             writeSnapshotIfSafe(server, journal, data);
             ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
