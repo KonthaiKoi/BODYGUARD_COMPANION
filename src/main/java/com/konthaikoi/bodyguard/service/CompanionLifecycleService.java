@@ -5,6 +5,7 @@ import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.persistence.CompanionJournal;
@@ -440,6 +441,36 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    /** Changes the Companion's autonomous food-consumption policy transactionally. */
+    public static boolean setFoodPolicyForOwner(ServerPlayer owner, CompanionFoodPolicy policy) {
+        if (owner == null || policy == null || owner.getServer() == null) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByOwner(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+
+        CompanionProfile candidate = previous.copy();
+        candidate.setFoodPolicy(policy);
+        UUID operationId = UUID.randomUUID();
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            data.putProfile(candidate);
+            BodyguardEntity entity = findLoadedEntity(server, candidate.getActiveEntityId());
+            if (entity != null && isAuthoritativeOwner(owner, entity)) entity.setFoodPolicy(policy);
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            data.putProfile(candidate);
+            writeSnapshotIfSafe(server, journal, data);
+            return true;
+        } catch (IOException failure) {
+            candidate.markError();
+            data.putProfile(candidate);
+            LOGGER.error("Companion food policy could not be durably committed; profile was locked for recovery.", failure);
+            return false;
+        }
+    }
+
     public static boolean setFollowDistanceForOwner(ServerPlayer owner, int distance) {
         if (distance < 3 || distance > 12) return false;
         CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
@@ -753,6 +784,7 @@ public final class CompanionLifecycleService {
         entity.setWorkRadius(profile.getWorkRadius());
         entity.setWorkOrder(profile.getWorkOrder());
         entity.setPickupItemId(profile.getPickupItemId());
+        entity.setFoodPolicy(profile.getFoodPolicy());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
         entity.setCustomNameVisible(true);
     }

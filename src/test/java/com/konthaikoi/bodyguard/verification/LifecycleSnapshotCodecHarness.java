@@ -4,6 +4,7 @@ import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -28,6 +29,8 @@ public final class LifecycleSnapshotCodecHarness {
         invalidWorkRadiusRejected(); count++;
         legacyVersionFiveSnapshotDefaultsWorkRadius(); count++;
         workOrderPersistsAcrossNbtAndJournal(); count++;
+        foodPolicyPersistsAcrossNbtAndJournal(); count++;
+        legacyVersionSixSnapshotDefaultsFoodPolicy(); count++;
         pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
@@ -230,6 +233,50 @@ public final class LifecycleSnapshotCodecHarness {
         }});
         check(legacy.getPickupItemId().isEmpty(),
                 "legacy profiles without an item filter must default to collect-all");
+    }
+
+    private static void foodPolicyPersistsAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        profile.setFoodPolicy(CompanionFoodPolicy.OWNER_ONLY);
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getFoodPolicy() == CompanionFoodPolicy.OWNER_ONLY,
+                "food policy must survive profile NBT save/load");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.foodPolicy() == CompanionFoodPolicy.OWNER_ONLY,
+                "food policy must survive lifecycle journal encoding");
+        loaded.setFoodPolicy(null);
+        check(loaded.getFoodPolicy() == CompanionFoodPolicy.AUTOMATIC,
+                "null policy must reset to the safe default");
+    }
+
+    private static void legacyVersionSixSnapshotDefaultsFoodPolicy() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeInt(0x4247434C);
+            output.writeInt(6);
+            writeUuid(output, UUID.randomUUID());
+            writeUuid(output, UUID.randomUUID());
+            output.writeBoolean(false);
+            output.writeLong(2L);
+            output.writeUTF(CompanionLifecycleState.ACTIVE.name());
+            output.writeUTF(CompanionMode.FOLLOW_OWNER.name());
+            output.writeBoolean(false);
+            output.writeUTF("minecraft:overworld");
+            output.writeDouble(10.0D);
+            output.writeDouble(70.0D);
+            output.writeDouble(-4.0D);
+            output.writeUTF(CompanionProfile.DEFAULT_DISPLAY_NAME);
+            output.writeBoolean(false);
+            output.writeInt(7);
+            output.writeInt(16);
+            output.writeUTF(CompanionWorkOrder.NONE.name());
+            output.writeUTF("");
+        }
+        var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
+        check(decoded.foodPolicy() == CompanionFoodPolicy.AUTOMATIC,
+                "version-6 snapshots must default to automatic food use");
     }
 
     private static void badMagicRejected() throws Exception {

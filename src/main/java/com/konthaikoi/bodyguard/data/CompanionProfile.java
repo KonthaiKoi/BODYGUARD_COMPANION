@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.data;
 
 import java.util.UUID;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import net.minecraft.nbt.CompoundTag;
 
@@ -27,6 +28,7 @@ public final class CompanionProfile {
     private int workRadius = 12;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
     private String pickupItemId = "";
+    private CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
     private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
@@ -61,6 +63,10 @@ public final class CompanionProfile {
     public int getWorkRadius() { return workRadius; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
     public String getPickupItemId() { return pickupItemId; }
+    public CompanionFoodPolicy getFoodPolicy() { return foodPolicy; }
+    public void setFoodPolicy(CompanionFoodPolicy policy) {
+        this.foodPolicy = policy == null ? CompanionFoodPolicy.AUTOMATIC : policy;
+    }
     public CompoundTag getLoadout() { return loadout.copy(); }
     public void setLoadout(CompoundTag loadout) { this.loadout = loadout == null ? new CompoundTag() : loadout.copy(); }
     public void setWorkOrder(CompanionWorkOrder order) {
@@ -154,7 +160,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -178,6 +184,7 @@ public final class CompanionProfile {
         workRadius = snapshot.workRadius();
         workOrder = snapshot.workOrder();
         pickupItemId = snapshot.pickupItemId();
+        foodPolicy = snapshot.foodPolicy();
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
@@ -189,7 +196,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 7);
+        tag.putInt("SchemaVersion", 8);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -208,6 +215,7 @@ public final class CompanionProfile {
         tag.putInt("WorkRadius", workRadius);
         tag.putString("WorkOrder", workOrder.name());
         tag.putString("PickupItemId", pickupItemId);
+        tag.putString("FoodPolicy", foodPolicy.name());
         tag.put("Loadout", loadout.copy());
         return tag;
     }
@@ -245,6 +253,7 @@ public final class CompanionProfile {
         int savedWorkRadius = tag.contains("WorkRadius") ? tag.getInt("WorkRadius") : 12;
         profile.workRadius = Math.max(4, Math.min(16, savedWorkRadius));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
+        profile.foodPolicy = CompanionFoodPolicy.fromId(tag.getString("FoodPolicy"));
         String savedPickupItemId = tag.getString("PickupItemId");
         if (savedPickupItemId.length() <= 256
                 && savedPickupItemId.chars().noneMatch(Character::isISOControl)

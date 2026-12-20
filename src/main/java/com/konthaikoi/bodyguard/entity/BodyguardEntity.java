@@ -6,6 +6,7 @@ import java.util.List;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
@@ -60,6 +61,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_MODE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_FOOD_POLICY =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_PICKUP_ITEM_ID =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
@@ -72,6 +75,7 @@ public class BodyguardEntity extends PathfinderMob {
     private final SimpleContainer inventory = new SimpleContainer(27);
     private int threatAlertCooldown;
     private int foodUseCooldown;
+    private CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -100,7 +104,8 @@ public class BodyguardEntity extends PathfinderMob {
         // Self-care: use ordinary food from the Companion's own inventory when
         // health is meaningfully low. This is a non-combat survival behavior.
         if (foodUseCooldown > 0) foodUseCooldown--;
-        if (this.tickCount % 20 == 0 && foodUseCooldown <= 0
+        if (this.getFoodPolicy() == CompanionFoodPolicy.AUTOMATIC
+                && this.tickCount % 20 == 0 && foodUseCooldown <= 0
                 && this.getHealth() > 0.0F && this.getHealth() <= this.getMaxHealth() * 0.55F) {
             ItemStack bestFood = ItemStack.EMPTY;
             int bestNutrition = 0;
@@ -166,6 +171,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_WORK_STATUS, CompanionWorkStatus.IDLE.name());
         this.entityData.define(DATA_MODE, CompanionMode.FOLLOW_OWNER.name());
         this.entityData.define(DATA_PICKUP_ITEM_ID, "");
+        this.entityData.define(DATA_FOOD_POLICY, CompanionFoodPolicy.AUTOMATIC.name());
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -237,6 +243,13 @@ public class BodyguardEntity extends PathfinderMob {
         return false;
     }
     public SimpleContainer getInventory() { return inventory; }
+    public CompanionFoodPolicy getFoodPolicy() {
+        return CompanionFoodPolicy.fromId(this.entityData.get(DATA_FOOD_POLICY));
+    }
+    public void setFoodPolicy(CompanionFoodPolicy policy) {
+        this.foodPolicy = policy == null ? CompanionFoodPolicy.AUTOMATIC : policy;
+        this.entityData.set(DATA_FOOD_POLICY, this.foodPolicy.name());
+    }
     public String getPickupItemId() { return this.entityData.get(DATA_PICKUP_ITEM_ID); }
 
     public void setPickupItemId(String itemId) {

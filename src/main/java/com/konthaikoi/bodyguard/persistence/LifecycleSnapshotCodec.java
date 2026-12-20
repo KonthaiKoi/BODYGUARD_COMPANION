@@ -4,6 +4,7 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -14,26 +15,37 @@ import java.util.UUID;
 /** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 6;
+    private static final int VERSION = 7;
     private static final int MAX_DIMENSION_LENGTH = 256;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                            String dimension, double x, double y, double z,
-                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId) {
+                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
                     || !CompanionProfile.isValidDisplayName(displayName)
                     || followDistance < 3 || followDistance > 12 || workRadius < 4 || workRadius > 16 || workOrder == null
                     || pickupItemId == null || pickupItemId.length() > 256
-                    || pickupItemId.chars().anyMatch(Character::isISOControl))
+                    || pickupItemId.chars().anyMatch(Character::isISOControl) || foodPolicy == null)
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
             if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
                     || y < -2048 || y > 4096)
                 throw new IllegalArgumentException("Lifecycle coordinates outside supported world bounds");
+        }
+
+        /** Backward-compatible constructor for version-6 snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z,
+                        String displayName, UUID skinSourceId, int followDistance,
+                        int workRadius, CompanionWorkOrder workOrder, String pickupItemId) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
+                    dimension, x, y, z, displayName, skinSourceId, followDistance, workRadius,
+                    workOrder, pickupItemId, CompanionFoodPolicy.AUTOMATIC);
         }
 
         /** Backward-compatible constructor for pre-work-radius snapshots. */
@@ -43,7 +55,8 @@ public final class LifecycleSnapshotCodec {
                         String displayName, UUID skinSourceId, int followDistance,
                         CompanionWorkOrder workOrder, String pickupItemId) {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
-                    dimension, x, y, z, displayName, skinSourceId, followDistance, 12, workOrder, pickupItemId);
+                    dimension, x, y, z, displayName, skinSourceId, followDistance, 12,
+                    workOrder, pickupItemId, CompanionFoodPolicy.AUTOMATIC);
         }
 
         /** Backward-compatible constructor for version-4 work-order snapshots. */
@@ -69,7 +82,7 @@ public final class LifecycleSnapshotCodec {
                         String dimension, double x, double y, double z,
                         String displayName, UUID skinSourceId) {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
-                    dimension, x, y, z, displayName, skinSourceId, 5, 12, CompanionWorkOrder.NONE, "");
+                    dimension, x, y, z, displayName, skinSourceId, 5, 12, CompanionWorkOrder.NONE, "", CompanionFoodPolicy.AUTOMATIC);
         }
 
         /** Backward-compatible constructor for version-3 follow-distance snapshots. */
@@ -107,6 +120,7 @@ public final class LifecycleSnapshotCodec {
             output.writeInt(snapshot.workRadius());
             output.writeUTF(snapshot.workOrder().name());
             output.writeUTF(snapshot.pickupItemId());
+            output.writeUTF(snapshot.foodPolicy().name());
         }
         return bytes.toByteArray();
     }
@@ -142,6 +156,7 @@ public final class LifecycleSnapshotCodec {
             int workRadius = 12;
             CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
             String pickupItemId = "";
+            CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
             if (version >= 2) {
                 displayName = input.readUTF();
                 skinSource = readNullableUuid(input);
@@ -153,10 +168,14 @@ public final class LifecycleSnapshotCodec {
                 catch (IllegalArgumentException invalid) { throw new IOException("Unknown Companion work order", invalid); }
             }
             if (version >= 5) pickupItemId = input.readUTF();
+            if (version >= 7) {
+                try { foodPolicy = CompanionFoodPolicy.valueOf(input.readUTF()); }
+                catch (IllegalArgumentException invalid) { throw new IOException("Unknown Companion food policy", invalid); }
+            }
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId);
+                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId, foodPolicy);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }

@@ -161,6 +161,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyCompanionFoodPolicy', JavaExec) {
+    group = 'verification'
+    description = 'Checks persisted autonomous food-consumption policy and GUI routing.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionFoodPolicyHarness'
+}
+
 tasks.register('verifyFollowTargetFallback', JavaExec) {
     group = 'verification'
     description = 'Checks FOLLOW_PLAYER disconnect/dimension fallback and shared safe recall routing.'
@@ -233,4 +241,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifyDedicatedServerClassloadingGate')
     dependsOn tasks.named('verifySafeSpawnSource')
     dependsOn tasks.named('verifyFollowTargetFallback')
+    dependsOn tasks.named('verifyCompanionFoodPolicy')
 }

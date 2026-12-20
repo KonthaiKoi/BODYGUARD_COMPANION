@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.network;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
+import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
@@ -102,6 +103,14 @@ public final class CompanionActionPacket {
                     if (!packet.value.isBlank()) {
                         ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
                         if (target != null) success = CompanionLifecycleService.setFollowTargetForOwner(player, target);
+                    }
+                }
+                case "food_policy" -> {
+                    try {
+                        success = CompanionLifecycleService.setFoodPolicyForOwner(
+                                player, CompanionFoodPolicy.valueOf(packet.value.toUpperCase(Locale.ROOT)));
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
                     }
                 }
                 case "follow_distance" -> {

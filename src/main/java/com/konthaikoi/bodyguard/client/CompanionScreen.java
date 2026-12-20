@@ -132,6 +132,14 @@ public final class CompanionScreen extends Screen {
         addModeButton(left + 12, top + 98, "wander", CompanionMode.WANDER);
         addModeButton(left + 170, top + 98, "passive", CompanionMode.PASSIVE);
 
+        Button foodPolicy = Button.builder(Component.translatable("bodyguard_companion.gui.food_policy",
+                        Component.translatable("bodyguard_companion.food_policy."
+                                + companion.getFoodPolicy().name().toLowerCase(Locale.ROOT))),
+                button -> send("food_policy", companion.getFoodPolicy().next().name()))
+                .bounds(left + 12, top + 176, 308, 20).build();
+        foodPolicy.active = isOwner();
+        addRenderableWidget(foodPolicy);
+
         playerInput = new EditBox(font, left + 12, top + 145, 205, 20,
                 Component.translatable("bodyguard_companion.gui.player_name"));
         playerInput.setMaxLength(16);
