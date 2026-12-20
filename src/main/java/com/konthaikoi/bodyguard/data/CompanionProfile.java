@@ -25,6 +25,7 @@ public final class CompanionProfile {
     private UUID skinSourceId;
     private int followDistance = 5;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
+    private String pickupItemId = "";
     private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
@@ -57,9 +58,19 @@ public final class CompanionProfile {
     public UUID getSkinSourceId() { return skinSourceId; }
     public int getFollowDistance() { return followDistance; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public String getPickupItemId() { return pickupItemId; }
     public CompoundTag getLoadout() { return loadout.copy(); }
     public void setLoadout(CompoundTag loadout) { this.loadout = loadout == null ? new CompoundTag() : loadout.copy(); }
-    public void setWorkOrder(CompanionWorkOrder order) { this.workOrder = order == null ? CompanionWorkOrder.NONE : order; }
+    public void setWorkOrder(CompanionWorkOrder order) {
+        this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
+        if (this.workOrder != CompanionWorkOrder.COLLECT_ITEMS) pickupItemId = "";
+    }
+    public void setPickupItemId(String itemId) {
+        String value = itemId == null ? "" : itemId.strip();
+        if (value.length() > 256 || value.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("Invalid pickup item ID");
+        pickupItemId = value;
+    }
     public void setFollowDistance(int distance) {
         if (distance < 3 || distance > 12) throw new IllegalArgumentException("Follow distance must be 3..12");
         this.followDistance = distance;
@@ -137,7 +148,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workOrder);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workOrder, pickupItemId);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -159,6 +170,7 @@ public final class CompanionProfile {
         skinSourceId = snapshot.skinSourceId();
         followDistance = snapshot.followDistance();
         workOrder = snapshot.workOrder();
+        pickupItemId = snapshot.pickupItemId();
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
@@ -170,7 +182,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 5);
+        tag.putInt("SchemaVersion", 6);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -187,6 +199,7 @@ public final class CompanionProfile {
         if (skinSourceId != null) tag.putUUID("SkinSourceId", skinSourceId);
         tag.putInt("FollowDistance", followDistance);
         tag.putString("WorkOrder", workOrder.name());
+        tag.putString("PickupItemId", pickupItemId);
         tag.put("Loadout", loadout.copy());
         return tag;
     }
@@ -222,6 +235,12 @@ public final class CompanionProfile {
         int savedFollowDistance = tag.contains("FollowDistance") ? tag.getInt("FollowDistance") : 5;
         profile.followDistance = Math.max(3, Math.min(12, savedFollowDistance));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
+        String savedPickupItemId = tag.getString("PickupItemId");
+        if (savedPickupItemId.length() <= 256
+                && savedPickupItemId.chars().noneMatch(Character::isISOControl)
+                && profile.workOrder == CompanionWorkOrder.COLLECT_ITEMS) {
+            profile.pickupItemId = savedPickupItemId;
+        }
         profile.loadout = tag.contains("Loadout", 10) ? tag.getCompound("Loadout").copy() : new CompoundTag();
         if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
