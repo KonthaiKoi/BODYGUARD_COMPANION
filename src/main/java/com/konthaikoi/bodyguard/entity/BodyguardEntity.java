@@ -29,6 +29,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_FOLLOW_DISTANCE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> DATA_OWNER_NAME =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
     private long entityGeneration;
@@ -53,11 +55,19 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_SKIN_SOURCE, "");
         this.entityData.define(DATA_OWNER_ID, "");
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
+        this.entityData.define(DATA_OWNER_NAME, "");
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
         this.companionId = companionId;
         this.entityData.set(DATA_OWNER_ID, ownerId == null ? "" : ownerId.toString());
+        String ownerName = "";
+        if (ownerId != null && this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            net.minecraft.server.level.ServerPlayer player = serverLevel.getServer()
+                    .getPlayerList().getPlayer(ownerId);
+            if (player != null) ownerName = player.getGameProfile().getName();
+        }
+        if (!ownerName.isBlank()) this.entityData.set(DATA_OWNER_NAME, ownerName);
         this.entityGeneration = generation;
         this.setPersistenceRequired();
     }
@@ -69,6 +79,7 @@ public class BodyguardEntity extends PathfinderMob {
         try { return UUID.fromString(value); }
         catch (IllegalArgumentException ignored) { return null; }
     }
+    public String getOwnerName() { return this.entityData.get(DATA_OWNER_NAME); }
     public long getEntityGeneration() { return entityGeneration; }
     public int getFollowDistance() { return this.entityData.get(DATA_FOLLOW_DISTANCE); }
     public void setFollowDistance(int distance) {
@@ -109,6 +120,7 @@ public class BodyguardEntity extends PathfinderMob {
         if (companionId != null) tag.putUUID("CompanionId", companionId);
         UUID ownerId = getOwnerId();
         if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
+        tag.putString("OwnerNameCache", getOwnerName());
         tag.putLong("EntityGeneration", entityGeneration);
     }
 
@@ -121,6 +133,7 @@ public class BodyguardEntity extends PathfinderMob {
         // Server authorization always checks the authoritative SavedData profile.
         UUID cachedOwner = tag.hasUUID("OwnerIdCache") ? tag.getUUID("OwnerIdCache") : null;
         this.entityData.set(DATA_OWNER_ID, cachedOwner == null ? "" : cachedOwner.toString());
+        this.entityData.set(DATA_OWNER_NAME, tag.getString("OwnerNameCache"));
         this.entityData.set(DATA_FOLLOW_DISTANCE, 5);
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
