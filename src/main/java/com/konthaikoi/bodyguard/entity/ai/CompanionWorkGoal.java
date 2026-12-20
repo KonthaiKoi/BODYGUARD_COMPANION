@@ -154,6 +154,8 @@ public final class CompanionWorkGoal extends Goal {
         if (state.is(Blocks.CARROTS)) return new ItemStack(Items.CARROT);
         if (state.is(Blocks.POTATOES)) return new ItemStack(Items.POTATO);
         if (state.is(Blocks.BEETROOTS)) return new ItemStack(Items.BEETROOT_SEEDS);
+        if (state.is(Blocks.MELON_STEM)) return new ItemStack(Items.MELON_SEEDS);
+        if (state.is(Blocks.PUMPKIN_STEM)) return new ItemStack(Items.PUMPKIN_SEEDS);
         return ItemStack.EMPTY;
     }
 
@@ -163,6 +165,8 @@ public final class CompanionWorkGoal extends Goal {
         if (stack.is(Items.CARROT)) return Blocks.CARROTS;
         if (stack.is(Items.POTATO)) return Blocks.POTATOES;
         if (stack.is(Items.BEETROOT_SEEDS)) return Blocks.BEETROOTS;
+        if (stack.is(Items.MELON_SEEDS)) return Blocks.MELON_STEM;
+        if (stack.is(Items.PUMPKIN_SEEDS)) return Blocks.PUMPKIN_STEM;
         return null;
     }
 
