@@ -19,7 +19,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -127,9 +126,22 @@ public final class CompanionWorkGoal extends Goal {
 
     private boolean hasRequiredSupplies(CompanionWorkOrder order) {
         if (order == CompanionWorkOrder.STONE_MINING || order == CompanionWorkOrder.ORE_MINING) {
-            // Vanilla pickaxes and common Forge-compatible modded pickaxes extend
-            // DiggerItem. A random held item must not be mistaken for mining gear.
-            return companion.getMainHandItem().getItem() instanceof DiggerItem;
+            // Check actual nearby block harvest requirements instead of guessing
+            // from the held item's class, so compatible modded tools still work.
+            ItemStack tool = companion.getMainHandItem();
+            boolean matchingBlockFound = false;
+            BlockPos origin = companion.blockPosition();
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
+                if (!companion.level().hasChunkAt(pos)) continue;
+                BlockState state = companion.level().getBlockState(pos);
+                if (!isMiningCandidate(order, state)) continue;
+                matchingBlockFound = true;
+                if (!tool.isEmpty() && tool.isCorrectToolForDrops(state)) return true;
+            }
+            // No candidate means the worker has supplies but nothing to mine.
+            // Candidates with no suitable tool mean the owner needs to equip one.
+            return !matchingBlockFound;
         }
         if (order == CompanionWorkOrder.PLANTING) {
             for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
@@ -691,19 +703,25 @@ public final class CompanionWorkGoal extends Goal {
                 && !companion.level().getBlockState(pos.above()).is(state.getBlock());
     }
 
+    private boolean isMiningCandidate(CompanionWorkOrder order, BlockState state) {
+        return switch (order) {
+            case STONE_MINING -> state.is(BlockTags.BASE_STONE_OVERWORLD)
+                    || state.is(BlockTags.BASE_STONE_NETHER)
+                    || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE);
+            case ORE_MINING -> state.is(Tags.Blocks.ORES) || state.is(BlockTags.COAL_ORES)
+                    || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES)
+                    || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.REDSTONE_ORES)
+                    || state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.DIAMOND_ORES)
+                    || state.is(BlockTags.EMERALD_ORES);
+            default -> false;
+        };
+    }
+
     private boolean isValidTarget(BlockPos pos, BlockState state) {
         ItemStack tool = companion.getMainHandItem();
         return switch (companion.getWorkOrder()) {
             case WOODCUTTING -> state.is(BlockTags.LOGS);
-            case STONE_MINING -> (state.is(BlockTags.BASE_STONE_OVERWORLD)
-                    || state.is(BlockTags.BASE_STONE_NETHER)
-                    || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
-                    && !tool.isEmpty() && tool.isCorrectToolForDrops(state);
-            case ORE_MINING -> (state.is(Tags.Blocks.ORES) || state.is(BlockTags.COAL_ORES)
-                    || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES)
-                    || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.REDSTONE_ORES)
-                    || state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.DIAMOND_ORES)
-                    || state.is(BlockTags.EMERALD_ORES))
+            case STONE_MINING, ORE_MINING -> isMiningCandidate(companion.getWorkOrder(), state)
                     && !tool.isEmpty() && tool.isCorrectToolForDrops(state);
             case FARMING -> isFarmHarvestTarget(pos, state);
             case PLANTING -> state.isAir();
