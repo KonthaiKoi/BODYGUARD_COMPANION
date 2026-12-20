@@ -94,12 +94,14 @@ public final class CompanionWorkGoal extends Goal {
 
     private boolean isValidTarget(BlockState state) {
         return switch (companion.getWorkOrder()) {
-            case WOODCUTTING -> state.is(BlockTags.LOGS);
-            case STONE_MINING -> state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE);
-            case ORE_MINING -> state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
+            case WOODCUTTING -> state.is(BlockTags.LOGS) && companion.getMainHandItem().isCorrectToolForDrops(state);
+            case STONE_MINING -> (state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE))
+                    && companion.getMainHandItem().isCorrectToolForDrops(state);
+            case ORE_MINING -> (state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
                     || state.is(BlockTags.COPPER_ORES) || state.is(BlockTags.GOLD_ORES)
                     || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
-                    || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES);
+                    || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES))
+                    && companion.getMainHandItem().isCorrectToolForDrops(state);
             case FARMING -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
             default -> false;
         };
