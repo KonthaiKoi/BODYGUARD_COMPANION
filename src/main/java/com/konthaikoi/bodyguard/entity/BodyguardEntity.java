@@ -183,16 +183,9 @@ public class BodyguardEntity extends PathfinderMob {
         if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
         tag.putString("OwnerNameCache", getOwnerName());
         tag.putLong("EntityGeneration", entityGeneration);
-        ListTag storedItems = new ListTag();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty()) {
-                CompoundTag itemTag = stack.save(new CompoundTag());
-                itemTag.putByte("Slot", (byte) slot);
-                storedItems.add(itemTag);
-            }
-        }
-        tag.put("CompanionInventory", storedItems);
+        // Persist the complete GUI loadout in the entity chunk as well as
+        // the owner profile, so equipment survives ordinary chunk unload/reload.
+        tag.put("CompanionLoadout", saveLoadout());
     }
 
     @Override
@@ -200,12 +193,18 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
-        ListTag storedItems = tag.getList("CompanionInventory", 10);
-        for (int i = 0; i < storedItems.size(); i++) {
-            CompoundTag itemTag = storedItems.getCompound(i);
-            int slot = itemTag.getByte("Slot") & 255;
-            if (slot < inventory.getContainerSize()) {
-                inventory.setItem(slot, ItemStack.of(itemTag));
+        if (tag.contains("CompanionLoadout", 10)) {
+            loadLoadout(tag.getCompound("CompanionLoadout"));
+        } else {
+            // Backward compatibility with entities saved before equipment
+            // was included in the chunk-level loadout compound.
+            ListTag storedItems = tag.getList("CompanionInventory", 10);
+            for (int i = 0; i < storedItems.size(); i++) {
+                CompoundTag itemTag = storedItems.getCompound(i);
+                int slot = itemTag.getByte("Slot") & 255;
+                if (slot < inventory.getContainerSize()) {
+                    inventory.setItem(slot, ItemStack.of(itemTag));
+                }
             }
         }
         // Owner UUID is a cache for immediate client synchronization only.
