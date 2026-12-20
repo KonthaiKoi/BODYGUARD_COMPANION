@@ -8,15 +8,24 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.Container;
 
+/** Inventory menu with live equipment slots backed directly by the Companion entity. */
 public final class CompanionMenu extends AbstractContainerMenu {
+    private static final int EQUIPMENT_START = 0;
+    private static final int EQUIPMENT_END = 6;
+    private static final int STORAGE_START = 6;
+    private static final int STORAGE_END = 33;
+    private static final int PLAYER_START = 33;
+    private static final int PLAYER_END = 69;
+
     private final BodyguardEntity companion;
 
     public CompanionMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
@@ -65,24 +74,65 @@ public final class CompanionMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack empty = ItemStack.EMPTY;
-        Slot slot = slots.get(index);
-        if (slot == null || !slot.hasItem()) return empty;
-        ItemStack source = slot.getItem();
-        ItemStack copy = source.copy();
+        if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+        Slot sourceSlot = slots.get(index);
+        if (sourceSlot == null || !sourceSlot.hasItem()) return ItemStack.EMPTY;
 
-        if (index >= 6 && index < 33) {
-            if (!moveItemStackTo(source, 33, 69, false)) return empty;
-        } else if (index >= 33) {
-            if (!moveItemStackTo(source, 6, 33, false)) return empty;
+        ItemStack source = sourceSlot.getItem();
+        ItemStack original = source.copy();
+        boolean moved = false;
+
+        if (index < EQUIPMENT_END) {
+            // Shift-clicking gear returns it to the player's inventory.
+            moved = moveItemStackTo(source, PLAYER_START, PLAYER_END, true);
+        } else if (index < STORAGE_END) {
+            // Shift-clicking Companion storage returns items to the player.
+            moved = moveItemStackTo(source, PLAYER_START, PLAYER_END, true);
         } else {
-            if (!moveItemStackTo(source, 6, 33, false)) return empty;
+            // Try a compatible equipment slot first, then place any remainder
+            // into the 27-slot Companion inventory.
+            int targetEquipment = findEquipmentSlot(source);
+            if (targetEquipment >= 0) {
+                Slot destination = slots.get(targetEquipment);
+                if (!destination.hasItem() && destination.mayPlace(source)) {
+                    ItemStack equipped = source.copy();
+                    equipped.setCount(1);
+                    destination.setByPlayer(equipped);
+                    source.shrink(1);
+                    moved = true;
+                }
+            }
+            if (!source.isEmpty()) {
+                moved |= moveItemStackTo(source, STORAGE_START, STORAGE_END, false);
+            }
         }
-        if (source.isEmpty()) slot.set(ItemStack.EMPTY);
-        else slot.setChanged();
-        if (source.getCount() == copy.getCount()) return empty;
-        slot.onTake(player, source);
-        return copy;
+
+        if (!moved || source.getCount() == original.getCount()) return ItemStack.EMPTY;
+        if (source.isEmpty()) sourceSlot.set(ItemStack.EMPTY);
+        else sourceSlot.setChanged();
+        sourceSlot.onTake(player, source);
+        return original;
+    }
+
+    private int findEquipmentSlot(ItemStack stack) {
+        if (stack.isEmpty()) return -1;
+
+        // Tools belong in the main hand; offensive weapon classes are not
+        // accepted by this companion work/equipment menu.
+        if (stack.getItem() instanceof DiggerItem) return 0;
+        if (stack.getItem() instanceof SwordItem || stack.getItem() instanceof ProjectileWeaponItem
+                || stack.getItem() instanceof TridentItem || stack.getItem() instanceof ShieldItem) return -1;
+
+        EquipmentSlot[] armorSlots = {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+        };
+        int[] menuSlots = {2, 3, 4, 5};
+        for (int i = 0; i < armorSlots.length; i++) {
+            if (!slots.get(menuSlots[i]).hasItem() && stack.canEquip(armorSlots[i], companion)) {
+                return menuSlots[i];
+            }
+        }
+        return -1;
     }
 
     private static final class EquipmentSlotView extends Slot {
@@ -98,19 +148,24 @@ public final class CompanionMenu extends AbstractContainerMenu {
         @Override public ItemStack getItem() { return entity.getItemBySlot(equipmentSlot); }
 
         @Override public void set(ItemStack stack) {
-            entity.setItemSlot(equipmentSlot, stack);
-            setChanged();
+            entity.setItemSlot(equipmentSlot, stack.isEmpty() ? ItemStack.EMPTY : stack.copy());
+            super.setChanged();
+        }
+
+        @Override public void setByPlayer(ItemStack stack) {
+            set(stack);
         }
 
         @Override public ItemStack remove(int amount) {
             ItemStack current = getItem();
             if (current.isEmpty()) return ItemStack.EMPTY;
+            int removedCount = Math.min(amount, current.getCount());
             ItemStack removed = current.copy();
-            removed.setCount(Math.min(amount, removed.getCount()));
+            removed.setCount(removedCount);
             ItemStack remaining = current.copy();
-            remaining.shrink(removed.getCount());
+            remaining.shrink(removedCount);
             entity.setItemSlot(equipmentSlot, remaining);
-            setChanged();
+            super.setChanged();
             return removed;
         }
 
@@ -118,8 +173,9 @@ public final class CompanionMenu extends AbstractContainerMenu {
             if (stack.isEmpty()) return false;
             if (stack.getItem() instanceof SwordItem || stack.getItem() instanceof ProjectileWeaponItem
                     || stack.getItem() instanceof TridentItem || stack.getItem() instanceof ShieldItem) return false;
-            return equipmentSlot == EquipmentSlot.MAINHAND || equipmentSlot == EquipmentSlot.OFFHAND
-                    || stack.canEquip(equipmentSlot, entity);
+            if (equipmentSlot == EquipmentSlot.MAINHAND) return stack.getItem() instanceof DiggerItem;
+            if (equipmentSlot == EquipmentSlot.OFFHAND) return false;
+            return stack.canEquip(equipmentSlot, entity);
         }
 
         @Override public int getMaxStackSize() { return 1; }

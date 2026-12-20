@@ -31,18 +31,24 @@ public final class OwnerFollowGoal extends Goal {
     @Override
     public boolean canUse() {
         owner = findOwner();
-        if (!isFollowingMode() || owner == null) return false;
-        return companion.distanceToSqr(owner) > startDistanceSqr();
+        if (owner == null) return false;
+        double distance = companion.distanceToSqr(owner);
+        return isFollowingMode()
+                ? distance > startDistanceSqr()
+                : distance > RECALL_DISTANCE_SQR;
     }
 
     @Override
     public boolean canContinueToUse() {
         Player resolvedTarget = findOwner();
         if (resolvedTarget == null || owner == null
-                || !resolvedTarget.getUUID().equals(owner.getUUID()) || !isFollowingMode()
+                || !resolvedTarget.getUUID().equals(owner.getUUID())
                 || !owner.isAlive() || owner.isSpectator()) return false;
-        // Do not stop merely because navigation temporarily has no path.
-        return companion.distanceToSqr(owner) > stopDistanceSqr();
+        // Work/stay/wander modes are respected locally, but the companion will
+        // still recover to its owner once it becomes separated by a long distance.
+        double distance = companion.distanceToSqr(owner);
+        return isFollowingMode() ? distance > stopDistanceSqr()
+                : distance > (RECALL_DISTANCE_SQR * 0.64D);
     }
 
     @Override

@@ -56,8 +56,8 @@ public class BodyguardEntity extends PathfinderMob {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
-        this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
-        this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
+        this.goalSelector.addGoal(2, new OwnerFollowGoal(this));
+        this.goalSelector.addGoal(3, new CompanionWorkGoal(this));
         this.goalSelector.addGoal(4, new CompanionPickupGoal(this));
         this.goalSelector.addGoal(5, new CompanionWanderGoal(this));
         // Natural idle gaze: when no higher-priority task controls movement/look,

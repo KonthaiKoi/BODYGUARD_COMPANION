@@ -58,30 +58,32 @@ public final class CompanionScreen extends Screen {
     private void buildWidgets() {
         clearWidgets();
         int left = width / 2 - 184;
-        int top = height / 2 - 112;
-        int tabWidth = 42;
+        int top = height / 2 - 130;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             final Tab selected = tabs[i];
+            int column = i % 4;
+            int row = i / 4;
             addRenderableWidget(Button.builder(
                     Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
                     button -> { tab = selected; buildWidgets(); })
-                    .bounds(left + i * 45, top + 34, tabWidth, 20).build());
+                    .bounds(left + 4 + column * 90, top + 34 + row * 22, 86, 20).build());
         }
 
+        int contentTop = top + 24;
         switch (tab) {
-            case OVERVIEW -> buildOverview(left, top);
-            case BEHAVIOR -> buildBehavior(left, top);
-            case WORK -> buildWork(left, top);
-            case EQUIPMENT -> buildEquipment(left, top);
-            case IDENTITY -> buildIdentity(left, top);
-            case APPEARANCE -> buildAppearance(left, top);
-            case SETTINGS -> buildSettings(left, top);
-            case OWNERSHIP -> buildOwnership(left, top);
+            case OVERVIEW -> buildOverview(left, contentTop);
+            case BEHAVIOR -> buildBehavior(left, contentTop);
+            case WORK -> buildWork(left, contentTop);
+            case EQUIPMENT -> buildEquipment(left, contentTop);
+            case IDENTITY -> buildIdentity(left, contentTop);
+            case APPEARANCE -> buildAppearance(left, contentTop);
+            case SETTINGS -> buildSettings(left, contentTop);
+            case OWNERSHIP -> buildOwnership(left, contentTop);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(width / 2 - 45, top + 188, 90, 20).build());
+                .bounds(width / 2 - 45, top + 232, 90, 20).build());
     }
 
     private void buildOverview(int left, int top) {
@@ -272,92 +274,92 @@ public final class CompanionScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         int left = width / 2 - 184;
-        int top = height / 2 - 112;
-        graphics.fill(left, top, left + 368, top + 220, 0xE8101420);
+        int top = height / 2 - 130;
+        graphics.fill(left, top, left + 368, top + 260, 0xE8101420);
         graphics.fill(left, top, left + 368, top + 27, 0xFF26364A);
         graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFFFFF);
         graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status",
                 isOwner() ? Component.translatable("bodyguard_companion.gui.owner") :
                         Component.translatable("bodyguard_companion.gui.read_only")),
-                left + 12, top + 62, 0xD0D8E0, false);
+                left + 12, top + 84, 0xD0D8E0, false);
 
         if (tab == Tab.OVERVIEW) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_name",
                     companion.getOwnerName().isBlank() ? "—" : companion.getOwnerName()),
-                    left + 12, top + 68, 0xD0D8E0, false);
+                    left + 12, top + 92, 0xD0D8E0, false);
             Component displayName = companion.getCustomName() == null
                     ? companion.getDisplayName() : companion.getCustomName();
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_value", displayName),
-                    left + 12, top + 82, 0xFFFFFF, false);
+                    left + 12, top + 106, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.entity_status",
                     companion.isAlive() ? Component.translatable("bodyguard_companion.gui.active") :
                             Component.translatable("bodyguard_companion.gui.unavailable")),
-                    left + 12, top + 98, 0xD0D8E0, false);
+                    left + 12, top + 122, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.mode_value",
                     Component.translatable("bodyguard_companion.mode."
                             + companion.getMode().name().toLowerCase(Locale.ROOT))),
-                    left + 12, top + 114, 0xD0D8E0, false);
+                    left + 12, top + 138, 0xD0D8E0, false);
             float maxHealth = Math.max(1.0F, companion.getMaxHealth());
             float health = Math.max(0.0F, Math.min(maxHealth, companion.getHealth()));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.health",
-                    (int) health, (int) maxHealth), left + 12, top + 130, 0xFFFFFF, false);
+                    (int) health, (int) maxHealth), left + 12, top + 154, 0xFFFFFF, false);
             int barWidth = 320;
             int filledWidth = Math.round(barWidth * (health / maxHealth));
-            graphics.fill(left + 12, top + 145, left + 12 + barWidth, top + 151, 0xFF4A2630);
+            graphics.fill(left + 12, top + 169, left + 12 + barWidth, top + 175, 0xFF4A2630);
             if (filledWidth > 0) {
-                graphics.fill(left + 12, top + 145, left + 12 + filledWidth, top + 151, 0xFF52B788);
+                graphics.fill(left + 12, top + 169, left + 12 + filledWidth, top + 175, 0xFF52B788);
             }
         } else if (tab == Tab.BEHAVIOR) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
-                    left + 12, top + 58, 0xD0D8E0, false);
+                    left + 12, top + 106, 0xD0D8E0, false);
         } else if (tab == Tab.WORK) {
             Component activeWork = Component.translatable("bodyguard_companion.work_order."
                     + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
-                    left + 12, top + 58, 0xFFFFFF, false);
+                    left + 12, top + 106, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.hint"),
-                    left + 12, top + 72, 0xD0D8E0, false);
+                    left + 12, top + 96, 0xD0D8E0, false);
         } else if (tab == Tab.EQUIPMENT) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.hint"),
-                    left + 12, top + 58, 0xD0D8E0, false);
-            drawEquipmentLine(graphics, left + 12, top + 70, "mainhand", EquipmentSlot.MAINHAND);
-            drawEquipmentLine(graphics, left + 170, top + 70, "offhand", EquipmentSlot.OFFHAND);
-            drawEquipmentLine(graphics, left + 12, top + 98, "head", EquipmentSlot.HEAD);
-            drawEquipmentLine(graphics, left + 170, top + 98, "chest", EquipmentSlot.CHEST);
-            drawEquipmentLine(graphics, left + 12, top + 126, "legs", EquipmentSlot.LEGS);
-            drawEquipmentLine(graphics, left + 170, top + 126, "feet", EquipmentSlot.FEET);
+                    left + 12, top + 106, 0xD0D8E0, false);
+            drawEquipmentLine(graphics, left + 12, top + 94, "mainhand", EquipmentSlot.MAINHAND);
+            drawEquipmentLine(graphics, left + 170, top + 94, "offhand", EquipmentSlot.OFFHAND);
+            drawEquipmentLine(graphics, left + 12, top + 122, "head", EquipmentSlot.HEAD);
+            drawEquipmentLine(graphics, left + 170, top + 122, "chest", EquipmentSlot.CHEST);
+            drawEquipmentLine(graphics, left + 12, top + 150, "legs", EquipmentSlot.LEGS);
+            drawEquipmentLine(graphics, left + 170, top + 150, "feet", EquipmentSlot.FEET);
         } else if (tab == Tab.IDENTITY) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
-                    left + 12, top + 72, 0xD0D8E0, false);
+                    left + 12, top + 96, 0xD0D8E0, false);
         } else if (tab == Tab.APPEARANCE) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
-                    left + 12, top + 72, 0xD0D8E0, false);
+                    left + 12, top + 96, 0xD0D8E0, false);
         } else if (tab == Tab.OWNERSHIP) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
-                    left + 12, top + 64, 0xFFFFFF, false);
+                    left + 12, top + 88, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_warning"),
-                    left + 12, top + 82, 0xD0D8E0, false);
+                    left + 12, top + 106, 0xD0D8E0, false);
             if (transferArmed) {
                 graphics.drawString(font, Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
-                        transferTargetDraft), left + 12, top + 162, 0xFFFFCC66, false);
+                        transferTargetDraft), left + 12, top + 186, 0xFFFFCC66, false);
             }
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
-                    companion.getFollowDistance()), left + 12, top + 58, 0xFFFFFF, false);
+                    companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.language_hint"),
-                    left + 12, top + 104, 0xFFFFFF, false);
+                    left + 12, top + 128, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ai_hint"),
-                    left + 12, top + 124, 0xD0D8E0, false);
+                    left + 12, top + 148, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.death_hint"),
-                    left + 12, top + 144, 0xFFFFFF, false);
+                    left + 12, top + 168, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.hiring_hint"),
-                    left + 12, top + 162, 0xD0D8E0, false);
+                    left + 12, top + 186, 0xD0D8E0, false);
         }
 
         if (!isOwner()) {
             graphics.drawCenteredString(font,
                     Component.translatable("bodyguard_companion.error.not_owner"),
-                    width / 2, top + 168, 0xFFFF7777);
+                    width / 2, top + 192, 0xFFFF7777);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
     }

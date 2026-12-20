@@ -52,6 +52,9 @@ public final class CompanionWorkGoal extends Goal {
     private int navigationCooldown;
     private int navigationFailures;
     private int cleanupTicks;
+    private BlockPos lastFailedTreeRoot;
+    private final Set<BlockPos> failedTargets = new HashSet<>();
+    private CompanionWorkOrder lastOrder = CompanionWorkOrder.NONE;
 
     public CompanionWorkGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -62,6 +65,11 @@ public final class CompanionWorkGoal extends Goal {
     public boolean canUse() {
         CompanionWorkOrder order = companion.getWorkOrder();
         if (order == CompanionWorkOrder.NONE || companion.level().isClientSide) return false;
+        if (order != lastOrder) {
+            failedTargets.clear();
+            lastFailedTreeRoot = null;
+            lastOrder = order;
+        }
         if (scanCooldown-- > 0) return false;
         scanCooldown = 12;
 
@@ -124,9 +132,22 @@ public final class CompanionWorkGoal extends Goal {
             return;
         }
         if (navigationCooldown-- <= 0 || companion.getNavigation().isDone()) {
-            companion.getNavigation().moveTo(
+            boolean pathStarted = companion.getNavigation().moveTo(
                     approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D, 1.0D);
             navigationCooldown = 10;
+            if (!pathStarted && companion.distanceToSqr(
+                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D) > 4.0D) {
+                navigationFailures++;
+            } else if (pathStarted) {
+                navigationFailures = 0;
+            }
+            if (navigationFailures >= 8) {
+                failedTargets.add(target.immutable());
+                target = null;
+                approach = null;
+                companion.getNavigation().stop();
+                return;
+            }
         }
         if (workCooldown > 0) {
             workCooldown--;
@@ -214,7 +235,8 @@ public final class CompanionWorkGoal extends Goal {
             if (companion.getNavigation().isDone()) navigationFailures++;
             else navigationFailures = 0;
             if (navigationFailures > 10) {
-                // Abandon an unreachable tree instead of standing in place forever.
+                // Abandon this tree and choose another instead of standing in place forever.
+                lastFailedTreeRoot = treeAnchor.immutable();
                 abortWoodcutting();
             }
             return;
@@ -227,6 +249,20 @@ public final class CompanionWorkGoal extends Goal {
         }
 
         BlockPos logPos = treeLogs.get(treeLogIndex);
+        double logDistance = companion.distanceToSqr(
+                logPos.getX() + 0.5D, logPos.getY() + 0.5D, logPos.getZ() + 0.5D);
+        if (logDistance > 36.0D) {
+            BlockPos alternateApproach = findApproach(logPos);
+            if (alternateApproach == null) {
+                treeLogIndex++;
+                return;
+            }
+            approach = alternateApproach;
+            companion.getNavigation().moveTo(
+                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D, 1.0D);
+            navigationCooldown = 10;
+            return;
+        }
         BlockState state = level.getBlockState(logPos);
         if (state.is(BlockTags.LOGS)) {
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(logPos);
@@ -280,6 +316,7 @@ public final class CompanionWorkGoal extends Goal {
                 origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockState state = companion.level().getBlockState(pos);
+            if (failedTargets.contains(pos.immutable())) continue;
             if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING
                     ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
             BlockPos candidateApproach = companion.getWorkOrder() == CompanionWorkOrder.PLANTING
@@ -307,7 +344,8 @@ public final class CompanionWorkGoal extends Goal {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockPos root = pos.immutable();
             BlockState state = companion.level().getBlockState(root);
-            if (!state.is(BlockTags.LOGS) || !isTreeRoot(root) || examinedLogs.contains(root)) continue;
+            if (!state.is(BlockTags.LOGS) || !isTreeRoot(root) || examinedLogs.contains(root)
+                    || root.equals(lastFailedTreeRoot)) continue;
 
             List<BlockPos> logs = collectConnectedLogs(root);
             examinedLogs.addAll(logs);
@@ -408,14 +446,18 @@ public final class CompanionWorkGoal extends Goal {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
         Level level = companion.level();
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            BlockPos candidate = blockPos.relative(direction);
-            if (!isStandablePosition(candidate)) continue;
+        for (int dy = -1; dy <= 1; dy++) {
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                BlockPos candidate = blockPos.relative(direction).offset(0, dy, 0);
+                if (!isStandablePosition(candidate)) continue;
+                var path = companion.getNavigation().createPath(candidate, 0);
+                if (path == null || !path.canReach()) continue;
             double distance = companion.distanceToSqr(
                     candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = candidate.immutable();
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = candidate.immutable();
+                }
             }
         }
         return best;
