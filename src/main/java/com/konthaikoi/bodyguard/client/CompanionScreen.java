@@ -261,7 +261,7 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 82, 0xD0D8E0, false);
             if (transferArmed) {
                 graphics.drawString(font, Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
-                        transferTargetDraft), left + 12, top + 140, 0xFFFFCC66, false);
+                        transferTargetDraft), left + 12, top + 162, 0xFFFFCC66, false);
             }
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
