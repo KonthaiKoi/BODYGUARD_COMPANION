@@ -33,6 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -291,7 +292,10 @@ public final class CompanionLifecycleService {
         if (level.isClientSide || entity.getCompanionId() == null) return;
         MinecraftServer server = level.getServer();
         CompanionJournal journal = JOURNALS.get(server);
-        if (journal == null || journal.isReadOnly()) return;
+        if (journal == null || journal.isReadOnly()) {
+            entity.dropCompanionLoadout();
+            return;
+        }
 
         CompanionSavedData data = CompanionSavedData.get(level);
         CompanionProfile previous = data.getProfile(entity.getCompanionId());
@@ -305,16 +309,27 @@ public final class CompanionLifecycleService {
         String deathDimension = level.dimension().location().toString();
         candidate.setLastLocation(deathDimension,
                 entity.getX(), entity.getY(), entity.getZ());
-        candidate.setLoadout(new net.minecraft.nbt.CompoundTag());
+        // Persist every inventory/equipment stack into the profile's lifecycle snapshot
+        // before the runtime entity is cleared. The replacement generation can restore it.
+        candidate.setLoadout(entity.saveLoadout());
         candidate.markDead(-1L);
         UUID operationId = UUID.randomUUID();
+        boolean prepared = false;
         try {
             append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            prepared = true;
             data.putProfile(candidate);
             append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
             data.putProfile(candidate);
-            entity.dropCompanionLoadout();
-            entity.spawnAtLocation(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
+            entity.clearCompanionLoadout();
+            ItemStack remains = new ItemStack(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
+            remains.getOrCreateTag().putUUID("CompanionId", candidate.getCompanionId());
+            remains.getOrCreateTag().putUUID("OwnerId", candidate.getOwnerId());
+            remains.getOrCreateTag().putLong("DeathGeneration", candidate.getEntityGeneration());
+            remains.getOrCreateTag().putString("DeathDimension", deathDimension);
+            remains.getOrCreateTag().putIntArray("DeathPosition",
+                    new int[] { deathPos.getX(), deathPos.getY(), deathPos.getZ() });
+            entity.spawnAtLocation(remains);
             level.sendParticles(ParticleTypes.CLOUD, entity.getX(), entity.getY() + 0.35D,
                     entity.getZ(), 20, 0.45D, 0.25D, 0.45D, 0.015D);
             level.sendParticles(ParticleTypes.SOUL, entity.getX(), entity.getY() + 0.45D,
@@ -331,6 +346,11 @@ public final class CompanionLifecycleService {
         } catch (IOException failure) {
             candidate.markError();
             data.putProfile(candidate);
+            if (!prepared) {
+                // No durable escrow intent exists, so drop the live loadout rather
+                // than allowing an unjournaled death to erase the inventory.
+                entity.dropCompanionLoadout();
+            }
             LOGGER.error("Companion death could not be durably recorded; automatic recreation was blocked.", failure);
         }
     }

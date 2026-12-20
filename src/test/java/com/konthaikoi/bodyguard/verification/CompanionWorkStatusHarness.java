@@ -78,7 +78,7 @@ public final class CompanionWorkStatusHarness {
         require(entity, "bestFood.shrink(1)", "consume one food item from Companion inventory");
 
         require(profile, "tag.putInt(\"WorkRadius\", workRadius)", "persistent work radius");
-        require(codec, "private static final int VERSION = 8", "versioned work radius and food policy snapshot");
+        require(codec, "private static final int VERSION = 9", "versioned work radius and food policy snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
         require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");

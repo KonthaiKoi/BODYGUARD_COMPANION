@@ -6,6 +6,7 @@ import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.data.CompanionRole;
+import net.minecraft.nbt.CompoundTag;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -33,6 +34,8 @@ public final class LifecycleSnapshotCodecHarness {
         foodPolicyPersistsAcrossNbtAndJournal(); count++;
         legacyVersionSixSnapshotDefaultsFoodPolicy(); count++;
         authorizedMembersPersistAcrossNbtAndJournal(); count++;
+        loadoutSurvivesProfileAndJournalSnapshot(); count++;
+        legacyVersionEightSnapshotDefaultsLoadout(); count++;
         legacyVersionSevenSnapshotDefaultsMembers(); count++;
         pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
@@ -332,6 +335,59 @@ public final class LifecycleSnapshotCodecHarness {
         check(decoded.authorizedMembers().isEmpty(), "version-7 snapshots must default to no authorized members");
     }
 
+    private static void legacyVersionEightSnapshotDefaultsLoadout() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeInt(0x4247434C);
+            output.writeInt(8);
+            writeUuid(output, UUID.randomUUID());
+            writeUuid(output, UUID.randomUUID());
+            output.writeBoolean(false);
+            output.writeLong(2L);
+            output.writeUTF(CompanionLifecycleState.ACTIVE.name());
+            output.writeUTF(CompanionMode.FOLLOW_OWNER.name());
+            output.writeBoolean(false);
+            output.writeUTF("minecraft:overworld");
+            output.writeDouble(10.0D);
+            output.writeDouble(70.0D);
+            output.writeDouble(-4.0D);
+            output.writeUTF(CompanionProfile.DEFAULT_DISPLAY_NAME);
+            output.writeBoolean(false);
+            output.writeInt(7);
+            output.writeInt(16);
+            output.writeUTF(CompanionWorkOrder.NONE.name());
+            output.writeUTF("");
+            output.writeUTF(CompanionFoodPolicy.AUTOMATIC.name());
+            output.writeInt(0); // no authorized members
+        }
+        var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
+        check(decoded.loadout().isEmpty(), "version-8 snapshots must default to an empty loadout");
+    }
+
+    private static void loadoutSurvivesProfileAndJournalSnapshot() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        CompoundTag loadout = new CompoundTag();
+        loadout.putString("TestItem", "minecraft:diamond_pickaxe");
+        loadout.putInt("Count", 1);
+        profile.setLoadout(loadout);
+
+        CompanionProfile nbtLoaded = CompanionProfile.load(profile.save());
+        check("minecraft:diamond_pickaxe".equals(nbtLoaded.getLoadout().getString("TestItem")),
+                "profile NBT must preserve the death escrow loadout");
+
+        LifecycleSnapshotCodec.Snapshot snapshot = nbtLoaded.toSnapshot();
+        byte[] encoded = LifecycleSnapshotCodec.encode(snapshot);
+        LifecycleSnapshotCodec.Snapshot decoded = LifecycleSnapshotCodec.decode(encoded);
+        check("minecraft:diamond_pickaxe".equals(decoded.loadout().getString("TestItem")),
+                "journal lifecycle snapshot must preserve loadout escrow");
+        CompoundTag exposed = decoded.loadout();
+        exposed.putString("TestItem", "minecraft:air");
+        check("minecraft:diamond_pickaxe".equals(decoded.loadout().getString("TestItem")),
+                "snapshot loadout accessor must return a defensive copy");
+    }
+
     private static void badMagicRejected() throws Exception {
         byte[] bytes = LifecycleSnapshotCodec.encode(sample());
         bytes[0] ^= 1;
@@ -352,7 +408,7 @@ public final class LifecycleSnapshotCodecHarness {
                 null, "minecraft:overworld", Double.NaN, 0, 0));
     }
     private static void oversizedPayloadRejected() throws Exception {
-        expectFailure(() -> LifecycleSnapshotCodec.decode(new byte[2049]));
+        expectFailure(() -> LifecycleSnapshotCodec.decode(new byte[900 * 1024 + 4097]));
     }
     private static void expectFailure(Checked action) throws Exception {
         try { action.run(); throw new AssertionError("Expected IOException"); }

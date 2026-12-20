@@ -385,6 +385,16 @@ public class BodyguardEntity extends PathfinderMob {
         }
     }
 
+    /** Clears all stored items without spawning drops; callers must already have a durable escrow copy. */
+    public void clearCompanionLoadout() {
+        inventory.clearContent();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.ARMOR) {
+                setItemSlot(slot, ItemStack.EMPTY);
+            }
+        }
+    }
+
     public void dropCompanionLoadout() {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);

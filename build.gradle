@@ -161,6 +161,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyCompanionDeathEscrow', JavaExec) {
+    group = 'verification'
+    description = 'Checks journaled loadout escrow before a Companion death clears runtime inventory.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionDeathEscrowHarness'
+}
+
 tasks.register('verifyCompanionInvitationPersistence', JavaExec) {
     group = 'verification'
     description = 'Checks pending role and ownership invitations survive NBT save/load and expire.'
@@ -269,4 +277,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifyCompanionRolePersistence')
     dependsOn tasks.named('verifyCompanionAccessControl')
     dependsOn tasks.named('verifyCompanionInvitationPersistence')
+    dependsOn tasks.named('verifyCompanionDeathEscrow')
 }

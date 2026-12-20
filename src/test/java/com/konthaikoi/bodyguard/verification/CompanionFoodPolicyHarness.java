@@ -39,7 +39,7 @@ public final class CompanionFoodPolicyHarness {
         require(screen, "send(\"food_policy\", companion.getFoodPolicy().next().name())",
                 "GUI cycles the policy through a server action");
         require(profile, "tag.putString(\"FoodPolicy\", foodPolicy.name())", "NBT persistence");
-        require(codec, "private static final int VERSION = 8", "versioned journal migration");
+        require(codec, "private static final int VERSION = 9", "versioned journal migration");
         require(codec, "if (version >= 7)", "legacy snapshot compatibility");
         require(en, "bodyguard_companion.food_policy.automatic", "English automatic label");
         require(th, "bodyguard_companion.food_policy.owner_only", "Thai owner-only label");
