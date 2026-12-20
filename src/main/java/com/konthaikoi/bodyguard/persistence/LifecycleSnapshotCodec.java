@@ -40,7 +40,6 @@ public final class LifecycleSnapshotCodec {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
                     dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null, 5);
         }
-    }
 
         /** Backward-compatible constructor for version-2 customization snapshots. */
         public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
@@ -50,6 +49,7 @@ public final class LifecycleSnapshotCodec {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
                     dimension, x, y, z, displayName, skinSourceId, 5);
         }
+    }
 
     private LifecycleSnapshotCodec() {}
 
