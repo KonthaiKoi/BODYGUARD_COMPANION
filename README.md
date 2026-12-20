@@ -16,6 +16,12 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
 - Keeps server-side profile, lifecycle journal, and snapshot state authoritative.
 
+## In-game management GUI
+
+Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Name, Skin, and Settings tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
+
+The current GUI can change behavior modes, follow an online player, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included.
+
 ## Commands
 
 /bodyguard summon
