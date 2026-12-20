@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -85,10 +86,11 @@ public final class CompanionWorkGoal extends Goal {
             Block.dropResources(state, level, target, blockEntity, companion, tool);
             level.destroyBlock(target, false, companion);
             collectNearbyDrops(target);
-            if (state.getBlock() instanceof CropBlock crop) {
-                ItemStack seed = seedForCrop(state);
-                if (!seed.isEmpty() && consumeOne(seed)) {
-                    level.setBlock(target, crop.defaultBlockState(), 3);
+            ItemStack replantingItem = seedForCrop(state);
+            if (!replantingItem.isEmpty() && consumeOne(replantingItem)) {
+                Block replantingBlock = cropForSeed(replantingItem);
+                if (replantingBlock != null) {
+                    level.setBlock(target, replantingBlock.defaultBlockState(), 3);
                 }
             }
             if (!tool.isEmpty() && tool.isDamageableItem()) {
@@ -135,18 +137,24 @@ public final class CompanionWorkGoal extends Goal {
     }
 
     private void plantCrop(Level level, BlockPos pos) {
-        if (!level.getBlockState(pos).isAir()
-                || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)) return;
+        if (!level.getBlockState(pos).isAir()) return;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack seed = companion.getInventory().getItem(slot);
             Block crop = cropForSeed(seed);
-            if (crop == null) continue;
+            if (crop == null || !hasSuitablePlantingSoil(pos, crop)) continue;
             if (level.setBlock(pos, crop.defaultBlockState(), 3)) {
                 seed.shrink(1);
                 companion.getInventory().setChanged();
             }
             return;
         }
+    }
+
+    private boolean hasSuitablePlantingSoil(BlockPos pos, Block crop) {
+        BlockState soil = companion.level().getBlockState(pos.below());
+        return crop == Blocks.NETHER_WART
+                ? soil.is(Blocks.SOUL_SAND)
+                : soil.is(Blocks.FARMLAND);
     }
 
     private ItemStack seedForCrop(BlockState state) {
@@ -156,6 +164,7 @@ public final class CompanionWorkGoal extends Goal {
         if (state.is(Blocks.BEETROOTS)) return new ItemStack(Items.BEETROOT_SEEDS);
         if (state.is(Blocks.MELON_STEM)) return new ItemStack(Items.MELON_SEEDS);
         if (state.is(Blocks.PUMPKIN_STEM)) return new ItemStack(Items.PUMPKIN_SEEDS);
+        if (state.is(Blocks.NETHER_WART)) return new ItemStack(Items.NETHER_WART);
         return ItemStack.EMPTY;
     }
 
@@ -167,17 +176,15 @@ public final class CompanionWorkGoal extends Goal {
         if (stack.is(Items.BEETROOT_SEEDS)) return Blocks.BEETROOTS;
         if (stack.is(Items.MELON_SEEDS)) return Blocks.MELON_STEM;
         if (stack.is(Items.PUMPKIN_SEEDS)) return Blocks.PUMPKIN_STEM;
+        if (stack.is(Items.NETHER_WART)) return Blocks.NETHER_WART;
         return null;
     }
 
     private boolean isPlantingTarget(BlockPos pos, BlockState state) {
-        return state.isAir() && companion.level().getBlockState(pos.below()).is(Blocks.FARMLAND)
-                && hasPlantableSeed();
-    }
-
-    private boolean hasPlantableSeed() {
+        if (!state.isAir()) return false;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
-            if (cropForSeed(companion.getInventory().getItem(slot)) != null) return true;
+            Block crop = cropForSeed(companion.getInventory().getItem(slot));
+            if (crop != null && hasSuitablePlantingSoil(pos, crop)) return true;
         }
         return false;
     }
@@ -204,7 +211,8 @@ public final class CompanionWorkGoal extends Goal {
                     || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
                     || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES))
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
-            case FARMING -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
+            case FARMING -> (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
+                    || (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) >= 3);
             case PLANTING -> state.isAir() && hasPlantableSeed();
             default -> false;
         };
