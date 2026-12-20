@@ -184,6 +184,63 @@ public final class CompanionLifecycleService {
         return companion;
     }
 
+    /**
+     * Stops FOLLOW_PLAYER assignments when their target logs out or changes dimension.
+     * The fallback is journaled before it is exposed to the runtime entity.
+     */
+    public static void onFollowTargetUnavailable(ServerPlayer unavailable) {
+        if (unavailable == null || unavailable.getServer() == null) return;
+        MinecraftServer server = unavailable.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        List<CompanionProfile> profiles = new ArrayList<>(data.getProfiles());
+        for (CompanionProfile previous : profiles) {
+            if (previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                    || previous.getMode() != CompanionMode.FOLLOW_PLAYER
+                    || !unavailable.getUUID().equals(previous.getFollowTargetId())) continue;
+
+            CompanionProfile candidate = previous.copy();
+            candidate.setMode(CompanionMode.STAY_GUARD);
+            candidate.setFollowTargetId(null);
+            UUID operationId = UUID.randomUUID();
+            boolean prepared = false;
+            try {
+                append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+                prepared = true;
+                data.putProfile(candidate);
+
+                BodyguardEntity entity = findLoadedEntity(server, candidate.getActiveEntityId());
+                if (entity != null && entity.getEntityGeneration() == candidate.getEntityGeneration()
+                        && candidate.getCompanionId().equals(entity.getCompanionId())) {
+                    bindRuntimeState(entity, candidate);
+                }
+
+                append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+                data.putProfile(candidate);
+                writeSnapshotIfSafe(server, journal, data);
+
+                ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
+                if (owner != null) {
+                    owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                            "bodyguard_companion.follow.target_unavailable"));
+                }
+            } catch (IOException failure) {
+                if (prepared) {
+                    candidate.markError();
+                    data.putProfile(candidate);
+                    BodyguardEntity entity = findLoadedEntity(server, candidate.getActiveEntityId());
+                    if (entity != null) {
+                        entity.setMode(CompanionMode.STAY_GUARD);
+                        entity.setFollowTargetId(null);
+                    }
+                }
+                LOGGER.error("Could not safely fall back a Companion whose follow target became unavailable.", failure);
+            }
+        }
+    }
+
     public static void parkForOwner(ServerPlayer owner) {
         MinecraftServer server = owner.getServer();
         if (server == null) return;
@@ -689,6 +746,30 @@ public final class CompanionLifecycleService {
         entity.setPickupItemId(profile.getPickupItemId());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
         entity.setCustomNameVisible(true);
+    }
+
+    /**
+     * Uses the same full-volume, loaded-chunk-only resolver for follow recovery.
+     * A failed search restores the Companion's original position.
+     */
+    public static boolean trySafeRecall(ServerPlayer destination, BodyguardEntity companion) {
+        if (destination == null || companion == null || destination.getServer() == null
+                || !destination.isAlive() || destination.isSpectator()
+                || destination.serverLevel() != companion.level()
+                || companion.level().isClientSide) return false;
+
+        double oldX = companion.getX();
+        double oldY = companion.getY();
+        double oldZ = companion.getZ();
+        float oldYaw = companion.getYRot();
+        float oldPitch = companion.getXRot();
+        BlockPos safePosition = findSafeSpawn(destination.serverLevel(), destination, companion);
+        if (safePosition == null) {
+            companion.moveTo(oldX, oldY, oldZ, oldYaw, oldPitch);
+            return false;
+        }
+        companion.getNavigation().stop();
+        return true;
     }
 
     private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate) {
