@@ -5,6 +5,9 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -12,9 +15,13 @@ import net.minecraft.world.level.Level;
 
 /**
  * Runtime projection of a persistent Companion record. Only the stable
- * Companion UUID and entity generation are serialized here.
+ * Companion UUID and entity generation are serialized here. Skin source is
+ * synchronized at runtime from the authoritative server profile.
  */
 public class BodyguardEntity extends PathfinderMob {
+    private static final EntityDataAccessor<String> DATA_SKIN_SOURCE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+
     private UUID companionId;
     private UUID ownerId;
     private long entityGeneration;
@@ -29,6 +36,12 @@ public class BodyguardEntity extends PathfinderMob {
         // Autonomous target/attack goals are intentionally not registered.
     }
 
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(DATA_SKIN_SOURCE, "");
+    }
+
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
         this.companionId = companionId;
         this.ownerId = ownerId;
@@ -41,6 +54,17 @@ public class BodyguardEntity extends PathfinderMob {
     public long getEntityGeneration() { return entityGeneration; }
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
+
+    public UUID getSkinSourceId() {
+        String value = this.entityData.get(DATA_SKIN_SOURCE);
+        if (value == null || value.isBlank()) return null;
+        try { return UUID.fromString(value); }
+        catch (IllegalArgumentException ignored) { return null; }
+    }
+
+    public void setSkinSourceId(UUID skinSourceId) {
+        this.entityData.set(DATA_SKIN_SOURCE, skinSourceId == null ? "" : skinSourceId.toString());
+    }
 
     public void setFollowTargetId(UUID followTargetId) {
         this.followTargetId = followTargetId;
@@ -64,10 +88,11 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
-        // Mutable owner/behavior fields are restored from CompanionSavedData,
-        // never trusted from an entity NBT projection.
+        // Mutable owner/behavior/customization fields are restored from the
+        // authoritative server profile, never trusted from entity NBT.
         ownerId = null;
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
+        setSkinSourceId(null);
     }
 }
