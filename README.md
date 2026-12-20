@@ -44,6 +44,7 @@ The current GUI can change behavior modes, follow an online player, adjust follo
 /bodyguard work stone
 /bodyguard work ore
 /bodyguard work farm
+/bodyguard work plant
 /bodyguard work stop
 /bodyguard rename <name>
 /bodyguard rename reset
