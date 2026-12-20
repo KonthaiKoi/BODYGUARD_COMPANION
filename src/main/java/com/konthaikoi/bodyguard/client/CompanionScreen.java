@@ -518,6 +518,7 @@ public final class CompanionScreen extends Screen {
         localSkinInput = null;
         biomeSearchInput = null;
         structureSearchInput = null;
+        itemSearchInput = null;
         super.removed();
     }
 
