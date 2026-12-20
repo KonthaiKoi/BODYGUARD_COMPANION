@@ -59,4 +59,4 @@ Autonomous attack and target-selection behavior is intentionally disabled. This 
 
 The production journal and snapshot store are currently integrated with a limited lifecycle path. Journal segments are retained; automated journal compaction and administrator resolution UI for ambiguous records are not yet implemented. File-channel force and atomic moves do not provide an absolute power-loss guarantee across Minecraft's separate world/entity files.
 
-See docs/ARCHITECTURE_V3_DRAFT.txt and the verification documents in docs/ for the remaining architecture and test requirements. This repository is separate from THE_LAST_TUTOR and BotChat Studio.
+See [docs/ARCHITECTURE_V3_DRAFT.txt](docs/ARCHITECTURE_V3_DRAFT.txt), [docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md](docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md), and the verification documents in docs/ for the remaining architecture and test requirements. This repository is separate from THE_LAST_TUTOR and BotChat Studio.
