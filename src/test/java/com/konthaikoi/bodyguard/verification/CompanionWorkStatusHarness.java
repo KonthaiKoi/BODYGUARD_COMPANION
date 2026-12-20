@@ -35,6 +35,10 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
+        String statusRender = "Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());";
+        if (screen.split(statusRender, -1).length - 1 < 2)
+            throw new AssertionError("Task status must be visible on both Overview and Work tabs.");
+
 
         for (String language : List.of("en_us.json", "th_th.json")) {
             String json = Files.readString(RESOURCE_ROOT.resolve(language), StandardCharsets.UTF_8);
