@@ -35,7 +35,6 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
-        String entity = read("com/konthaikoi/bodyguard/entity/BodyguardEntity.java");
         String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
         String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
         String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
