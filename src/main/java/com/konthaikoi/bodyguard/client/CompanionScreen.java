@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.client;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
@@ -445,6 +446,10 @@ public final class CompanionScreen extends Screen {
                     + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
                     left + 12, top + 96, 0xFFF3F6FA, false);
+            Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());
+            Component statusLine = Component.translatable("bodyguard_companion.gui.work.status", taskStatus);
+            graphics.drawString(font, font.split(statusLine, 336).get(0),
+                    left + 12, top + 216, 0xFFB8DCCF, false);
         } else if (tab == Tab.EQUIPMENT) {
             drawEquipmentLine(graphics, left + 12, top + 94, "mainhand", EquipmentSlot.MAINHAND);
             drawEquipmentLine(graphics, left + 170, top + 94, "offhand", EquipmentSlot.OFFHAND);
