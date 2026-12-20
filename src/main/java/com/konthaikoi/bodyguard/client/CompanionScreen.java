@@ -21,7 +21,8 @@ public final class CompanionScreen extends Screen {
     private EditBox nameInput;
     private EditBox playerInput;
     private String nameDraft = "";
-    private String playerDraft = "";
+    private String followPlayerDraft = "";
+    private String skinPlayerDraft = "";
 
     public CompanionScreen(BodyguardEntity companion) {
         super(Component.translatable("bodyguard_companion.gui.title"));
@@ -88,11 +89,11 @@ public final class CompanionScreen extends Screen {
         playerInput = new EditBox(font, left + 12, top + 145, 205, 20,
                 Component.translatable("bodyguard_companion.gui.player_name"));
         playerInput.setMaxLength(16);
-        playerInput.setValue(playerDraft);
+        playerInput.setValue(followPlayerDraft);
         playerInput.setHint(Component.translatable("bodyguard_companion.gui.player_name"));
         addRenderableWidget(playerInput);
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.follow_player"),
-                button -> { playerDraft = playerInput.getValue(); send("follow_player", playerDraft); })
+                button -> { followPlayerDraft = playerInput.getValue(); send("follow_player", followPlayerDraft); })
                 .bounds(left + 224, top + 145, 96, 20).build()).active = isOwner();
         playerInput.active = isOwner();
     }
@@ -128,12 +129,12 @@ public final class CompanionScreen extends Screen {
         playerInput = new EditBox(font, left + 12, top + 92, 210, 20,
                 Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.setMaxLength(16);
-        playerInput.setValue(playerDraft);
+        playerInput.setValue(skinPlayerDraft);
         playerInput.setHint(Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.active = isOwner();
         addRenderableWidget(playerInput);
         Button apply = Button.builder(Component.translatable("bodyguard_companion.gui.apply_skin"),
-                button -> { playerDraft = playerInput.getValue(); send("skin_player", playerDraft); })
+                button -> { skinPlayerDraft = playerInput.getValue(); send("skin_player", skinPlayerDraft); })
                 .bounds(left + 230, top + 92, 90, 20).build();
         apply.active = isOwner();
         addRenderableWidget(apply);
@@ -144,8 +145,9 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSettings(int left, int top) {
-        // Settings here deliberately explain client language and optional AI.
-        // Provider credentials are not stored or transmitted by this baseline.
+        // The server currently owns lifecycle and behavior settings. This page
+        // explains the real client-side language setting and the re-hire flow.
+        // AI provider credentials are intentionally not requested or transmitted.
     }
 
     @Override
@@ -184,6 +186,10 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 72, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ai_hint"),
                     left + 12, top + 100, 0xD0D8E0, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.death_hint"),
+                    left + 12, top + 128, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.hiring_hint"),
+                    left + 12, top + 146, 0xD0D8E0, false);
         }
 
         if (!isOwner()) {
