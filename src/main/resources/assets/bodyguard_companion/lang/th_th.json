@@ -117,5 +117,15 @@
   "bodyguard_companion.gui.owner_name": "เจ้าของ: %s",
   "bodyguard_companion.command.status.detailed": "บอดี้การ์ด: %s | โหมด: %s | งาน: %s",
   "bodyguard_companion.gui.work.equipment_hint": "คลิกขวาด้วยขวาน พลั่ว จอบ ดาบ หรือชุดเกราะเพื่อสวมใส่ให้บอดี้การ์ด",
-  "bodyguard_companion.equipment.equipped": "สวมใส่แล้ว: %s"
+  "bodyguard_companion.equipment.equipped": "สวมใส่แล้ว: %s",
+  "bodyguard_companion.gui.tab.equipment": "อุปกรณ์",
+  "bodyguard_companion.gui.equipment.hint": "แสดงอุปกรณ์ที่สวมอยู่ ไอเทมที่ถอดจะกลับเข้ากระเป๋าของคุณ",
+  "bodyguard_companion.gui.equipment.remove": "ถอด %s",
+  "bodyguard_companion.gui.equipment.item": "%s: %s",
+  "bodyguard_companion.gui.equipment.empty": "ว่าง",
+  "bodyguard_companion.gui.equipment.slot.mainhand": "มือหลัก",
+  "bodyguard_companion.gui.equipment.slot.head": "ศีรษะ",
+  "bodyguard_companion.gui.equipment.slot.chest": "ลำตัว",
+  "bodyguard_companion.gui.equipment.slot.legs": "ขา",
+  "bodyguard_companion.gui.equipment.slot.feet": "เท้า"
 }
