@@ -121,8 +121,9 @@ public final class CompanionScreen extends Screen {
         addWorkButton(left + 170, top + 78, "stone_mining");
         addWorkButton(left + 12, top + 106, "ore_mining");
         addWorkButton(left + 170, top + 106, "farming");
+        addWorkButton(left + 12, top + 134, "planting");
         Button stop = Button.builder(Component.translatable("bodyguard_companion.work_order.none"),
-                button -> send("work", "NONE")).bounds(left + 12, top + 138, 308, 20).build();
+                button -> send("work", "NONE")).bounds(left + 12, top + 160, 308, 20).build();
         stop.active = isOwner();
         addRenderableWidget(stop);
     }
