@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -28,6 +29,7 @@ import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.IPlantable;
 
 /**
  * Server-side companion work AI.
@@ -147,7 +149,7 @@ public final class CompanionWorkGoal extends Goal {
         }
         if (order == CompanionWorkOrder.PLANTING) {
             for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
-                if (cropForSeed(companion.getInventory().getItem(slot)) != null) return true;
+                if (isSupportedSeed(companion.getInventory().getItem(slot))) return true;
             }
             return false;
         }
@@ -682,9 +684,9 @@ public final class CompanionWorkGoal extends Goal {
         if (!level.getBlockState(pos).isAir()) return;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack seed = companion.getInventory().getItem(slot);
-            Block crop = cropForSeed(seed);
-            if (crop == null || !hasSuitablePlantingSoil(pos, crop)) continue;
-            if (level.setBlock(pos, crop.defaultBlockState(), 3)) {
+            BlockState plantingState = plantingStateForSeed(seed, pos);
+            if (plantingState == null) continue;
+            if (level.setBlock(pos, plantingState, 3)) {
                 seed.shrink(1);
                 companion.getInventory().setChanged();
             }
@@ -697,6 +699,37 @@ public final class CompanionWorkGoal extends Goal {
         return crop == Blocks.NETHER_WART
                 ? soil.is(Blocks.SOUL_SAND)
                 : soil.is(Blocks.FARMLAND);
+    }
+
+    /**
+     * Resolves vanilla seeds explicitly and Forge IPlantable BlockItems generically.
+     * The soil block gets the final say through Forge's canSustainPlant hook, so
+     * modded crops can use their own planting rules instead of being forced onto farmland.
+     */
+    private BlockState plantingStateForSeed(ItemStack seed, BlockPos pos) {
+        if (seed.isEmpty()) return null;
+        Block vanillaCrop = cropForSeed(seed);
+        if (vanillaCrop != null) {
+            return hasSuitablePlantingSoil(pos, vanillaCrop)
+                    ? vanillaCrop.defaultBlockState() : null;
+        }
+        if (!(seed.getItem() instanceof BlockItem blockItem)
+                || !(blockItem.getBlock() instanceof IPlantable plantable)) return null;
+
+        BlockState plantState = plantable.getPlant(companion.level(), pos);
+        if (plantState == null || plantState.isAir()) return null;
+        BlockPos soilPos = pos.below();
+        BlockState soil = companion.level().getBlockState(soilPos);
+        if (!soil.canSustainPlant(companion.level(), soilPos, Direction.UP, plantable)
+                || !plantState.canSurvive(companion.level(), pos)) return null;
+        return plantState;
+    }
+
+    private boolean isSupportedSeed(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (cropForSeed(stack) != null) return true;
+        return stack.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof IPlantable;
     }
 
     private ItemStack seedForCrop(BlockState state) {
@@ -725,8 +758,7 @@ public final class CompanionWorkGoal extends Goal {
     private boolean isPlantingTarget(BlockPos pos, BlockState state) {
         if (!state.isAir()) return false;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
-            Block crop = cropForSeed(companion.getInventory().getItem(slot));
-            if (crop != null && hasSuitablePlantingSoil(pos, crop)) return true;
+            if (plantingStateForSeed(companion.getInventory().getItem(slot), pos) != null) return true;
         }
         return false;
     }
