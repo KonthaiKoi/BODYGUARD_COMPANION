@@ -1072,9 +1072,16 @@ CI #100 completed successfully on both Windows and Ubuntu:
   artifact upload passed.
 - Windows Gradle check passed.
 
-The current BodyguardEntity source blob SHA is recorded in the follow-up
-verification matrix and Git history. The older source evidence manifest above
-remains a dated historical audit, not a claim about the latest main branch.
+Follow-up source blob identifiers:
+- src/main/java/com/konthaikoi/bodyguard/entity/BodyguardEntity.java —
+  49607d3fd45ebf8d11fa0238dc17e749731a847a
+- src/test/java/com/konthaikoi/bodyguard/verification/NonCombatBehaviorGateHarness.java —
+  c47875088c54d348ac863c78432b5a4485d9c460
+- .github/workflows/build.yml (after CI #101) —
+  256637230f6f4c019308b06d670a39049418b178
+
+The older source evidence manifest above remains a dated historical audit,
+not a claim about the latest main branch.
 
 No architecture signoff is granted by these tests. The production journal,
 authoritative CompanionRecord migration, lifecycle reconciliation, permissions,

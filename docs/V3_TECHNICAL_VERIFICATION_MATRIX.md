@@ -39,6 +39,8 @@
 
 | Cross-platform source-gate regression | CI #100 (commit `ed6e656eea57ae0861ecdc9080274707c8d75f23`) passed the five JavaExec verification tasks on Ubuntu and Windows, including a source-level scan of all production Java files for unreviewed target/attack goal registrations. | TEST-ONLY CI EVIDENCE CONFIRMED | This is a source-level regression guard, not a runtime AI test or proof of gameplay safety. It does not implement a TargetPolicy. |
 
+| Expanded all-source gate | CI #101 (commit `c045580d03e13e2b2506e75b31c19cd4fd3f7a46`) passed the five verification harnesses on Windows and Ubuntu. The gate scanned all 14 production Java files and found no autonomous attack/target goal registration. | TEST-ONLY CI EVIDENCE CONFIRMED | Static source checking is not runtime behavior proof. Dedicated-server startup on Windows is being added separately; current startup evidence remains Ubuntu-only until that job passes. |
+
 ## Forge 1.20.1 source snapshot review
 
 A source-level review was performed against the MinecraftForge/MinecraftForge `1.20.1` branch commit:

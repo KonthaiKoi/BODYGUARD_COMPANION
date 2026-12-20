@@ -113,3 +113,48 @@ jobs:
           gradle-version: '8.8'
       - name: Compile and run verification harnesses on Windows
         run: gradle check --no-daemon
+      - name: Forge dedicated server launch smoke test on Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "run" | Out-Null
+          Set-Content -Path "run/eula.txt" -Value "eula=true" -Encoding ascii
+          $stdout = Join-Path $PWD "server-smoke-windows.stdout.log"
+          $stderr = Join-Path $PWD "server-smoke-windows.stderr.log"
+          Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
+
+          $process = Start-Process -FilePath "cmd.exe" `
+            -ArgumentList "/c gradle runServer --no-daemon" `
+            -WorkingDirectory $PWD.Path -NoNewWindow -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          $deadline = (Get-Date).AddMinutes(4)
+          $ready = $false
+          try {
+            while ((Get-Date) -lt $deadline) {
+              $contents = ""
+              if (Test-Path $stdout) { $contents += Get-Content $stdout -Raw }
+              if (Test-Path $stderr) { $contents += Get-Content $stderr -Raw }
+              if ($contents.Contains("Done (")) {
+                $ready = $true
+                break
+              }
+              if ($process.HasExited) { break }
+              Start-Sleep -Seconds 2
+            }
+
+            if (-not $ready) {
+              if (Test-Path $stdout) { Get-Content $stdout }
+              if (Test-Path $stderr) { Get-Content $stderr }
+              throw "Forge Dedicated Server did not reach its ready marker on Windows."
+            }
+
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            Write-Host "Forge dedicated server reached its ready marker on Windows."
+          }
+          finally {
+            if (-not $process.HasExited) {
+              & "$env:SystemRoot\System32\taskkill.exe" /PID $process.Id /T /F | Out-Null
+              Wait-Process -Id $process.Id -Timeout 20 -ErrorAction SilentlyContinue
+            }
+          }

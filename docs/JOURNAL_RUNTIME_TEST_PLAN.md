@@ -268,6 +268,23 @@ scan, not a runtime behavior test. All persistence harnesses remain test-only;
 the production journal and Minecraft lifecycle integration are not implemented.
 No architecture signoff is implied.
 
+### CI #101 — full-source gate and bounded CI jobs
+
+CI run #101 for commit `c045580d03e13e2b2506e75b31c19cd4fd3f7a46`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50587176403
+
+Both Windows and Ubuntu passed all five verification tasks. The
+NonCombatBehaviorGateHarness scanned 14 production Java files and found no
+autonomous attack/target goal registration. Ubuntu also passed the dedicated
+server ready-marker smoke test and uploaded the mod artifact. Both CI jobs
+now have 15-minute job timeouts.
+
+The Windows job in this run performed the cross-platform file/JVM harness
+checks only. A separate Windows dedicated-server startup step has been added
+in the next workflow revision and will not be considered verified until its
+own CI result is successful.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.
