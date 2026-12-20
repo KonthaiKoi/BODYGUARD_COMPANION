@@ -25,6 +25,7 @@ public final class CompanionProfile {
     private UUID skinSourceId;
     private int followDistance = 5;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
+    private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
         if (companionId == null) throw new IllegalArgumentException("companionId is required");
@@ -56,6 +57,8 @@ public final class CompanionProfile {
     public UUID getSkinSourceId() { return skinSourceId; }
     public int getFollowDistance() { return followDistance; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public CompoundTag getLoadout() { return loadout.copy(); }
+    public void setLoadout(CompoundTag loadout) { this.loadout = loadout == null ? new CompoundTag() : loadout.copy(); }
     public void setWorkOrder(CompanionWorkOrder order) { this.workOrder = order == null ? CompanionWorkOrder.NONE : order; }
     public void setFollowDistance(int distance) {
         if (distance < 3 || distance > 12) throw new IllegalArgumentException("Follow distance must be 3..12");
@@ -184,6 +187,7 @@ public final class CompanionProfile {
         if (skinSourceId != null) tag.putUUID("SkinSourceId", skinSourceId);
         tag.putInt("FollowDistance", followDistance);
         tag.putString("WorkOrder", workOrder.name());
+        tag.put("Loadout", loadout.copy());
         return tag;
     }
 
@@ -218,6 +222,7 @@ public final class CompanionProfile {
         int savedFollowDistance = tag.contains("FollowDistance") ? tag.getInt("FollowDistance") : 5;
         profile.followDistance = Math.max(3, Math.min(12, savedFollowDistance));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
+        profile.loadout = tag.contains("Loadout", 10) ? tag.getCompound("Loadout").copy() : new CompoundTag();
         if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
     }
