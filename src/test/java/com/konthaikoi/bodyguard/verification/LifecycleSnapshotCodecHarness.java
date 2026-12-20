@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.verification;
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import java.io.IOException;
 import java.util.Arrays;
@@ -21,6 +22,7 @@ public final class LifecycleSnapshotCodecHarness {
         deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
+        workOrderPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
@@ -132,6 +134,19 @@ public final class LifecycleSnapshotCodecHarness {
             check(profile.getFollowDistance() == 5, "invalid setting must not mutate the profile");
         }
     }
+    private static void workOrderPersistsAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        profile.setWorkOrder(CompanionWorkOrder.ORE_MINING);
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getWorkOrder() == CompanionWorkOrder.ORE_MINING,
+                "work order must survive profile NBT save/load");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.workOrder() == CompanionWorkOrder.ORE_MINING,
+                "work order must survive lifecycle journal encoding");
+    }
+
     private static void badMagicRejected() throws Exception {
         byte[] bytes = LifecycleSnapshotCodec.encode(sample());
         bytes[0] ^= 1;
