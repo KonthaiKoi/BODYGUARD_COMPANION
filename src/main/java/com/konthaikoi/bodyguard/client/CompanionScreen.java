@@ -3,8 +3,6 @@ package com.konthaikoi.bodyguard.client;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
-import net.minecraft.network.chat.Component;
-import com.konthaikoi.bodyguard.client.LocalSkinManager;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
 import java.util.Locale;
