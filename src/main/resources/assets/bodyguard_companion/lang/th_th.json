@@ -92,5 +92,17 @@
   "bodyguard_companion.gui.mode_value": "พฤติกรรม: %s",
   "bodyguard_companion.gui.health": "พลังชีวิต: %s / %s",
   "bodyguard_companion.feed.full": "บอดี้การ์ดมีพลังชีวิตเต็มอยู่แล้ว",
-  "bodyguard_companion.feed.healed": "คุณฟื้นฟูพลังชีวิตให้บอดี้การ์ด %s หน่วย"
+  "bodyguard_companion.feed.healed": "คุณฟื้นฟูพลังชีวิตให้บอดี้การ์ด %s หน่วย",
+  "bodyguard_companion.gui.tab.ownership": "เจ้าของ",
+  "bodyguard_companion.gui.transfer_player": "ชื่อผู้เล่นที่ออนไลน์",
+  "bodyguard_companion.gui.transfer": "โอนสิทธิ์",
+  "bodyguard_companion.gui.confirm_transfer": "ยืนยัน",
+  "bodyguard_companion.gui.cancel": "ยกเลิก",
+  "bodyguard_companion.gui.ownership_hint": "โอนบอดี้การ์ดคนปัจจุบันให้ผู้เล่นที่ออนไลน์อยู่ในมิติเดียวกัน",
+  "bodyguard_companion.gui.ownership_warning": "ผู้รับต้องยังไม่มีบอดี้การ์ด และคุณจะได้รับบอดี้การ์ดคนใหม่",
+  "bodyguard_companion.gui.confirm_transfer_to": "ยืนยันการโอนให้ %s หรือไม่?",
+  "bodyguard_companion.ownership.transferred": "คุณโอนบอดี้การ์ดให้ %s แล้ว",
+  "bodyguard_companion.ownership.received": "%s โอนบอดี้การ์ดให้คุณแล้ว",
+  "bodyguard_companion.ownership.replacement_ready": "คุณได้รับบอดี้การ์ดส่วนตัวคนใหม่แล้ว",
+  "bodyguard_companion.ownership.replacement_pending": "ยังเรียกบอดี้การ์ดคนใหม่ไม่ได้ ระบบจะเรียกกลับมาเมื่อคุณเข้าเกมครั้งถัดไป"
 }
