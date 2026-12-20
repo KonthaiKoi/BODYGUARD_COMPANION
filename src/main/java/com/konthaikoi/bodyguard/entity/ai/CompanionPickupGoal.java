@@ -6,6 +6,9 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
@@ -18,6 +21,9 @@ public final class CompanionPickupGoal extends Goal {
     private int scanCooldown;
     private int navigationCooldown;
     private int failedPathChecks;
+    // Keep unreachable drops out of the next search so the companion does not
+    // spend its entire collection task retrying the same blocked item.
+    private final Set<UUID> unreachableItems = new HashSet<>();
 
     public CompanionPickupGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -26,8 +32,11 @@ public final class CompanionPickupGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (companion.level().isClientSide
-                || companion.getWorkOrder() != CompanionWorkOrder.COLLECT_ITEMS) return false;
+        if (companion.level().isClientSide) return false;
+        if (companion.getWorkOrder() != CompanionWorkOrder.COLLECT_ITEMS) {
+            unreachableItems.clear();
+            return false;
+        }
         if (scanCooldown > 0) {
             scanCooldown--;
             return false;
@@ -36,7 +45,8 @@ public final class CompanionPickupGoal extends Goal {
         target = findNearestItem();
         if (target == null) {
             companion.setWorkStatus(hasMatchingDropWithoutSpace()
-                    ? CompanionWorkStatus.INVENTORY_FULL : CompanionWorkStatus.NO_TARGET);
+                    ? CompanionWorkStatus.INVENTORY_FULL
+                    : hasUnreachableItem() ? CompanionWorkStatus.UNREACHABLE : CompanionWorkStatus.NO_TARGET);
             return false;
         }
         companion.setWorkStatus(CompanionWorkStatus.MOVING);
@@ -90,6 +100,7 @@ public final class CompanionPickupGoal extends Goal {
             if (companion.getNavigation().isDone()) failedPathChecks++;
             else failedPathChecks = 0;
             if (failedPathChecks >= 8) {
+                unreachableItems.add(target.getUUID());
                 target = null;
                 scanCooldown = 20;
                 companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
@@ -110,10 +121,19 @@ public final class CompanionPickupGoal extends Goal {
         List<ItemEntity> nearby = companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
                         && companion.acceptsPickupItem(item.getItem())
+                        && !unreachableItems.contains(item.getUUID())
                         && companion.getInventory().canAddItem(item.getItem()));
         return nearby.stream()
                 .min(Comparator.comparingDouble(item -> companion.distanceToSqr(item)))
                 .orElse(null);
+    }
+
+    private boolean hasUnreachableItem() {
+        AABB area = companion.getBoundingBox().inflate(SEARCH_RADIUS, 6.0D, SEARCH_RADIUS);
+        return !companion.level().getEntitiesOfClass(ItemEntity.class, area,
+                item -> item.isAlive() && !item.getItem().isEmpty()
+                        && companion.acceptsPickupItem(item.getItem())
+                        && unreachableItems.contains(item.getUUID())).isEmpty();
     }
 
     private boolean hasMatchingDropWithoutSpace() {
