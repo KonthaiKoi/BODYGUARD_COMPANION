@@ -231,11 +231,11 @@ public final class CompanionWorkGoal extends Goal {
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(logPos);
             companion.swing(InteractionHand.MAIN_HAND);
             level.levelEvent(2001, logPos, Block.getId(state));
-            Block.dropResources(state, level, logPos, blockEntity, companion, axe);
+            // Logs can be harvested by hand in vanilla.
+            Block.dropResources(state, level, logPos, blockEntity, companion, ItemStack.EMPTY);
             level.destroyBlock(logPos, false, companion);
-            damageTool(axe);
             collectTreeDrops();
-            workCooldown = 4 + companion.getRandom().nextInt(4);
+            workCooldown = 6 + companion.getRandom().nextInt(4);
         }
         treeLogIndex++;
     }
