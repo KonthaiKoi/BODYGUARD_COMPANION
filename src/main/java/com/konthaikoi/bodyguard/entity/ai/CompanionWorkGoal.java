@@ -157,6 +157,13 @@ public final class CompanionWorkGoal extends Goal {
             Block.dropResources(state, level, harvestedPos, blockEntity, companion, tool);
             level.destroyBlock(harvestedPos, false, companion);
             collectNearbyDrops(harvestedPos);
+            ItemStack replantingItem = seedForCrop(state);
+            if (!replantingItem.isEmpty() && consumeOne(replantingItem)) {
+                Block replantingBlock = cropForSeed(replantingItem);
+                if (replantingBlock != null) {
+                    level.setBlock(harvestedPos, replantingBlock.defaultBlockState(), 3);
+                }
+            }
             damageTool(tool);
             workCooldown = 8;
         }
