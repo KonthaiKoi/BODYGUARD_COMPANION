@@ -40,6 +40,12 @@ public final class CompanionWorkStatusHarness {
         String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
         String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
+        require(entity, "foodUseCooldown", "self-care cooldown");
+        require(entity, "candidate.getFoodProperties(this)", "item-sensitive food selection");
+        require(entity, "!food.getEffects().isEmpty()", "avoid consuming effect-bearing foods");
+        require(entity, "this.getHealth() <= this.getMaxHealth() * 0.55F", "low-health self-care threshold");
+        require(entity, "bestFood.shrink(1)", "consume one food item from Companion inventory");
+
         require(profile, "tag.putInt(\"WorkRadius\", workRadius)", "persistent work radius");
         require(codec, "private static final int VERSION = 6", "versioned work radius snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
