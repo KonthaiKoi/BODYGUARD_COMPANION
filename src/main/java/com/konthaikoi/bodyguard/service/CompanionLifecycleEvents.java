@@ -31,11 +31,11 @@ public final class CompanionLifecycleEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             BodyguardEntity companion = CompanionLifecycleService.ensureActiveForOwner(player);
             if (companion != null) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "Your Bodyguard Companion is ready."));
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.login.ready"));
             } else {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "Your Companion could not be restored. Check server status or ask an operator."));
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.login.failed"));
             }
         }
     }
