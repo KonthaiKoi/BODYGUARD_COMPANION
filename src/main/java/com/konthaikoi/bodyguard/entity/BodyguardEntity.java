@@ -19,6 +19,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
@@ -50,6 +53,10 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(3, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
         this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
+        // Natural idle gaze: when no higher-priority task controls movement/look,
+        // the Companion notices nearby players and occasionally looks around.
+        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
         // Only hostile mobs actively targeting the owner are eligible targets.
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
     }
