@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.network;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
@@ -126,8 +127,17 @@ public final class CompanionActionPacket {
                     }
                 }
                 case "talk" -> {
-                    int line = player.getRandom().nextInt(5) + 1;
-                    player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
+                    CompanionWorkStatus status = companion.getWorkStatus();
+                    if (status == CompanionWorkStatus.IDLE) {
+                        int line = player.getRandom().nextInt(5) + 1;
+                        player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
+                    } else {
+                        String statusKey = status.name().toLowerCase(Locale.ROOT);
+                        Component activeWork = Component.translatable("bodyguard_companion.work_order."
+                                + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
+                        player.sendSystemMessage(Component.translatable(
+                                "bodyguard_companion.dialogue.status." + statusKey, activeWork));
+                    }
                     success = true;
                 }
                 default -> player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
