@@ -4,6 +4,7 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.network.CompanionActionPacket;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
+import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -74,10 +75,10 @@ public final class CompanionScreen extends Screen {
 
     private void buildOverview(int left, int top) {
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.talk"),
-                button -> send("talk", "")).bounds(left + 12, top + 112, 150, 20).build()).active = isOwner();
+                button -> send("talk", "")).bounds(left + 12, top + 155, 150, 20).build()).active = isOwner();
         addRenderableWidget(Button.builder(Component.translatable("bodyguard_companion.gui.tab.behavior"),
                 button -> { tab = Tab.BEHAVIOR; buildWidgets(); })
-                .bounds(left + 170, top + 112, 150, 20).build()).active = isOwner();
+                .bounds(left + 170, top + 155, 150, 20).build()).active = isOwner();
     }
 
     private void buildBehavior(int left, int top) {
@@ -183,6 +184,20 @@ public final class CompanionScreen extends Screen {
                     companion.isAlive() ? Component.translatable("bodyguard_companion.gui.active") :
                             Component.translatable("bodyguard_companion.gui.unavailable")),
                     left + 12, top + 98, 0xD0D8E0, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.mode_value",
+                    Component.translatable("bodyguard_companion.mode."
+                            + companion.getMode().name().toLowerCase(Locale.ROOT))),
+                    left + 12, top + 114, 0xD0D8E0, false);
+            float maxHealth = Math.max(1.0F, companion.getMaxHealth());
+            float health = Math.max(0.0F, Math.min(maxHealth, companion.getHealth()));
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.health",
+                    (int) health, (int) maxHealth), left + 12, top + 130, 0xFFFFFF, false);
+            int barWidth = 320;
+            int filledWidth = Math.round(barWidth * (health / maxHealth));
+            graphics.fill(left + 12, top + 145, left + 12 + barWidth, top + 151, 0xFF4A2630);
+            if (filledWidth > 0) {
+                graphics.fill(left + 12, top + 145, left + 12 + filledWidth, top + 151, 0xFF52B788);
+            }
         } else if (tab == Tab.BEHAVIOR) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.behavior_hint"),
                     left + 12, top + 58, 0xD0D8E0, false);
