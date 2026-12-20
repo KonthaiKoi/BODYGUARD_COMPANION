@@ -31,6 +31,12 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "isMiningCandidate(order, state)", "nearby mining candidate validation");
         require(workGoal, "hasSuitableTool(state)", "tool availability across Companion inventory");
         require(workGoal, "equipBestToolFor(state)", "automatic matching utility tool selection");
+        require(workGoal, "plantingStateForSeed(seed, pos)", "planting state resolution for vanilla and modded seeds");
+        require(workGoal, "instanceof IPlantable plantable", "Forge-compatible modded plant support");
+        require(workGoal, "soil.canSustainPlant(companion.level(), soilPos, Direction.UP, plantable)",
+                "modded crop soil compatibility delegated to Forge");
+        require(workGoal, "isSupportedSeed(companion.getInventory().getItem(slot))",
+                "modded planting supply detection");
         require(workGoal, "candidate.getDestroySpeed(state)", "best matching tool selection");
         require(workGoal, "held.getDestroySpeed(state)", "compare inventory tools against the currently held tool");
         require(workGoal, "companion.getInventory().setItem(bestSlot, held)", "safe inventory/tool swap");
