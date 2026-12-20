@@ -6,5 +6,6 @@ public enum CompanionLifecycleState {
     ACTIVE,
     PARKING,
     PARKED,
+    DEAD,
     ERROR
 }
