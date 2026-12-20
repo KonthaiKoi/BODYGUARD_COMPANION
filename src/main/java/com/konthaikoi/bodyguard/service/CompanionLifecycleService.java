@@ -403,17 +403,26 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setFollowTargetForOwner(ServerPlayer owner, ServerPlayer target) {
-        CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
-        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
+        if (owner == null || target == null || owner == target
+                || owner.getServer() == null || owner.getServer() != target.getServer()
+                || !owner.isAlive() || owner.isSpectator()
+                || !target.isAlive() || target.isSpectator()
+                || owner.serverLevel() != target.serverLevel()) return false;
+
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
         profile.setFollowTargetId(target.getUUID());
         profile.setWorkOrder(CompanionWorkOrder.NONE);
         profile.setMode(CompanionMode.FOLLOW_PLAYER);
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
         data.putProfile(profile);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        BodyguardEntity entity = findLoadedEntity(server, profile.getActiveEntityId());
         if (entity != null) bindRuntimeState(entity, profile);
+        writeSnapshotIfSafe(server, journal, data);
         return true;
     }
 
