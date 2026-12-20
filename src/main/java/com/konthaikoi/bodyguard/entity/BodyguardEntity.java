@@ -21,6 +21,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Mob;
@@ -69,6 +71,7 @@ public class BodyguardEntity extends PathfinderMob {
     private CompanionWorkStatus workStatus = CompanionWorkStatus.IDLE;
     private final SimpleContainer inventory = new SimpleContainer(27);
     private int threatAlertCooldown;
+    private int foodUseCooldown;
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -92,6 +95,31 @@ public class BodyguardEntity extends PathfinderMob {
         // work or follow goal owns movement.
         if (this.tickCount % 8 == 0) {
             CompanionItemPickup.collectNearby(this, 2.75D);
+        }
+
+        // Self-care: use ordinary food from the Companion's own inventory when
+        // health is meaningfully low. This is a non-combat survival behavior.
+        if (foodUseCooldown > 0) foodUseCooldown--;
+        if (this.tickCount % 20 == 0 && foodUseCooldown <= 0
+                && this.getHealth() > 0.0F && this.getHealth() <= this.getMaxHealth() * 0.55F) {
+            ItemStack bestFood = ItemStack.EMPTY;
+            int bestNutrition = 0;
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                ItemStack candidate = inventory.getItem(slot);
+                if (candidate.isEmpty() || !candidate.getItem().isEdible()) continue;
+                FoodProperties food = candidate.getFoodProperties(this);
+                if (food == null || food.getNutrition() <= bestNutrition) continue;
+                bestFood = candidate;
+                bestNutrition = food.getNutrition();
+            }
+            if (!bestFood.isEmpty()) {
+                bestFood.shrink(1);
+                float restoredHealth = Math.min(this.getMaxHealth() - this.getHealth(),
+                        Math.max(1.0F, bestNutrition * 0.75F));
+                this.heal(restoredHealth);
+                this.playSound(SoundEvents.GENERIC_EAT, 0.8F, 0.9F + this.getRandom().nextFloat() * 0.2F);
+                foodUseCooldown = 100;
+            }
         }
 
         // Non-combat threat awareness: detect creatures already targeting the
