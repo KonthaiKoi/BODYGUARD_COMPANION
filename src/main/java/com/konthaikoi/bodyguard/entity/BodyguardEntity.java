@@ -104,13 +104,18 @@ public class BodyguardEntity extends PathfinderMob {
                 && this.getHealth() > 0.0F && this.getHealth() <= this.getMaxHealth() * 0.55F) {
             ItemStack bestFood = ItemStack.EMPTY;
             int bestNutrition = 0;
+            float bestSaturation = 0.0F;
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack candidate = inventory.getItem(slot);
                 if (candidate.isEmpty() || !candidate.getItem().isEdible()) continue;
                 FoodProperties food = candidate.getFoodProperties(this);
-                if (food == null || food.getNutrition() <= bestNutrition || !food.getEffects().isEmpty()) continue;
+                if (food == null || food.getNutrition() <= 0 || !food.getEffects().isEmpty()) continue;
+                float saturation = food.getSaturationModifier();
+                if (food.getNutrition() < bestNutrition
+                        || (food.getNutrition() == bestNutrition && saturation <= bestSaturation)) continue;
                 bestFood = candidate;
                 bestNutrition = food.getNutrition();
+                bestSaturation = saturation;
             }
             if (!bestFood.isEmpty()) {
                 bestFood.shrink(1);
