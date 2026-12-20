@@ -88,7 +88,9 @@ public final class CompanionActionPacket {
                         CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
                 case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
                 case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
-                case "collect_item" -> success = CompanionLifecycleService.setPickupItemForOwner(player, packet.value);
+                case "collect_item" -> success = packet.value.isBlank()
+                        ? CompanionLifecycleService.setWorkOrderForOwner(player, CompanionWorkOrder.COLLECT_ITEMS)
+                        : CompanionLifecycleService.setPickupItemForOwner(player, packet.value);
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
