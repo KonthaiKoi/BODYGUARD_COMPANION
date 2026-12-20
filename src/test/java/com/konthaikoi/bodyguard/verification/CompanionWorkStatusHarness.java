@@ -42,8 +42,10 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "companion.getInventory().setItem(bestSlot, held)", "safe inventory/tool swap");
 
         require(workGoal, "candidate.isCorrectToolForDrops(state)", "item-specific mining tool validation for inventory candidates");
-        require(workGoal, "isMiningCandidate(companion.getWorkOrder(), state)\n                    && hasSuitableTool(state)",
-                "mining target validation against every inventory slot, not only the held tool");
+        require(workGoal, "case STONE_MINING, ORE_MINING -> isMiningCandidate(companion.getWorkOrder(), state)",
+                "mining target validation for stone and ore orders");
+        require(workGoal, "&& hasSuitableTool(state)",
+                "mining target requires a suitable tool found in Companion inventory");
         require(workGoal, "heldToolUsable", "durability-aware held tool comparison");
         require(workGoal, "CompanionWorkStatus.UNREACHABLE", "unreachable target status");
         require(workGoal, "CompanionWorkStatus.INVENTORY_FULL", "work storage status");
