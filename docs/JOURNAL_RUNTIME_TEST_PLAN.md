@@ -93,17 +93,39 @@ Next required work after architecture signoff: implement the production journal 
 
 ### Stage C — Snapshot and compaction
 
-Test:
-- valid snapshot load and covered-sequence handling;
-- temporary snapshot write failure;
-- truncated temporary snapshot;
-- invalid checksum/schema;
-- atomic move unsupported;
-- replacement failure while preserving the previous snapshot;
-- crash before replacement, immediately after replacement, and before old-segment cleanup;
-- journal retention until the replacement snapshot is reopened and validated.
+**Latest verified test-only harness result: 10 scenarios passed.** CI run #92
+for commit `84e0ed9c9f58f9335fd3897ccdb00c5517814e43` reports
+`JournalSnapshotCompactionHarness: 10 scenarios passed.`, alongside the
+19 Stage A test groups, 8 Stage B model scenarios, successful Gradle build,
+Forge dedicated-server ready marker and artifact upload.
 
-**Pass:** at every interruption point at least one validated snapshot plus the required journal segments remain available; compaction never deletes the only recoverable copy.
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50563891199
+
+The temporary-file harness checks failures before temp write, partial temp
+write, truncated temp snapshot, invalid checksum, unsupported atomic move,
+replacement failure and simulated interruption before replacement; it also
+checks interruption after replacement but before cleanup, successful
+replacement/validation/cleanup ordering, and rejection of invalid/truncated
+snapshots. Each pre-replacement failure verifies that the old snapshot remains
+byte-identical and the journal remains present. The post-replacement
+interruption verifies that the new snapshot can be reopened and the journal
+is retained until validation.
+
+**Evidence boundary:** this is a test-only temporary-file simulation, not the
+production journal or Minecraft world save path. It does not kill a separate
+server process, test actual power-loss behavior, prove filesystem metadata
+durability, exercise production snapshot schemas, or cover Windows. Atomic
+move unsupported is verified as a fail-closed interruption; no fallback
+replacement strategy is claimed. Therefore Stage C production evidence remains
+pending, and the harness result alone does not complete Stage C.
+
+After architecture signoff, repeat the interruption matrix against the
+production snapshot/compaction implementation using disposable real save
+directories and controlled process-restart tests.
+
+**Pass:** at every interruption point at least one validated snapshot plus the
+required journal segments remain available; compaction never deletes the only
+recoverable copy.
 
 ### Stage D — Process restart and replay
 
@@ -168,7 +190,7 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 
 ## 7. Current gaps
 
-The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling.
+The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.
 
 The current CI Dedicated Server step proves only that Forge reaches its ready marker. It does not exercise journal recovery. These gaps must remain visible in the verification matrix until corresponding tests exist and pass.
 
