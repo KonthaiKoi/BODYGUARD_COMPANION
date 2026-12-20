@@ -1,12 +1,12 @@
 # Persistence Journal Runtime Verification Plan
 
-**Status:** Test plan only; not implementation authorization.  
+**Status:** Partially implemented. Production journal/snapshot storage and a limited lifecycle integration exist; remaining sections are acceptance criteria and are not proof of full persistence correctness.  
 **Target:** Minecraft 1.20.1 / Forge 47.4.5 / Java 17.  
 **Related:** `PERSISTENCE_JOURNAL_SPEC.md`, `V3_TECHNICAL_VERIFICATION_MATRIX.md`.
 
 ## 1. Purpose and boundaries
 
-This plan defines the evidence required before the mod-owned persistence journal can be considered ready for production implementation. The current `JournalFormatHarness` is a test-only reference harness. It is not the production journal and does not read or write Minecraft world data.
+This plan distinguishes production storage components from their reference harnesses and lists the remaining evidence required for broader lifecycle use. CompanionJournal and CompanionSnapshotStore now exist as production storage classes and have dedicated temporary-directory test harnesses. JournalFormatHarness, JournalFailureInjectionHarness, JournalSnapshotCompactionHarness and JournalProcessRestartHarness remain reference/test-only harnesses and do not exercise the complete production lifecycle.
 
 The first runtime-verification scope is deliberately limited to generic persistence and non-combat Companion records:
 - journal framing, checksums, sequence and operation identity;

@@ -1,8 +1,8 @@
 # Companion Persistence Journal Specification
 
-**Status:** Architecture specification for review; not implemented.  
+**Status:** Partially implemented for the 0.1.1 non-combat lifecycle baseline; ownership transfer, inventory escrow and death/drop transaction integrations remain unimplemented.  
 **Target:** Minecraft 1.20.1 / Forge 47.4.5 / Java 17.  
-**Related:** `docs/ARCHITECTURE_V3_DRAFT.txt`, `docs/V3_TECHNICAL_VERIFICATION_MATRIX.md`.
+**Related:** docs/ARCHITECTURE_V3_DRAFT.txt, docs/V3_TECHNICAL_VERIFICATION_MATRIX.md.
 
 ## 1. Purpose and authority
 

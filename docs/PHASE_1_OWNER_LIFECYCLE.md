@@ -1,40 +1,46 @@
 # Phase 1 — Owner identity and lifecycle foundation
 
-**Status:** Early implementation exists; full owner lifecycle is not complete.  
+**Status:** Partially implemented in the 0.1.1 early playable baseline.  
 **Target:** Minecraft 1.20.1 / Forge 47.4.5 / Java 17.
 
-## Included in the current code
+## Implemented
 
-- Companion entities persist a Companion ID, owner UUID and entity generation in entity NBT.
-- A server-side lifecycle service can create a Companion for a player.
-- The basic profile map is stored in Overworld SavedData.
-- The /bodyguard summon command provides a manual entry point.
-- A temporary vanilla humanoid renderer is registered on the client.
-- Same-dimension follow, stay, wander and passive mode values exist.
+- A persistent profile keyed by stable Companion UUID, separate from the Minecraft entity-instance UUID.
+- First eligible player login creates a Companion if the player has no profile.
+- Owner logout journals a park intent, retires the active entity projection, then journals the parked state.
+- Owner login restores/recreates one Companion projection when the profile is recoverable.
+- Owner dimension change recreates the projection in the destination dimension, retains the Companion UUID and advances the entity generation.
+- Safe spawn search checks only already-loaded nearby chunks, floor support, collision volume, fluid and selected hazard blocks. If no safe position is found, the operation does not insert an entity.
+- Entity-join reconciliation rejects stale generation, mismatched active entity, parked/error records and entities whose owner is offline.
+- Mutable owner and behavior state are restored from server-side profile data. Entity NBT stores only Companion UUID and entity generation.
+- Journal and snapshot files live under the active world save root. The journal records PREPARE/COMMIT phases; unresolved or ambiguous lifecycle operations are not blindly replayed into a second entity.
+- Modes: FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER and PASSIVE.
+- Server-authoritative commands for summon, mode changes and status.
+- Renderer registration is isolated to the client distribution.
 
-## Important limitations and ordering issue
+## Persistence behavior and limits
 
-- The current creation method adds the entity to the world **before** storing its profile. A crash between these actions can leave an entity without an authoritative profile. This is a known defect in the early implementation, not an accepted lifecycle guarantee.
-- The current entity NBT also duplicates mutable state (owner, mode and follow target). This conflicts with the V3 target architecture and requires a versioned migration plan before replacing the old keys.
-- The profile is not a complete CompanionRecord and is not protected by a production transaction journal.
-- Creation is manual. First-join auto-spawn, logout park, login restore, cross-dimension follow, offline-owner sweep, safe-spawn validation and duplicate-generation reconciliation are not implemented.
-- The current summon path places the entity at owner X + 1 block without a full collision, support, hazard or loaded-chunk safe-spawn search. It must not be treated as a safe-spawn implementation.
-- Entity-join reconciliation currently restores mode and follow-target fields only when a matching profile is found. It does not retire orphan entities, detect duplicate generations or reconcile offline owners.
-- Roles, invites, transfer, packets, GUI, inventory, death/drop transactions and recovery are not implemented.
-- Autonomous target/attack goals are disabled and must remain gated.
+- The mod-owned journal is authoritative for the current create/park/recreate operations. Each append writes the complete encoded record and calls FileChannel.force(true); this is a process/OS flush acknowledgment, not a universal hardware or power-loss guarantee.
+- The snapshot store writes and validates a staged snapshot, retains a previous snapshot, and uses atomic replacement where supported. Journal segments are deliberately retained; automatic segment pruning/compaction is not yet enabled.
+- Vanilla SavedData remains a profile snapshot/cache. The entity/chunk data and mod-owned journal are separate persistence files, so exactly-once recovery across all storage systems is not claimed.
+- A transaction that cannot be safely resolved is marked ERROR and automatic respawn is blocked. An operator-facing resolution UI/command is not yet available.
+- Older ownerless profile entries are retained as ERROR rather than assigned to an unrelated player.
 
 ## Validation
 
-- CI compiles and reobfuscates the mod JAR on Ubuntu.
-- CI runs seven test-only verification harnesses on Ubuntu and Windows.
-- CI launches a Forge Dedicated Server to its ready marker on both Ubuntu and Windows.
-- These checks do not replace an in-game Minecraft client test of entity rendering, commands, navigation and mode changes.
-- The journal harnesses are reference/test-only and do not exercise the current production profile/lifecycle code.
+CI run #955 for the 0.1.1 source revision passes:
+- Gradle verification tasks on Windows and Ubuntu.
+- Forge Dedicated Server ready-marker startup smoke test on Windows and Ubuntu.
+- Ubuntu reobfuscated JAR build and artifact upload.
 
-## Integration contract
+The verification tasks include production journal and snapshot storage harnesses, lifecycle payload codecs, reference parser/failure/restart harnesses, a non-combat behavior gate, exact-target Forge API probes and a dedicated-server classloading source gate.
 
-Call CompanionLifecycleService.createForOwner(ServerPlayer) only from a server-authoritative interaction or command. A null result means creation was not performed. Do not call it on the logical client.
+These checks do not replace an in-game Minecraft client test. Rendering, navigation and real player login/logout/dimension travel have not yet been covered by a full Forge GameTest suite.
 
-## Required replacement before expanding lifecycle
+## Remaining work
 
-After Architecture V3 receives explicit signoff, replace the current ordering with the specified journaled intent-first protocol: durable CREATE intent, safe loaded-chunk spawn validation, entity insertion with stable Companion UUID/generation, then durable commit and idempotent restart reconciliation. Do not treat current creation ordering as crash-safe.
+- Full lifecycle GameTests and controlled in-game testing across restarts.
+- Dedicated admin diagnostics and resolution for ERROR/ambiguous records.
+- Cross-dimension behavior polish and robust recovery for third-party teleport/event interactions.
+- Full GUI, roles, invites, transfer, inventory, equipment, food policies, death/recovery, personality, approved memory and optional AI chat remain future phases.
+- Autonomous attack/target selection remains disabled and outside this build's scope.
