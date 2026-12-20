@@ -108,7 +108,7 @@ public class BodyguardEntity extends PathfinderMob {
                 ItemStack candidate = inventory.getItem(slot);
                 if (candidate.isEmpty() || !candidate.getItem().isEdible()) continue;
                 FoodProperties food = candidate.getFoodProperties(this);
-                if (food == null || food.getNutrition() <= bestNutrition) continue;
+                if (food == null || food.getNutrition() <= bestNutrition || !food.getEffects().isEmpty()) continue;
                 bestFood = candidate;
                 bestNutrition = food.getNutrition();
             }
