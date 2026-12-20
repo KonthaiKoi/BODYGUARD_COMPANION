@@ -83,6 +83,8 @@ public final class CompanionActionPacket {
                 case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
                 case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
                 case "skin_reset" -> success = CompanionLifecycleService.resetSkinForOwner(player);
+                case "skin_owner" -> success =
+                        CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
