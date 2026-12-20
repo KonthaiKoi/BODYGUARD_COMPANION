@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -126,7 +127,9 @@ public final class CompanionWorkGoal extends Goal {
 
     private boolean hasRequiredSupplies(CompanionWorkOrder order) {
         if (order == CompanionWorkOrder.STONE_MINING || order == CompanionWorkOrder.ORE_MINING) {
-            return !companion.getMainHandItem().isEmpty();
+            // Vanilla pickaxes and common Forge-compatible modded pickaxes extend
+            // DiggerItem. A random held item must not be mistaken for mining gear.
+            return companion.getMainHandItem().getItem() instanceof DiggerItem;
         }
         if (order == CompanionWorkOrder.PLANTING) {
             for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
@@ -593,6 +596,7 @@ public final class CompanionWorkGoal extends Goal {
     }
 
     private void collectDropsIn(AABB area) {
+        boolean overflowed = false;
         for (ItemEntity itemEntity : companion.level().getEntitiesOfClass(ItemEntity.class, area)) {
             if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()) continue;
             ItemStack remaining = companion.getInventory().addItem(itemEntity.getItem().copy());
@@ -600,8 +604,13 @@ public final class CompanionWorkGoal extends Goal {
                 itemEntity.discard();
             } else {
                 itemEntity.setItem(remaining);
-                companion.setWorkStatus(CompanionWorkStatus.INVENTORY_FULL);
+                overflowed = true;
             }
+        }
+        if (overflowed) {
+            companion.setWorkStatus(CompanionWorkStatus.INVENTORY_FULL);
+        } else if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL) {
+            companion.setWorkStatus(CompanionWorkStatus.WORKING);
         }
     }
 
