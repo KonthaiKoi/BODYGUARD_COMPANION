@@ -1,0 +1,90 @@
+package com.konthaikoi.bodyguard.network;
+
+import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import java.util.Locale;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkEvent;
+
+/** A bounded, allow-listed request sent by the Companion management screen. */
+public final class CompanionActionPacket {
+    private final int entityId;
+    private final String action;
+    private final String value;
+
+    public CompanionActionPacket(int entityId, String action, String value) {
+        this.entityId = entityId;
+        this.action = action == null ? "" : action;
+        this.value = value == null ? "" : value;
+    }
+
+    public static void encode(CompanionActionPacket packet, FriendlyByteBuf buffer) {
+        buffer.writeVarInt(packet.entityId);
+        buffer.writeUtf(packet.action, 32);
+        buffer.writeUtf(packet.value, 64);
+    }
+
+    public static CompanionActionPacket decode(FriendlyByteBuf buffer) {
+        return new CompanionActionPacket(buffer.readVarInt(), buffer.readUtf(32), buffer.readUtf(64));
+    }
+
+    public static void handle(CompanionActionPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.getSender();
+            if (player == null) return;
+            if (!(player.level().getEntity(packet.entityId) instanceof BodyguardEntity companion)
+                    || !companion.isAlive()
+                    || companion.getOwnerId() == null
+                    || !player.getUUID().equals(companion.getOwnerId())
+                    || player.distanceToSqr(companion) > 64.0D) {
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_owner"));
+                return;
+            }
+
+            boolean success = false;
+            switch (packet.action) {
+                case "mode" -> {
+                    try {
+                        CompanionMode mode = CompanionMode.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = CompanionLifecycleService.setModeForOwner(player, mode);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
+                }
+                case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
+                case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
+                case "skin_reset" -> success = CompanionLifecycleService.resetSkinForOwner(player);
+                case "skin_player" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (source != null) success = CompanionLifecycleService.setSkinSourceForOwner(player, source.getUUID());
+                    }
+                }
+                case "follow_player" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (target != null) success = CompanionLifecycleService.setFollowTargetForOwner(player, target);
+                    }
+                }
+                case "talk" -> {
+                    int line = player.getRandom().nextInt(5) + 1;
+                    player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
+                    success = true;
+                }
+                default -> player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
+            }
+
+            if (!success) {
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
+            } else if (!"talk".equals(packet.action)) {
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
+            }
+        });
+        context.setPacketHandled(true);
+    }
+}
