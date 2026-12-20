@@ -52,6 +52,11 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
         require(pickupGoal, "unreachableItems.put(target.getUUID(), companion.level().getGameTime())", "timestamp blocked item entities");
         require(pickupGoal, "UNREACHABLE_RETRY_TICKS = 600L", "retry blocked drops after a temporary cooldown");
+        require(pickupGoal, "pruneExpiredUnreachableItems();", "prune pickup retry cache during scans");
+        require(pickupGoal, "unreachableItems.entrySet().removeIf(entry ->",
+                "remove expired cache entries even when their item entities have disappeared");
+        require(pickupGoal, "now - entry.getValue() >= UNREACHABLE_RETRY_TICKS",
+                "bound unreachable cache retention to the retry cooldown");
         require(pickupGoal, "isTemporarilyUnreachable(item.getUUID())", "expire blocked-item suppression during later scans");
         require(pickupGoal, "companion.level().getGameTime() - blockedAt >= UNREACHABLE_RETRY_TICKS",
                 "automatically retry a previously blocked drop after ten minutes");
