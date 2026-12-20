@@ -75,6 +75,10 @@ public final class CompanionWorkStatusHarness {
                 "expensive pathfinding limited to a bounded candidate shortlist");
         require(workGoal, "Do not create a navigation path for every matching block",
                 "block scan separated from navigation path checks");
+        require(workGoal, "// findTarget() already selected and validated the approach position.",
+                "reuse prevalidated work approach");
+        forbid(workGoal, "approach = order == CompanionWorkOrder.PLANTING ? target : findApproach(target);",
+                "avoid duplicate path creation after target selection");
         require(workGoal, "companion.getWorkRadius()", "dynamic task scan radius");
         require(screen, "send(\"work_radius\"", "GUI work radius action");
 
@@ -112,6 +116,10 @@ public final class CompanionWorkStatusHarness {
 
     private static String read(String relative) throws IOException {
         return Files.readString(JAVA_ROOT.resolve(relative), StandardCharsets.UTF_8);
+    }
+
+    private static void forbid(String source, String fragment, String label) {
+        if (source.contains(fragment)) throw new AssertionError("Unexpected " + label + ": " + fragment);
     }
 
     private static void require(String source, String fragment, String label) {
