@@ -90,5 +90,7 @@
   "bodyguard_companion.gui.follow_closer": "Follow closer",
   "bodyguard_companion.gui.follow_farther": "Follow farther",
   "bodyguard_companion.gui.mode_value": "Behavior: %s",
-  "bodyguard_companion.gui.health": "Health: %s / %s"
+  "bodyguard_companion.gui.health": "Health: %s / %s",
+  "bodyguard_companion.feed.full": "Your Bodyguard is already at full health.",
+  "bodyguard_companion.feed.healed": "You healed your Bodyguard for %s health."
 }
