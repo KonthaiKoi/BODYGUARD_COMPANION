@@ -33,6 +33,7 @@ public final class CompanionScreen extends Screen {
     private String itemSearchDraft = "";
     private String localSkinDraft = "";
     private Component skinStatus = Component.empty();
+    private Component searchStatus = Component.empty();
     private String nameDraft = "";
     private String followPlayerDraft = "";
     private String skinPlayerDraft = "";
@@ -51,6 +52,10 @@ public final class CompanionScreen extends Screen {
         // A missing client cache is not proof of non-ownership. The server validates
         // every action against the authoritative persistent profile.
         return player != null && (owner == null || owner.equals(player.getUUID()));
+    }
+
+    public void setSearchResult(Component message) {
+        searchStatus = message == null ? Component.empty() : message;
     }
 
     private void send(String action, String value) {
@@ -474,6 +479,9 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 140, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.item.label"),
                     left + 12, top + 180, 0xFFFFFF, false);
+            if (!searchStatus.getString().isBlank()) {
+                graphics.drawString(font, searchStatus, left + 12, top + 214, 0xFFB8DCCF, false);
+            }
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
@@ -512,6 +520,7 @@ public final class CompanionScreen extends Screen {
     @Override
     public void removed() {
         setFocused(null);
+        searchStatus = Component.empty();
         nameInput = null;
         playerInput = null;
         ownerInput = null;
