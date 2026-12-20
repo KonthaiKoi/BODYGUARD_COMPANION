@@ -146,10 +146,11 @@ public final class CompanionScreen extends Screen {
 
     private void buildEquipment(int left, int top) {
         addUnequipButton(left + 12, top + 82, "mainhand", EquipmentSlot.MAINHAND);
-        addUnequipButton(left + 170, top + 82, "head", EquipmentSlot.HEAD);
-        addUnequipButton(left + 12, top + 110, "chest", EquipmentSlot.CHEST);
-        addUnequipButton(left + 170, top + 110, "legs", EquipmentSlot.LEGS);
-        addUnequipButton(left + 12, top + 138, "feet", EquipmentSlot.FEET);
+        addUnequipButton(left + 170, top + 82, "offhand", EquipmentSlot.OFFHAND);
+        addUnequipButton(left + 12, top + 110, "head", EquipmentSlot.HEAD);
+        addUnequipButton(left + 170, top + 110, "chest", EquipmentSlot.CHEST);
+        addUnequipButton(left + 12, top + 138, "legs", EquipmentSlot.LEGS);
+        addUnequipButton(left + 170, top + 138, "feet", EquipmentSlot.FEET);
     }
 
     private void addUnequipButton(int x, int y, String slotName, EquipmentSlot slot) {
@@ -310,10 +311,11 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.equipment.hint"),
                     left + 12, top + 58, 0xD0D8E0, false);
             drawEquipmentLine(graphics, left + 12, top + 70, "mainhand", EquipmentSlot.MAINHAND);
-            drawEquipmentLine(graphics, left + 170, top + 70, "head", EquipmentSlot.HEAD);
-            drawEquipmentLine(graphics, left + 12, top + 98, "chest", EquipmentSlot.CHEST);
-            drawEquipmentLine(graphics, left + 170, top + 98, "legs", EquipmentSlot.LEGS);
-            drawEquipmentLine(graphics, left + 12, top + 126, "feet", EquipmentSlot.FEET);
+            drawEquipmentLine(graphics, left + 170, top + 70, "offhand", EquipmentSlot.OFFHAND);
+            drawEquipmentLine(graphics, left + 12, top + 98, "head", EquipmentSlot.HEAD);
+            drawEquipmentLine(graphics, left + 170, top + 98, "chest", EquipmentSlot.CHEST);
+            drawEquipmentLine(graphics, left + 12, top + 126, "legs", EquipmentSlot.LEGS);
+            drawEquipmentLine(graphics, left + 170, top + 126, "feet", EquipmentSlot.FEET);
         } else if (tab == Tab.IDENTITY) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
