@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.network;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.Locale;
@@ -54,6 +55,10 @@ public final class CompanionActionPacket {
                     } catch (IllegalArgumentException ignored) {
                         success = false;
                     }
+                }
+                case "work" -> {
+                    CompanionWorkOrder order = CompanionWorkOrder.fromId(packet.value);
+                    success = CompanionLifecycleService.setWorkOrderForOwner(player, order);
                 }
                 case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
                 case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
