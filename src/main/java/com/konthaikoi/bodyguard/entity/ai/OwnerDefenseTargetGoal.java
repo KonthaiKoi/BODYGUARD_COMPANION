@@ -35,8 +35,8 @@ public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Mo
             return false;
         }
 
+        if (monster.getTarget() == companion) return true;
         Player owner = level.getPlayerByUUID(companion.getOwnerId());
-        return owner != null && owner.isAlive()
-                && (monster.getTarget() == owner || monster.getTarget() == companion);
+        return owner != null && owner.isAlive() && monster.getTarget() == owner;
     }
 }
