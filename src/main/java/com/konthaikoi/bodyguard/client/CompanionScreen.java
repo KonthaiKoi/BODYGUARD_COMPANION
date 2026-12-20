@@ -274,6 +274,8 @@ public final class CompanionScreen extends Screen {
         } else if (tab == Tab.WORK) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.hint"),
                     left + 12, top + 58, 0xD0D8E0, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.equipment_hint"),
+                    left + 12, top + 72, 0xD0D8E0, false);
         } else if (tab == Tab.IDENTITY) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
