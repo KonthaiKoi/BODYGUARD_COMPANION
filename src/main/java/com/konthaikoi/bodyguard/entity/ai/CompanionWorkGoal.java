@@ -128,7 +128,6 @@ public final class CompanionWorkGoal extends Goal {
         if (order == CompanionWorkOrder.STONE_MINING || order == CompanionWorkOrder.ORE_MINING) {
             // Check actual nearby block harvest requirements instead of guessing
             // from the held item's class, so compatible modded tools still work.
-            ItemStack tool = companion.getMainHandItem();
             boolean matchingBlockFound = false;
             BlockPos origin = companion.blockPosition();
             int radius = companion.getWorkRadius();
@@ -140,7 +139,7 @@ public final class CompanionWorkGoal extends Goal {
                 BlockState state = companion.level().getBlockState(pos);
                 if (!isMiningCandidate(order, state)) continue;
                 matchingBlockFound = true;
-                if (!tool.isEmpty() && tool.isCorrectToolForDrops(state)) return true;
+                if (hasSuitableTool(state)) return true;
             }
             // No candidate means the worker has supplies but nothing to mine.
             // Candidates with no suitable tool mean the owner needs to equip one.
@@ -248,7 +247,7 @@ public final class CompanionWorkGoal extends Goal {
         if (isValidTarget(target, state)) {
             BlockPos harvestedPos = target;
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(harvestedPos);
-            ItemStack tool = companion.getMainHandItem();
+            ItemStack tool = equipBestToolFor(state);
             companion.swing(InteractionHand.MAIN_HAND);
             level.levelEvent(2001, harvestedPos, Block.getId(state));
             Block.dropResources(state, level, harvestedPos, blockEntity, companion, tool);
@@ -353,10 +352,11 @@ public final class CompanionWorkGoal extends Goal {
         BlockState state = level.getBlockState(logPos);
         if (state.is(BlockTags.LOGS)) {
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(logPos);
+            ItemStack tool = equipBestToolFor(state);
             companion.swing(InteractionHand.MAIN_HAND);
             level.levelEvent(2001, logPos, Block.getId(state));
-            // Logs can be harvested by hand in vanilla.
-            Block.dropResources(state, level, logPos, blockEntity, companion, ItemStack.EMPTY);
+            Block.dropResources(state, level, logPos, blockEntity, companion, tool);
+            damageTool(tool);
             level.destroyBlock(logPos, false, companion);
             collectTreeDrops();
             workCooldown = 6 + companion.getRandom().nextInt(4);
@@ -386,6 +386,45 @@ public final class CompanionWorkGoal extends Goal {
         treeLogIndex = 0;
         cleanupTicks = 0;
         navigationFailures = 0;
+    }
+
+    private boolean hasSuitableTool(BlockState state) {
+        ItemStack held = companion.getMainHandItem();
+        if (!held.isEmpty() && held.isCorrectToolForDrops(state)) return true;
+        for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
+            ItemStack candidate = companion.getInventory().getItem(slot);
+            if (!candidate.isEmpty() && candidate.isCorrectToolForDrops(state)
+                    && (!candidate.isDamageableItem()
+                    || candidate.getDamageValue() < candidate.getMaxDamage() - 1)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Selects the best matching utility tool from the Companion's own inventory.
+     * Items are swapped rather than copied, preserving every stack and its NBT.
+     */
+    private ItemStack equipBestToolFor(BlockState state) {
+        ItemStack held = companion.getMainHandItem();
+        if (!held.isEmpty() && held.isCorrectToolForDrops(state)) return held;
+        int bestSlot = -1;
+        float bestSpeed = 1.0F;
+        for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
+            ItemStack candidate = companion.getInventory().getItem(slot);
+            if (candidate.isEmpty() || !candidate.isCorrectToolForDrops(state)
+                    || (candidate.isDamageableItem()
+                    && candidate.getDamageValue() >= candidate.getMaxDamage() - 1)) continue;
+            float speed = candidate.getDestroySpeed(state);
+            if (speed > bestSpeed) {
+                bestSpeed = speed;
+                bestSlot = slot;
+            }
+        }
+        if (bestSlot < 0) return held;
+        ItemStack selected = companion.getInventory().getItem(bestSlot);
+        companion.getInventory().setItem(bestSlot, held);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, selected);
+        return selected;
     }
 
     private void damageTool(ItemStack tool) {
