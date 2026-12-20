@@ -78,5 +78,9 @@
   "bodyguard_companion.gui.language_hint": "Language follows Minecraft Options > Language (Thai / English).",
   "bodyguard_companion.gui.ai_hint": "AI is optional. Built-in behavior and dialogue work offline.",
   "bodyguard_companion.gui.saved": "Companion settings updated.",
-  "bodyguard_companion.death.awaiting_rehire": "Your bodyguard has died permanently. A replacement must be hired."
+  "bodyguard_companion.death.awaiting_rehire": "Your bodyguard has died permanently. A replacement must be hired.",
+  "item.bodyguard_companion.hiring_contract": "Bodyguard Hiring Contract",
+  "item.bodyguard_companion.bodyguard_remains": "Bodyguard Remains",
+  "bodyguard_companion.hiring_contract.not_needed": "You can only use a hiring contract after your bodyguard has died.",
+  "bodyguard_companion.hiring_contract.used": "A new bodyguard has been hired."
 }
