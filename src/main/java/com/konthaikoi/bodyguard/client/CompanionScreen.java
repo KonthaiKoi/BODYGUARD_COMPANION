@@ -421,7 +421,7 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.mode_value",
                     Component.translatable("bodyguard_companion.mode."
                             + companion.getMode().name().toLowerCase(Locale.ROOT))),
-                    left + 12, top + 166, 0xD0D8E0, false);
+                    left + 12, top + 138, 0xD0D8E0, false);
             float maxHealth = Math.max(1.0F, companion.getMaxHealth());
             float health = Math.max(0.0F, Math.min(maxHealth, companion.getHealth()));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.health",
