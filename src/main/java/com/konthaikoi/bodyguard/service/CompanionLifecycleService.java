@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -416,6 +418,34 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    /** Assigns a bounded pickup task for a specific registered item type. */
+    public static boolean setPickupItemForOwner(ServerPlayer owner, String rawItemId) {
+        if (owner == null || rawItemId == null || owner.getServer() == null) return false;
+        ResourceLocation itemId = ResourceLocation.tryParse(rawItemId.strip());
+        if (itemId == null
+                || owner.serverLevel().registryAccess().registryOrThrow(Registries.ITEM)
+                        .getOptional(itemId).isEmpty()) return false;
+
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+
+        profile.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
+        profile.setPickupItemId(itemId.toString());
+        profile.setMode(CompanionMode.STAY_GUARD);
+        data.putProfile(profile);
+
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) bindRuntimeState(entity, profile);
+
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+
+        owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.command.work.collect_item", itemId));
+        return true;
+    }
+
     public static CompanionWorkOrder getWorkOrderForOwner(ServerPlayer owner) {
         CompanionProfile profile = findProfileByOwner(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
         return profile == null ? null : profile.getWorkOrder();
@@ -635,6 +665,7 @@ public final class CompanionLifecycleService {
         entity.setSkinSourceId(profile.getSkinSourceId());
         entity.setFollowDistance(profile.getFollowDistance());
         entity.setWorkOrder(profile.getWorkOrder());
+        entity.setPickupItemId(profile.getPickupItemId());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
         entity.setCustomNameVisible(true);
     }
