@@ -50,10 +50,11 @@ public final class LifecycleSnapshotCodecHarness {
         UUID skinSource = UUID.randomUUID();
         var original = new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), 2, CompanionLifecycleState.ACTIVE, CompanionMode.FOLLOW_OWNER,
-                null, "minecraft:overworld", 1, 70, 1, "New's Guard", skinSource);
+                null, "minecraft:overworld", 1, 70, 1, "New's Guard", skinSource, 9);
         var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(original));
         check("New's Guard".equals(decoded.displayName()), "display name must survive journal encoding");
         check(skinSource.equals(decoded.skinSourceId()), "skin source UUID must survive journal encoding");
+        check(decoded.followDistance() == 9, "follow distance must survive journal encoding");
     }
     private static void profileNbtRoundTrip() {
         UUID owner = UUID.randomUUID();
@@ -61,9 +62,11 @@ public final class LifecycleSnapshotCodecHarness {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), owner);
         profile.setDisplayName("\u0E19\u0E34\u0E27's Bodyguard");
         profile.setSkinSourceId(skinSource);
+        profile.setFollowDistance(11);
         CompanionProfile loaded = CompanionProfile.load(profile.save());
         check("\u0E19\u0E34\u0E27's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
         check(skinSource.equals(loaded.getSkinSourceId()), "NBT save/load must retain selected skin source");
+        check(loaded.getFollowDistance() == 11, "NBT save/load must retain follow distance");
 
         var legacy = new net.minecraft.nbt.CompoundTag();
         legacy.putUUID("CompanionId", UUID.randomUUID());
