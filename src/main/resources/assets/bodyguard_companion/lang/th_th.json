@@ -159,12 +159,17 @@
   "bodyguard_companion.search.structure.not_found": "ไม่พบโครงสร้างที่ตรงกับแท็ก %s ในระยะค้นหา",
   "bodyguard_companion.search.structure.found": "พบโครงสร้างจากแท็ก %s ใกล้พิกัด X: %s, Y: %s, Z: %s",
   "bodyguard_companion.gui.tab.search": "ค้นหา",
-  "bodyguard_companion.gui.search.hint": "ค้นหาไบโอมและโครงสร้างใกล้ตำแหน่งของคุณ ผลลัพธ์เป็นพิกัด ไม่ได้บังคับโหลดชังก์",
+  "bodyguard_companion.gui.search.hint": "ค้นหาไบโอม/โครงสร้างใกล้คุณ หรือสั่งเก็บไอเทมที่ตกอยู่ใกล้บอดี้การ์ด",
   "bodyguard_companion.gui.search.biome.label": "ไบโอม (เช่น minecraft:cherry_grove)",
   "bodyguard_companion.gui.search.biome.placeholder": "รหัสไบโอม",
   "bodyguard_companion.gui.search.structure.label": "แท็กโครงสร้าง (เช่น minecraft:village)",
   "bodyguard_companion.gui.search.structure.placeholder": "รหัสแท็กโครงสร้าง",
   "bodyguard_companion.gui.search.find": "ค้นหา",
   "bodyguard_companion.command.skin.self.success": "คัดลอกสกินของคุณให้บอดี้การ์ดแล้ว",
-  "bodyguard_companion.local_skin.owner_applied": "กำลังใช้สกินของเจ้าของ"
+  "bodyguard_companion.local_skin.owner_applied": "กำลังใช้สกินของเจ้าของ",
+  "bodyguard_companion.gui.search.item.label": "ไอเทมที่ต้องการเก็บ (เช่น minecraft:diamond)",
+  "bodyguard_companion.gui.search.item.placeholder": "รหัสไอเทม เช่น minecraft:diamond",
+  "bodyguard_companion.gui.search.collect": "เริ่มเก็บไอเทม",
+  "bodyguard_companion.command.work.collect_item": "สั่งให้เก็บไอเทม %s แล้ว จะค้นหาของที่ตกอยู่ใกล้บอดี้การ์ด",
+  "bodyguard_companion.command.work.collect_item_failed": "ไม่สามารถตั้งค่างานเก็บไอเทม %s ได้ กรุณาตรวจรหัสไอเทมและสถานะบอดี้การ์ด"
 }
