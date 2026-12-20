@@ -107,7 +107,7 @@ public class BodyguardEntity extends PathfinderMob {
         }
         result.put("CompanionInventory", storedItems);
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.ARMOR) {
                 ItemStack stack = getItemBySlot(slot);
                 if (!stack.isEmpty()) result.put("Equipment_" + slot.name(), stack.save(new CompoundTag()));
             }
@@ -118,7 +118,7 @@ public class BodyguardEntity extends PathfinderMob {
     public void loadLoadout(CompoundTag loadout) {
         inventory.clearContent();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.ARMOR) {
                 setItemSlot(slot, ItemStack.EMPTY);
                 String key = "Equipment_" + slot.name();
                 if (loadout.contains(key, 10)) setItemSlot(slot, ItemStack.of(loadout.getCompound(key)));
@@ -139,7 +139,7 @@ public class BodyguardEntity extends PathfinderMob {
             inventory.setItem(slot, ItemStack.EMPTY);
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.ARMOR) {
                 ItemStack stack = getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     spawnAtLocation(stack.copy());
