@@ -81,6 +81,13 @@ public final class CompanionLifecycleService {
                     "bodyguard_companion.error.recovery_required"));
             return null;
         }
+        // Death is final for this Companion generation. Login must never silently
+        // recreate it; a future recovery item will explicitly authorize hiring a new one.
+        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.DEAD) {
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.death.awaiting_rehire"));
+            return null;
+        }
 
         BodyguardEntity active = profile == null ? null : findLoadedEntity(server, profile.getActiveEntityId());
         if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
@@ -208,6 +215,46 @@ public final class CompanionLifecycleService {
         }
     }
 
+    /**
+     * Retires a killed Companion permanently. The owner must explicitly hire a
+     * replacement; login and dimension changes cannot revive a DEAD profile.
+     */
+    public static void recordCompanionDeath(BodyguardEntity entity, ServerLevel level) {
+        if (level.isClientSide || entity.getCompanionId() == null) return;
+        MinecraftServer server = level.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+
+        CompanionSavedData data = CompanionSavedData.get(level);
+        CompanionProfile previous = data.getProfile(entity.getCompanionId());
+        if (previous == null
+                || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(previous.getActiveEntityId())
+                || previous.getEntityGeneration() != entity.getEntityGeneration()) return;
+
+        CompanionProfile candidate = previous.copy();
+        candidate.setLastLocation(level.dimension().location().toString(),
+                entity.getX(), entity.getY(), entity.getZ());
+        candidate.markDead(-1L);
+        UUID operationId = UUID.randomUUID();
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            data.putProfile(candidate);
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            data.putProfile(candidate);
+            writeSnapshotIfSafe(server, journal, data);
+            ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
+            if (owner != null) {
+                owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.death.awaiting_rehire"));
+            }
+        } catch (IOException failure) {
+            candidate.markError();
+            data.putProfile(candidate);
+            LOGGER.error("Companion death could not be durably recorded; automatic recreation was blocked.", failure);
+        }
+    }
+
     public static String getDisplayNameForOwner(ServerPlayer owner) {
         CompanionProfile profile = findProfileByOwner(
                 CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
@@ -293,6 +340,7 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = CompanionSavedData.get(level).getProfile(entity.getCompanionId());
         if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.PARKED
                 || profile.getLifecycleState() == CompanionLifecycleState.PARKING
+                || profile.getLifecycleState() == CompanionLifecycleState.DEAD
                 || profile.getLifecycleState() == CompanionLifecycleState.ERROR
                 || profile.getLifecycleState() == CompanionLifecycleState.CREATING
                    && !entity.getUUID().equals(profile.getActiveEntityId())
