@@ -6,6 +6,9 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Persistent server-side identity, behavior and lifecycle metadata for one Companion. */
 public final class CompanionProfile {
+    public static final String DEFAULT_DISPLAY_NAME = "Bodyguard";
+    public static final int MAX_DISPLAY_NAME_LENGTH = 32;
+
     private final UUID companionId;
     private UUID ownerId;
     private long entityGeneration;
@@ -18,6 +21,13 @@ public final class CompanionProfile {
     private double lastX;
     private double lastY;
     private double lastZ;
+    private String displayName = DEFAULT_DISPLAY_NAME;
+    private UUID skinSourceId;
+    private int followDistance = 5;
+    private int workRadius = 12;
+    private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
+    private String pickupItemId = "";
+    private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
         if (companionId == null) throw new IllegalArgumentException("companionId is required");
@@ -45,6 +55,50 @@ public final class CompanionProfile {
     public double getLastX() { return lastX; }
     public double getLastY() { return lastY; }
     public double getLastZ() { return lastZ; }
+    public String getDisplayName() { return displayName; }
+    public UUID getSkinSourceId() { return skinSourceId; }
+    public int getFollowDistance() { return followDistance; }
+    public int getWorkRadius() { return workRadius; }
+    public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public String getPickupItemId() { return pickupItemId; }
+    public CompoundTag getLoadout() { return loadout.copy(); }
+    public void setLoadout(CompoundTag loadout) { this.loadout = loadout == null ? new CompoundTag() : loadout.copy(); }
+    public void setWorkOrder(CompanionWorkOrder order) {
+        this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
+        if (this.workOrder != CompanionWorkOrder.COLLECT_ITEMS) pickupItemId = "";
+    }
+    public void setPickupItemId(String itemId) {
+        String value = itemId == null ? "" : itemId.strip();
+        if (value.length() > 256 || value.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("Invalid pickup item ID");
+        pickupItemId = value;
+    }
+    public void setFollowDistance(int distance) {
+        if (distance < 3 || distance > 12) throw new IllegalArgumentException("Follow distance must be 3..12");
+        this.followDistance = distance;
+    }
+    public void setWorkRadius(int radius) {
+        if (radius < 4 || radius > 16) throw new IllegalArgumentException("Work radius must be 4..16");
+        this.workRadius = radius;
+    }
+
+    public void setDisplayName(String displayName) {
+        String normalized = displayName == null ? "" : displayName.strip();
+        if (!isValidDisplayName(normalized)) throw new IllegalArgumentException("Invalid Companion display name");
+        this.displayName = normalized;
+    }
+
+    public static boolean isValidDisplayName(String name) {
+        if (name == null || name.isBlank() || name.codePointCount(0, name.length()) > MAX_DISPLAY_NAME_LENGTH) return false;
+        for (int offset = 0; offset < name.length();) {
+            int codePoint = name.codePointAt(offset);
+            if (Character.isISOControl(codePoint) || codePoint == 0x00A7) return false;
+            offset += Character.charCount(codePoint);
+        }
+        return true;
+    }
+
+    public void setSkinSourceId(UUID skinSourceId) { this.skinSourceId = skinSourceId; }
 
     public void setOwnerId(UUID ownerId) {
         if (ownerId == null) throw new IllegalArgumentException("ownerId");
@@ -91,7 +145,7 @@ public final class CompanionProfile {
     public void markDead(long reviveAtGameTime) {
         this.activeEntityId = null;
         this.reviveAtGameTime = reviveAtGameTime;
-        this.lifecycleState = CompanionLifecycleState.PARKED;
+        this.lifecycleState = CompanionLifecycleState.DEAD;
     }
 
     public CompanionProfile copy() { return load(save()); }
@@ -100,7 +154,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -116,6 +170,14 @@ public final class CompanionProfile {
         lastX = snapshot.x();
         lastY = snapshot.y();
         lastZ = snapshot.z();
+        // Customization belongs to the authoritative profile snapshot even
+        // when behavior restoration is intentionally skipped.
+        displayName = snapshot.displayName();
+        skinSourceId = snapshot.skinSourceId();
+        followDistance = snapshot.followDistance();
+        workRadius = snapshot.workRadius();
+        workOrder = snapshot.workOrder();
+        pickupItemId = snapshot.pickupItemId();
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
@@ -127,7 +189,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 2);
+        tag.putInt("SchemaVersion", 7);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -140,6 +202,13 @@ public final class CompanionProfile {
         tag.putDouble("LastX", lastX);
         tag.putDouble("LastY", lastY);
         tag.putDouble("LastZ", lastZ);
+        tag.putString("DisplayName", displayName);
+        if (skinSourceId != null) tag.putUUID("SkinSourceId", skinSourceId);
+        tag.putInt("FollowDistance", followDistance);
+        tag.putInt("WorkRadius", workRadius);
+        tag.putString("WorkOrder", workOrder.name());
+        tag.putString("PickupItemId", pickupItemId);
+        tag.put("Loadout", loadout.copy());
         return tag;
     }
 
@@ -168,6 +237,21 @@ public final class CompanionProfile {
             profile.lifecycleState = profile.activeEntityId == null
                     ? CompanionLifecycleState.PARKED : CompanionLifecycleState.ACTIVE;
         }
+        String savedName = tag.getString("DisplayName");
+        if (isValidDisplayName(savedName)) profile.displayName = savedName;
+        profile.skinSourceId = tag.hasUUID("SkinSourceId") ? tag.getUUID("SkinSourceId") : null;
+        int savedFollowDistance = tag.contains("FollowDistance") ? tag.getInt("FollowDistance") : 5;
+        profile.followDistance = Math.max(3, Math.min(12, savedFollowDistance));
+        int savedWorkRadius = tag.contains("WorkRadius") ? tag.getInt("WorkRadius") : 12;
+        profile.workRadius = Math.max(4, Math.min(16, savedWorkRadius));
+        profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
+        String savedPickupItemId = tag.getString("PickupItemId");
+        if (savedPickupItemId.length() <= 256
+                && savedPickupItemId.chars().noneMatch(Character::isISOControl)
+                && profile.workOrder == CompanionWorkOrder.COLLECT_ITEMS) {
+            profile.pickupItemId = savedPickupItemId;
+        }
+        profile.loadout = tag.contains("Loadout", 10) ? tag.getCompound("Loadout").copy() : new CompoundTag();
         if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
     }

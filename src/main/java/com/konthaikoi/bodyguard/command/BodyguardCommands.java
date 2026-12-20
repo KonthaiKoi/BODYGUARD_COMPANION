@@ -2,12 +2,15 @@ package com.konthaikoi.bodyguard.command;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import com.konthaikoi.bodyguard.service.CompanionSearchService;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -23,77 +26,225 @@ public final class BodyguardCommands {
                 Commands.literal("bodyguard")
                         .then(Commands.literal("summon")
                                 .executes(context -> {
-                                    var player = context.getSource().getPlayerOrException();
-                                    BodyguardEntity companion =
-                                            CompanionLifecycleService.createForOwner(player);
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    BodyguardEntity companion = CompanionLifecycleService.createForOwner(player);
                                     if (companion == null) {
-                                        context.getSource().sendFailure(Component.literal(
-                                                "You already have a companion profile, or it could not be created."));
+                                        context.getSource().sendFailure(Component.translatable(
+                                                "bodyguard_companion.command.summon.failed"));
                                         return 0;
                                     }
                                     context.getSource().sendSuccess(
-                                            () -> Component.literal("Your Bodyguard Companion has arrived."),
+                                            () -> Component.translatable("bodyguard_companion.command.summon.success"),
                                             false);
                                     return 1;
                                 }))
+                        .then(Commands.literal("come")
+                                .executes(context -> setMode(context.getSource(), CompanionMode.FOLLOW_OWNER)))
+                        .then(Commands.literal("guard")
+                                .executes(context -> setMode(context.getSource(), CompanionMode.STAY_GUARD)))
                         .then(Commands.literal("mode")
                                 .then(Commands.literal("follow")
-                                        .executes(context -> setMode(context.getSource(),
-                                                CompanionMode.FOLLOW_OWNER)))
+                                        .executes(context -> setMode(context.getSource(), CompanionMode.FOLLOW_OWNER)))
                                 .then(Commands.literal("follow_player")
                                         .then(Commands.argument("player", EntityArgument.player())
                                                 .executes(context -> setFollowTarget(
-                                                        context.getSource(),
-                                                        EntityArgument.getPlayer(context, "player")))))
+                                                        context.getSource(), EntityArgument.getPlayer(context, "player")))))
                                 .then(Commands.literal("stay")
-                                        .executes(context -> setMode(context.getSource(),
-                                                CompanionMode.STAY_GUARD)))
+                                        .executes(context -> setMode(context.getSource(), CompanionMode.STAY_GUARD)))
                                 .then(Commands.literal("wander")
-                                        .executes(context -> setMode(context.getSource(),
-                                                CompanionMode.WANDER)))
+                                        .executes(context -> setMode(context.getSource(), CompanionMode.WANDER)))
                                 .then(Commands.literal("passive")
-                                        .executes(context -> setMode(context.getSource(),
-                                                CompanionMode.PASSIVE))))
-                        .then(Commands.literal("status")
+                                        .executes(context -> setMode(context.getSource(), CompanionMode.PASSIVE))))
+                        .then(Commands.literal("rename")
+                                .then(Commands.literal("reset")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            if (!CompanionLifecycleService.resetDisplayNameForOwner(player)) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.command.rename.failed"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.command.rename.reset.success"), false);
+                                            return 1;
+                                        }))
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            String name = StringArgumentType.getString(context, "name");
+                                            if (!CompanionLifecycleService.setDisplayNameForOwner(player, name)) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.command.rename.invalid"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.command.rename.success", name.strip()), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("skin")
+                                .then(Commands.literal("self")
+                                        .executes(context -> {
+                                            ServerPlayer owner = context.getSource().getPlayerOrException();
+                                            if (!CompanionLifecycleService.setSkinSourceForOwner(owner, owner.getUUID())) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.command.skin.failed"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.command.skin.self.success"), false);
+                                            return 1;
+                                        }))
+                                .then(Commands.literal("reset")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            if (!CompanionLifecycleService.resetSkinForOwner(player)) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.command.skin.failed"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.command.skin.reset.success"), false);
+                                            return 1;
+                                        }))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(context -> {
+                                            ServerPlayer owner = context.getSource().getPlayerOrException();
+                                            ServerPlayer source = EntityArgument.getPlayer(context, "player");
+                                            if (!CompanionLifecycleService.setSkinSourceForOwner(owner, source.getUUID())) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.command.skin.failed"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.command.skin.success",
+                                                    source.getGameProfile().getName()), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("talk")
                                 .executes(context -> {
-                                    var player = context.getSource().getPlayerOrException();
-                                    CompanionMode mode = CompanionLifecycleService.getModeForOwner(player);
-                                    if (mode == null) {
-                                        context.getSource().sendFailure(Component.literal(
-                                                "You do not have a companion yet. Use /bodyguard summon."));
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    if (CompanionLifecycleService.getDisplayNameForOwner(player) == null) {
+                                        context.getSource().sendFailure(Component.translatable(
+                                                "bodyguard_companion.command.status.none"));
                                         return 0;
                                     }
-                                    String readable = mode.name();
-                                    context.getSource().sendSuccess(
-                                            () -> Component.literal("Bodyguard mode: " + readable), false);
+                                    int line = player.getRandom().nextInt(5) + 1;
+                                    player.sendSystemMessage(Component.translatable(
+                                            "bodyguard_companion.dialogue.line." + line));
+                                    return 1;
+                                }))
+                        .then(Commands.literal("language")
+                                .executes(context -> {
+                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                            "bodyguard_companion.command.language.info"), false);
+                                    return 1;
+                                }))
+                        .then(Commands.literal("ai")
+                                .then(Commands.literal("status")
+                                        .executes(context -> {
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.ai.not_configured"), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("work")
+                                .then(Commands.literal("stop")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.NONE)))
+                                .then(Commands.literal("wood")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.WOODCUTTING)))
+                                .then(Commands.literal("stone")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.STONE_MINING)))
+                                .then(Commands.literal("ore")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.ORE_MINING)))
+                                .then(Commands.literal("farm")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.FARMING)))
+                                .then(Commands.literal("plant")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.PLANTING)))
+                                .then(Commands.literal("collect")
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.COLLECT_ITEMS))
+                                        .then(Commands.argument("item", StringArgumentType.word())
+                                                .executes(context -> setPickupItemOrder(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "item"))))))
+                        .then(Commands.literal("find")
+                                .then(Commands.literal("biome")
+                                        .then(Commands.argument("biome", StringArgumentType.word())
+                                                .executes(context -> CompanionSearchService.findBiome(
+                                                        context.getSource().getPlayerOrException(),
+                                                        StringArgumentType.getString(context, "biome")) ? 1 : 0)))
+                                .then(Commands.literal("structure")
+                                        .then(Commands.argument("tag", StringArgumentType.word())
+                                                .executes(context -> CompanionSearchService.findStructure(
+                                                        context.getSource().getPlayerOrException(),
+                                                        StringArgumentType.getString(context, "tag")) ? 1 : 0))))
+                        .then(Commands.literal("status")
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    CompanionMode mode = CompanionLifecycleService.getModeForOwner(player);
+                                    String name = CompanionLifecycleService.getDisplayNameForOwner(player);
+                                    if (mode == null || name == null) {
+                                        context.getSource().sendFailure(Component.translatable(
+                                                "bodyguard_companion.command.status.none"));
+                                        return 0;
+                                    }
+                                    Component translatedMode = Component.translatable(
+                                            "bodyguard_companion.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+                                    CompanionWorkOrder workOrder = CompanionLifecycleService.getWorkOrderForOwner(player);
+                                    Component translatedWork = Component.translatable("bodyguard_companion.work_order."
+                                            + (workOrder == null ? "none" : workOrder.name().toLowerCase(java.util.Locale.ROOT)));
+                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                            "bodyguard_companion.command.status.detailed", name, translatedMode, translatedWork), false);
                                     return 1;
                                 })));
+    }
+
+    private static int setPickupItemOrder(net.minecraft.commands.CommandSourceStack source,
+                                           String itemId)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setPickupItemForOwner(player, itemId)) {
+            source.sendFailure(Component.translatable("bodyguard_companion.command.work.collect_item_failed", itemId));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int setWorkOrder(net.minecraft.commands.CommandSourceStack source,
+                                    CompanionWorkOrder order) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setWorkOrderForOwner(player, order)) {
+            source.sendFailure(Component.translatable("bodyguard_companion.command.work.failed"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("bodyguard_companion.command.work.success",
+                Component.translatable("bodyguard_companion.work_order." + order.name().toLowerCase(java.util.Locale.ROOT))), false);
+        return 1;
     }
 
     private static int setFollowTarget(net.minecraft.commands.CommandSourceStack source,
                                        ServerPlayer target) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer owner = source.getPlayerOrException();
         if (!CompanionLifecycleService.setFollowTargetForOwner(owner, target)) {
-            source.sendFailure(Component.literal(
-                    "You do not have a companion yet. Use /bodyguard summon."));
+            source.sendFailure(Component.translatable("bodyguard_companion.command.status.none"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(
-                "Bodyguard will follow " + target.getGameProfile().getName() + "."), false);
+        source.sendSuccess(() -> Component.translatable(
+                "bodyguard_companion.command.follow_target.success",
+                target.getGameProfile().getName()), false);
         return 1;
     }
 
     private static int setMode(net.minecraft.commands.CommandSourceStack source,
                                CompanionMode mode) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        var player = source.getPlayerOrException();
+        ServerPlayer player = source.getPlayerOrException();
         if (!CompanionLifecycleService.setModeForOwner(player, mode)) {
-            source.sendFailure(Component.literal(
-                    "You do not have a companion yet. Use /bodyguard summon."));
+            source.sendFailure(Component.translatable("bodyguard_companion.command.status.none"));
             return 0;
         }
 
-        String readable = mode.name();
-        source.sendSuccess(() -> Component.literal("Bodyguard mode changed to " + readable + "."), false);
+        source.sendSuccess(() -> Component.translatable(
+                "bodyguard_companion.command.mode.success",
+                Component.translatable("bodyguard_companion.mode."
+                        + mode.name().toLowerCase(java.util.Locale.ROOT))), false);
         return 1;
     }
 }

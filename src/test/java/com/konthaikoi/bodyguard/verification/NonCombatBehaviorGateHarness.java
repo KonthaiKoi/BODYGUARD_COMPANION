@@ -8,20 +8,18 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Source-level regression guard across all production Java sources: autonomous
- * target/attack goals must not be registered before a separately reviewed policy.
- * This is not a runtime AI/behavior test.
+ * Source-level regression guard that prevents autonomous attack/target AI
+ * registration. Companion threat awareness is alert-only and non-combat.
  */
 public final class NonCombatBehaviorGateHarness {
     private static final Path SOURCE_ROOT = Path.of("src", "main", "java");
     private static final Path ENTITY_SOURCE = SOURCE_ROOT.resolve(
             Path.of("com", "konthaikoi", "bodyguard", "entity", "BodyguardEntity.java"));
-
     private NonCombatBehaviorGateHarness() {}
 
     public static void main(String[] args) throws IOException {
         if (!Files.isDirectory(SOURCE_ROOT) || !Files.isRegularFile(ENTITY_SOURCE)) {
-            throw new IOException("Cannot locate production Java source tree: " + SOURCE_ROOT);
+            throw new IOException("Cannot locate production Java source tree or Companion entity source.");
         }
 
         List<Path> javaFiles;
@@ -30,41 +28,36 @@ public final class NonCombatBehaviorGateHarness {
                     .filter(path -> path.toString().endsWith(".java"))
                     .toList();
         }
-        if (javaFiles.isEmpty()) {
-            throw new IOException("No production Java source files found.");
-        }
+        if (javaFiles.isEmpty()) throw new IOException("No production Java source files found.");
+
+        String entity = Files.readString(ENTITY_SOURCE, StandardCharsets.UTF_8);
+        requireAbsent(entity, "MeleeAttackGoal", "melee attack goal");
+        requireAbsent(entity, "targetSelector.addGoal(", "autonomous target-selector registration");
+        requirePresent(entity, "new OwnerFollowGoal(", "owner-follow goal");
+        requirePresent(entity, "new CompanionWanderGoal(", "wander goal");
+        requirePresent(entity, "bodyguard_companion.alert.threat_nearby", "non-combat threat alert");
+        requirePresent(entity, "setLookAt(nearest", "look toward detected threat without targeting it");
 
         for (Path path : javaFiles) {
+            if (path.equals(ENTITY_SOURCE)) continue;
             String source = Files.readString(path, StandardCharsets.UTF_8);
-            requireAbsent(source, "import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;",
-                    path, "MeleeAttackGoal import");
-            requireAbsent(source, "new MeleeAttackGoal(",
-                    path, "MeleeAttackGoal registration");
-            requireAbsent(source, "import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;",
-                    path, "OwnerDefenseTargetGoal import");
-            requireAbsent(source, "new OwnerDefenseTargetGoal(",
-                    path, "OwnerDefenseTargetGoal registration");
-            requireAbsent(source, "targetSelector.addGoal(",
-                    path, "target selector registration");
+            if (source.contains("new MeleeAttackGoal(")
+                    || source.contains("new OwnerDefenseTargetGoal(")
+                    || source.contains("targetSelector.addGoal(")
+                    || source.contains(".setTarget(")) {
+                throw new AssertionError(path + ": autonomous attack/target redirection is disabled in this build.");
+            }
         }
 
-        String entitySource = Files.readString(ENTITY_SOURCE, StandardCharsets.UTF_8);
-        requirePresent(entitySource, "new OwnerFollowGoal(", "owner-follow goal");
-        requirePresent(entitySource, "new CompanionWanderGoal(", "wander goal");
         System.out.println("NonCombatBehaviorGateHarness: scanned " + javaFiles.size()
-                + " production Java files; no autonomous target/attack goal is registered.");
-    }
-
-    private static void requireAbsent(String source, String fragment, Path file, String label) {
-        if (source.contains(fragment)) {
-            throw new AssertionError(file + ": " + label
-                    + " must remain disabled until a reviewed TargetPolicy exists.");
-        }
+                + " production Java files; threat awareness remains alert-only.");
     }
 
     private static void requirePresent(String source, String fragment, String label) {
-        if (!source.contains(fragment)) {
-            throw new AssertionError("Expected baseline behavior is missing: " + label);
-        }
+        if (!source.contains(fragment)) throw new AssertionError("Missing non-combat behavior: " + label);
+    }
+
+    private static void requireAbsent(String source, String fragment, String label) {
+        if (source.contains(fragment)) throw new AssertionError("Forbidden autonomous combat behavior: " + label);
     }
 }

@@ -5,6 +5,7 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -31,11 +32,11 @@ public final class CompanionLifecycleEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             BodyguardEntity companion = CompanionLifecycleService.ensureActiveForOwner(player);
             if (companion != null) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "Your Bodyguard Companion is ready."));
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.login.ready"));
             } else {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "Your Companion could not be restored. Check server status or ask an operator."));
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.login.failed"));
             }
         }
     }
@@ -43,6 +44,7 @@ public final class CompanionLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.onFollowTargetUnavailable(player);
             CompanionLifecycleService.parkForOwner(player);
         }
     }
@@ -50,7 +52,16 @@ public final class CompanionLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.onFollowTargetUnavailable(player);
             CompanionLifecycleService.ensureActiveForOwner(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onCompanionDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity companion
+                && companion.level() instanceof ServerLevel level) {
+            CompanionLifecycleService.recordCompanionDeath(companion, level);
         }
     }
 

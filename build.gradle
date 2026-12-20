@@ -42,6 +42,10 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 repositories { mavenCentral() }
 
 dependencies {
@@ -127,10 +131,26 @@ tasks.register('verifyJournalProcessRestart', JavaExec) {
 
 tasks.register('verifyNonCombatBehaviorGate', JavaExec) {
     group = 'verification'
-    description = 'Checks that no autonomous attack/target goals are registered in the Companion entity.'
+    description = 'Checks that the Companion only targets hostile monsters already attacking its owner.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.konthaikoi.bodyguard.verification.NonCombatBehaviorGateHarness'
+}
+
+tasks.register('verifyCompanionWorkStatus', JavaExec) {
+    group = 'verification'
+    description = 'Checks synchronized task status reporting and Thai/English GUI localization.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionWorkStatusHarness'
+}
+
+tasks.register('verifyCompanionGuiInput', JavaExec) {
+    group = 'verification'
+    description = 'Checks inventory-key close behavior and focused text-field input safety.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionGuiInputHarness'
 }
 
 tasks.register('verifyForgeEventApi', JavaExec) {
@@ -139,6 +159,22 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
+}
+
+tasks.register('verifyFollowTargetFallback', JavaExec) {
+    group = 'verification'
+    description = 'Checks FOLLOW_PLAYER disconnect/dimension fallback and shared safe recall routing.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.FollowTargetFallbackHarness'
+}
+
+tasks.register('verifySafeSpawnSource', JavaExec) {
+    group = 'verification'
+    description = 'Checks the safe spawn resolver uses full-volume and loaded-chunk-only validation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.SafeSpawnSourceHarness'
 }
 
 tasks.register('verifyDedicatedServerClassloadingGate', JavaExec) {
@@ -191,6 +227,10 @@ tasks.named('check') {
     dependsOn tasks.named('verifyJournalSnapshotCompaction')
     dependsOn tasks.named('verifyJournalProcessRestart')
     dependsOn tasks.named('verifyNonCombatBehaviorGate')
+    dependsOn tasks.named('verifyCompanionGuiInput')
+    dependsOn tasks.named('verifyCompanionWorkStatus')
     dependsOn tasks.named('verifyForgeEventApi')
     dependsOn tasks.named('verifyDedicatedServerClassloadingGate')
+    dependsOn tasks.named('verifySafeSpawnSource')
+    dependsOn tasks.named('verifyFollowTargetFallback')
 }

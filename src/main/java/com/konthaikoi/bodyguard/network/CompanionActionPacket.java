@@ -1,0 +1,159 @@
+package com.konthaikoi.bodyguard.network;
+
+import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
+import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
+import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.menu.CompanionMenu;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import com.konthaikoi.bodyguard.service.CompanionSearchService;
+import java.util.Locale;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.network.NetworkEvent;
+
+/** A bounded, allow-listed request sent by the Companion management screen. */
+public final class CompanionActionPacket {
+    private final int entityId;
+    private final String action;
+    private final String value;
+
+    public CompanionActionPacket(int entityId, String action, String value) {
+        this.entityId = entityId;
+        this.action = action == null ? "" : action;
+        this.value = value == null ? "" : value;
+    }
+
+    public static void encode(CompanionActionPacket packet, FriendlyByteBuf buffer) {
+        buffer.writeVarInt(packet.entityId);
+        buffer.writeUtf(packet.action, 32);
+        buffer.writeUtf(packet.value, 128);
+    }
+
+    public static CompanionActionPacket decode(FriendlyByteBuf buffer) {
+        return new CompanionActionPacket(buffer.readVarInt(), buffer.readUtf(32), buffer.readUtf(128));
+    }
+
+    public static void handle(CompanionActionPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.getSender();
+            if (player == null) return;
+            if (!(player.level().getEntity(packet.entityId) instanceof BodyguardEntity companion)
+                    || !companion.isAlive()
+                    || !CompanionLifecycleService.isAuthoritativeOwner(player, companion)
+                    || player.distanceToSqr(companion) > 64.0D) {
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_owner"));
+                return;
+            }
+
+            boolean success = false;
+            switch (packet.action) {
+                case "open_inventory" -> {
+                    NetworkHooks.openScreen(player, new SimpleMenuProvider(
+                            (id, inventory, user) -> new CompanionMenu(id, inventory, companion),
+                            Component.translatable("bodyguard_companion.gui.inventory.title")),
+                            buffer -> buffer.writeVarInt(companion.getId()));
+                    success = true;
+                }
+                case "mode" -> {
+                    try {
+                        CompanionMode mode = CompanionMode.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = CompanionLifecycleService.setModeForOwner(player, mode);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
+                }
+                case "work" -> {
+                    CompanionWorkOrder order = CompanionWorkOrder.fromId(packet.value);
+                    success = CompanionLifecycleService.setWorkOrderForOwner(player, order);
+                }
+                case "unequip" -> {
+                    try {
+                        EquipmentSlot slot = EquipmentSlot.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = slot != EquipmentSlot.OFFHAND
+                                && CompanionLifecycleService.unequipForOwner(player, slot);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
+                }
+                case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
+                case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
+                case "skin_reset" -> success = CompanionLifecycleService.resetSkinForOwner(player);
+                case "skin_owner" -> success =
+                        CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
+                case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
+                case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
+                case "collect_item" -> success = packet.value.isBlank()
+                        ? CompanionLifecycleService.setWorkOrderForOwner(player, CompanionWorkOrder.COLLECT_ITEMS)
+                        : CompanionLifecycleService.setPickupItemForOwner(player, packet.value);
+                case "skin_player" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (source != null) success = CompanionLifecycleService.setSkinSourceForOwner(player, source.getUUID());
+                    }
+                }
+                case "follow_player" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (target != null) success = CompanionLifecycleService.setFollowTargetForOwner(player, target);
+                    }
+                }
+                case "follow_distance" -> {
+                    try {
+                        int distance = Integer.parseInt(packet.value);
+                        success = CompanionLifecycleService.setFollowDistanceForOwner(player, distance);
+                    } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
+                case "work_radius" -> {
+                    try {
+                        int radius = Integer.parseInt(packet.value);
+                        success = CompanionLifecycleService.setWorkRadiusForOwner(player, radius);
+                    } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
+                case "transfer_owner" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (target != null) success = CompanionLifecycleService.transferOwnershipForOwner(player, target);
+                    }
+                }
+                case "talk" -> {
+                    CompanionWorkStatus status = companion.getWorkStatus();
+                    if (status == CompanionWorkStatus.IDLE) {
+                        int line = player.getRandom().nextInt(5) + 1;
+                        player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
+                    } else {
+                        String statusKey = status.name().toLowerCase(Locale.ROOT);
+                        Component activeWork = Component.translatable("bodyguard_companion.work_order."
+                                + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
+                        player.sendSystemMessage(Component.translatable(
+                                "bodyguard_companion.dialogue.status." + statusKey, activeWork));
+                    }
+                    success = true;
+                }
+                default -> player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
+            }
+
+            boolean searchAction = "find_biome".equals(packet.action)
+                    || "find_structure".equals(packet.action);
+            if (!success) {
+                if (!searchAction) {
+                    player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
+                }
+            } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
+                    && !"collect_item".equals(packet.action) && !searchAction) {
+                player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
+            }
+        });
+        context.setPacketHandled(true);
+    }
+}
