@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.verification;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -10,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -17,11 +20,12 @@ import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.eventbus.api.Cancelable;
+import net.minecraftforge.network.NetworkEvent;
 
 /**
  * Compile/runtime API probe against the resolved Forge dependency.
- * It checks event types, methods and cancelability, not dispatch order,
- * listener interaction, gameplay behavior or production persistence.
+ * It checks event, persistence and packet-context API signatures plus
+ * cancelability metadata, not dispatch order or production behavior.
  */
 public final class ForgeEventApiProbeHarness {
     private ForgeEventApiProbeHarness() {}
@@ -40,6 +44,10 @@ public final class ForgeEventApiProbeHarness {
         checks += requireMethod(LivingExperienceDropEvent.class, "getOriginalExperience");
         checks += requireMethod(LivingExperienceDropEvent.class, "getDroppedExperience");
         checks += requireMethod(LivingExperienceDropEvent.class, "getAttackingPlayer");
+        checks += requireMethod(DimensionDataStorage.class, "save");
+        checks += requireMethod(SavedData.class, "setDirty");
+        checks += requireMethod(NetworkEvent.Context.class, "enqueueWork", Runnable.class);
+        checks += requireMethod(NetworkEvent.Context.class, "getSender");
         checks += requireCancelable(EntityJoinLevelEvent.class);
         checks += requireCancelable(LivingDeathEvent.class);
         checks += requireCancelable(LivingDropsEvent.class);
@@ -52,8 +60,9 @@ public final class ForgeEventApiProbeHarness {
                 + " exact-target API checks passed.");
     }
 
-    private static int requireMethod(Class<?> type, String name) throws Exception {
-        type.getMethod(name);
+    private static int requireMethod(Class<?> type, String name, Class<?>... parameters)
+            throws Exception {
+        type.getMethod(name, parameters);
         return 1;
     }
 
@@ -78,7 +87,10 @@ public final class ForgeEventApiProbeHarness {
             PlayerEvent.PlayerChangedDimensionEvent dimension,
             LivingDeathEvent death,
             LivingDropsEvent drops,
-            LivingExperienceDropEvent experience) {
+            LivingExperienceDropEvent experience,
+            DimensionDataStorage storage,
+            SavedData savedData,
+            NetworkEvent.Context packetContext) {
         Level level = join.getLevel();
         boolean loadedFromDisk = join.loadedFromDisk();
         Entity joinedEntity = join.getEntity();
@@ -95,6 +107,10 @@ public final class ForgeEventApiProbeHarness {
         int originalExperience = experience.getOriginalExperience();
         int droppedExperience = experience.getDroppedExperience();
         Player attackingPlayer = experience.getAttackingPlayer();
+        storage.save();
+        savedData.setDirty();
+        packetContext.enqueueWork(() -> {});
+        ServerPlayer sender = packetContext.getSender();
         death.setCanceled(true);
         drops.setCanceled(true);
         experience.setCanceled(true);
