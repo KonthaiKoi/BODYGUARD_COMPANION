@@ -44,39 +44,47 @@ A lower level never substitutes for a higher level. In particular, a successful 
 
 ### Stage A — Format and parser hardening
 
-**Latest verified harness result: 15 checks passed.** CI run #82 for commit
-`c957f679e49787a1eb208d54966c81d17e4840e8` explicitly reports
-`JournalFormatHarness: 15 checks passed.`, `BUILD SUCCESSFUL`, the Forge
+**Latest verified harness result before this change: 16 checks passed.** CI
+run #84, attempt 2, for commit
+`b2b18cbff37616b6be297d0b1fefde3644e6b06a` explicitly reports
+`JournalFormatHarness: 16 checks passed.`, `BUILD SUCCESSFUL`, the Forge
 dedicated-server ready marker and successful artifact upload.
-Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50559038013
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50559727786
 
-The 15 verified checks cover record encode/decode and CRC32C; sequence and
+The verified checks cover record encode/decode and CRC32C; sequence and
 identity retention; empty and zero-length payloads; maximum and oversized
-payloads; partial record truncation and backup-before-truncate; partial header
-prefixes at every byte boundary 1–59; three contiguous records and valid-byte
-boundary; malformed unsigned payload lengths; invalid magic/version/type and
-sequence gaps; 128 fixed-seed payload mutations; forced temporary snapshot plus
-atomic replacement; and duplicate PREPARE operation IDs (identical payload
-accepted, conflicting payload rejected).
+payloads; partial record truncation and backup-before-truncate; valid partial
+header prefixes at every byte boundary 1–59; three contiguous records and
+valid-byte boundary; malformed unsigned payload lengths; invalid
+magic/version/type and sequence gaps; 128 fixed-seed payload checksum
+mutations; forced temporary snapshot plus atomic replacement; duplicate
+PREPARE operation IDs (identical payload accepted, conflicting payload
+rejected); and rejection of a torn conflicting duplicate operation ID.
 
 **Evidence boundary:** this is still a test-only reference harness. It does
 not exercise a production journal, Minecraft world storage, entity/chunk
 persistence, event ordering, foreign mod listeners, actual process termination,
 or Windows filesystem behavior.
 
-A follow-up parser edge-case test is now prepared but not yet CI-verified: a
-truncated final record must not bypass validation of already-decoded records.
-In particular, a torn tail must not hide an earlier conflicting duplicate
-operation ID. The current reference encoder supports PREPARE only, so
-cross-phase duplicate validation across all production record types remains a
-later integration test.
+The next parser edge case is partial-header validation: arbitrary corrupted
+bytes in a short final prefix must not be silently classified as a torn tail.
+The scanner should validate all fixed header fields that are already present,
+including the known sequence prefix and any available payload-length prefix.
+A fixed-seed mutation test will cover 256 damaged partial-header prefixes.
+
+The current reference encoder supports PREPARE only, so cross-phase duplicate
+validation across all production record types remains a later integration
+test.
 
 Remaining Stage A work:
-- broader bounded property-based/random byte-stream fuzzing.
+- broader bounded property-based/random byte-stream fuzzing beyond the
+  targeted header-prefix and checksum mutation probes.
 
-**Pass:** every malformed complete record fails closed; only a partial final
-record in the newest segment is eligible for backup-and-truncate; no parser
-path allocates beyond configured limits.
+**Pass:** every malformed complete record fails closed; a partial final
+header is eligible for backup-and-truncate only if its available bytes are a
+valid prefix of the expected header; only a partial final record in the newest
+segment is eligible for backup-and-truncate; no parser path allocates beyond
+configured limits.
 
 ### Stage B — Append and force failure injection
 

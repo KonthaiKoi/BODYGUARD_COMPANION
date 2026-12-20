@@ -51,7 +51,8 @@ public final class JournalFormatHarness {
         testMultipleContiguousRecords();
         testMalformedUnsignedLengthsRejected();
         testDuplicateOperationIdSemantics();
-        System.out.println("JournalFormatHarness: 16 checks passed.");
+        testDeterministicPartialHeaderMutationFuzz();
+        System.out.println("JournalFormatHarness: 17 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -197,6 +198,21 @@ public final class JournalFormatHarness {
         check(!scan(complete).tornTail, "complete header and record accepted");
     }
 
+    private static void testDeterministicPartialHeaderMutationFuzz() throws Exception {
+        Random random = new Random(0x51A7_2026L);
+        byte[] valid = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {11, 12, 13});
+        for (int trial = 0; trial < 256; trial++) {
+            int cut = 1 + random.nextInt(59);
+            byte[] prefix = java.util.Arrays.copyOf(valid, cut);
+            int knownHeaderBytes = Math.min(cut, 16);
+            int mutationOffset = random.nextInt(knownHeaderBytes);
+            prefix[mutationOffset] ^= 0x01;
+            final int currentTrial = trial;
+            expectFailure(() -> scan(prefix),
+                    "mutated partial header must fail closed at trial " + currentTrial);
+        }
+    }
+
     private static void testMultipleContiguousRecords() throws Exception {
         byte[] one = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
         byte[] two = encode(2, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {2, 2});
@@ -278,6 +294,7 @@ public final class JournalFormatHarness {
         while (offset < bytes.length) {
             int remaining = bytes.length - offset;
             if (remaining < 60) {
+                validatePartialHeader(bytes, offset, remaining, expectedSequence);
                 validateOperationIds(records);
                 return new Scan(records, offset, true);
             }
@@ -323,6 +340,38 @@ public final class JournalFormatHarness {
         }
         validateOperationIds(records);
         return new Scan(records, offset, false);
+    }
+
+    /**
+     * Validate every fixed header field that is fully or partially present
+     * before classifying a short final prefix as a torn header.
+     */
+    private static void validatePartialHeader(byte[] bytes, int offset, int remaining,
+                                              long expectedSequence) throws IOException {
+        ByteBuffer known = ByteBuffer.allocate(16).order(ByteOrder.BIG_ENDIAN);
+        known.put(MAGIC);
+        known.putShort((short) VERSION);
+        known.putShort((short) PREPARE);
+        known.putLong(expectedSequence);
+        byte[] knownBytes = known.array();
+        int knownLength = Math.min(remaining, knownBytes.length);
+        for (int i = 0; i < knownLength; i++) {
+            if (bytes[offset + i] != knownBytes[i]) {
+                throw new IOException("invalid partial journal header at byte " + i);
+            }
+        }
+
+        int lengthBytes = remaining - 56;
+        if (lengthBytes > 0) {
+            long prefixValue = 0;
+            for (int i = 0; i < lengthBytes; i++) {
+                prefixValue = (prefixValue << 8) | (bytes[offset + 56 + i] & 0xffL);
+            }
+            long minimumCompletedLength = prefixValue << (8 * (4 - lengthBytes));
+            if (minimumCompletedLength > MAX_PAYLOAD) {
+                throw new IOException("partial payload length already exceeds limit");
+            }
+        }
     }
 
     /**
