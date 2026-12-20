@@ -150,5 +150,6 @@
   "bodyguard_companion.local_skin.error": "Could not read or save the local skin choice.",
   "bodyguard_companion.local_skin.folder_opened": "Opened the local skins folder.",
   "bodyguard_companion.local_skin.folder_error": "Could not open the local skins folder.",
-  "bodyguard_companion.death.location": "Your Companion fell at %s (X: %s, Y: %s, Z: %s)."
+  "bodyguard_companion.death.location": "Your Companion fell at %s (X: %s, Y: %s, Z: %s).",
+  "bodyguard_companion.gui.skin.copy_owner": "Copy my current skin"
 }
