@@ -45,8 +45,11 @@ public final class CompanionWorkGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return companion.getWorkOrder() != CompanionWorkOrder.NONE && target != null
-                && companion.level().hasChunkAt(target) && isValidTarget(companion.level().getBlockState(target));
+        if (companion.getWorkOrder() == CompanionWorkOrder.NONE || target == null
+                || !companion.level().hasChunkAt(target)) return false;
+        BlockState state = companion.level().getBlockState(target);
+        return companion.getWorkOrder() == CompanionWorkOrder.PLANTING
+                ? isPlantingTarget(target, state) : isValidTarget(state);
     }
 
     @Override
@@ -109,7 +112,9 @@ public final class CompanionWorkGoal extends Goal {
         double bestDistance = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-12, -4, -12), origin.offset(12, 4, 12))) {
             if (!companion.level().hasChunkAt(pos)) continue;
-            if (!isValidTarget(companion.level().getBlockState(pos))) continue;
+            BlockState state = companion.level().getBlockState(pos);
+            if (companion.getWorkOrder() == CompanionWorkOrder.PLANTING
+                    ? !isPlantingTarget(pos, state) : !isValidTarget(state)) continue;
             double distance = companion.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -153,6 +158,11 @@ public final class CompanionWorkGoal extends Goal {
         return null;
     }
 
+    private boolean isPlantingTarget(BlockPos pos, BlockState state) {
+        return state.isAir() && companion.level().getBlockState(pos.below()).is(Blocks.FARMLAND)
+                && hasPlantableSeed();
+    }
+
     private boolean hasPlantableSeed() {
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             if (cropForSeed(companion.getInventory().getItem(slot)) != null) return true;
@@ -183,9 +193,7 @@ public final class CompanionWorkGoal extends Goal {
                     || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES))
                     && companion.getMainHandItem().isCorrectToolForDrops(state);
             case FARMING -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
-            case PLANTING -> state.isAir()
-                    && companion.level().getBlockState(target.below()).is(Blocks.FARMLAND)
-                    && hasPlantableSeed();
+            case PLANTING -> state.isAir() && hasPlantableSeed();
             default -> false;
         };
     }
