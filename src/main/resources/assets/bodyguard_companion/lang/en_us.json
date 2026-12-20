@@ -164,5 +164,6 @@
   "bodyguard_companion.gui.search.biome.placeholder": "Biome resource ID",
   "bodyguard_companion.gui.search.structure.label": "Structure tag (e.g. minecraft:village)",
   "bodyguard_companion.gui.search.structure.placeholder": "Structure tag ID",
-  "bodyguard_companion.gui.search.find": "Find"
+  "bodyguard_companion.gui.search.find": "Find",
+  "bodyguard_companion.command.skin.self.success": "Your Companion now uses your skin."
 }
