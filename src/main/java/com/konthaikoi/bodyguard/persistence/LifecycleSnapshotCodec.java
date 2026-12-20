@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.persistence;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -9,24 +10,34 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.UUID;
 
-/** Versioned binary payload codec for the first lifecycle transaction records. */
+/** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_DIMENSION_LENGTH = 256;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
-                           String dimension, double x, double y, double z) {
+                           String dimension, double x, double y, double z,
+                           String displayName, UUID skinSourceId) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
-                    || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH)
+                    || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
+                    || !CompanionProfile.isValidDisplayName(displayName))
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
             if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
                     || y < -2048 || y > 4096)
                 throw new IllegalArgumentException("Lifecycle coordinates outside supported world bounds");
+        }
+
+        /** Backward-compatible constructor for callers that create version-1 style test snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
+                    dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null);
         }
     }
 
@@ -49,6 +60,8 @@ public final class LifecycleSnapshotCodec {
             output.writeDouble(snapshot.x());
             output.writeDouble(snapshot.y());
             output.writeDouble(snapshot.z());
+            output.writeUTF(snapshot.displayName());
+            writeNullableUuid(output, snapshot.skinSourceId());
         }
         return bytes.toByteArray();
     }
@@ -58,7 +71,9 @@ public final class LifecycleSnapshotCodec {
             throw new IOException("Lifecycle payload size outside limits");
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (input.readInt() != MAGIC) throw new IOException("Lifecycle payload magic mismatch");
-            if (input.readInt() != VERSION) throw new IOException("Unsupported lifecycle payload version");
+            int version = input.readInt();
+            if (version != 1 && version != VERSION)
+                throw new IOException("Unsupported lifecycle payload version");
             UUID companion = readUuid(input);
             UUID owner = readUuid(input);
             UUID entity = readNullableUuid(input);
@@ -76,10 +91,16 @@ public final class LifecycleSnapshotCodec {
             double x = input.readDouble();
             double y = input.readDouble();
             double z = input.readDouble();
+            String displayName = CompanionProfile.DEFAULT_DISPLAY_NAME;
+            UUID skinSource = null;
+            if (version >= 2) {
+                displayName = input.readUTF();
+                skinSource = readNullableUuid(input);
+            }
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z);
+                        follow, dimension, x, y, z, displayName, skinSource);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }
