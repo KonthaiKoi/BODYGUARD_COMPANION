@@ -113,5 +113,6 @@
   "bodyguard_companion.work_order.ore_mining": "ขุดแร่",
   "bodyguard_companion.work_order.farming": "เก็บเกี่ยวพืชผล",
   "bodyguard_companion.gui.tab.work": "งาน",
-  "bodyguard_companion.gui.work.hint": "เลือกงานเก็บทรัพยากร ไอเทมที่ได้จะตกอยู่ใกล้ ๆ"
+  "bodyguard_companion.gui.work.hint": "เลือกงานเก็บทรัพยากร ไอเทมที่ได้จะตกอยู่ใกล้ ๆ",
+  "bodyguard_companion.gui.owner_name": "เจ้าของ: %s"
 }
