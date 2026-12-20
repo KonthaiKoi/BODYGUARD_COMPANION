@@ -44,33 +44,35 @@ A lower level never substitutes for a higher level. In particular, a successful 
 
 ### Stage A — Format and parser hardening
 
-**Latest verified harness result: 14 checks passed.** CI run #80 for commit
-`b5a3109599aaed7164d4de688fc1b761fae638b5` explicitly reports
-`JournalFormatHarness: 14 checks passed.`, `BUILD SUCCESSFUL`, the Forge
+**Latest verified harness result: 15 checks passed.** CI run #82 for commit
+`c957f679e49787a1eb208d54966c81d17e4840e8` explicitly reports
+`JournalFormatHarness: 15 checks passed.`, `BUILD SUCCESSFUL`, the Forge
 dedicated-server ready marker and successful artifact upload.
-Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50557406911
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50559038013
 
-The 14 checks cover record encode/decode and CRC32C; sequence and identity
-retention; empty and zero-length payloads; maximum and oversized payloads;
-partial record truncation and backup-before-truncate; partial header prefixes
-at every byte boundary 1–59; three contiguous records and valid-byte boundary;
-malformed unsigned payload lengths; invalid magic/version/type and sequence
-gaps; 128 fixed-seed payload mutations; and forced temporary snapshot plus
-atomic replacement.
+The 15 verified checks cover record encode/decode and CRC32C; sequence and
+identity retention; empty and zero-length payloads; maximum and oversized
+payloads; partial record truncation and backup-before-truncate; partial header
+prefixes at every byte boundary 1–59; three contiguous records and valid-byte
+boundary; malformed unsigned payload lengths; invalid magic/version/type and
+sequence gaps; 128 fixed-seed payload mutations; forced temporary snapshot plus
+atomic replacement; and duplicate PREPARE operation IDs (identical payload
+accepted, conflicting payload rejected).
 
 **Evidence boundary:** this is still a test-only reference harness. It does
 not exercise a production journal, Minecraft world storage, entity/chunk
 persistence, event ordering, foreign mod listeners, actual process termination,
 or Windows filesystem behavior.
 
-Remaining Stage A tests:
-- duplicate operation ID semantics: identical phase/payload is allowed;
-  conflicting phase/payload is rejected;
-- broader bounded property-based/random byte-stream fuzzing.
+A follow-up parser edge-case test is now prepared but not yet CI-verified: a
+truncated final record must not bypass validation of already-decoded records.
+In particular, a torn tail must not hide an earlier conflicting duplicate
+operation ID. The current reference encoder supports PREPARE only, so
+cross-phase duplicate validation across all production record types remains a
+later integration test.
 
-The next prepared harness update tests duplicate PREPARE operation IDs. Because
-the current reference encoder supports PREPARE only, cross-phase duplicate
-validation across all production record types remains a later integration test.
+Remaining Stage A work:
+- broader bounded property-based/random byte-stream fuzzing.
 
 **Pass:** every malformed complete record fails closed; only a partial final
 record in the newest segment is eligible for backup-and-truncate; no parser

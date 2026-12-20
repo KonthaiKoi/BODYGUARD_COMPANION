@@ -51,7 +51,7 @@ public final class JournalFormatHarness {
         testMultipleContiguousRecords();
         testMalformedUnsignedLengthsRejected();
         testDuplicateOperationIdSemantics();
-        System.out.println("JournalFormatHarness: 15 checks passed.");
+        System.out.println("JournalFormatHarness: 16 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -234,6 +234,10 @@ public final class JournalFormatHarness {
         byte[] conflicting = encode(2, operationId, companionId, 4, new byte[] {7, 8, 10});
         expectFailure(() -> scan(concat(first, conflicting)),
                 "conflicting operation ID payload duplicate is rejected");
+
+        byte[] tornConflicting = java.util.Arrays.copyOf(conflicting, conflicting.length - 2);
+        expectFailure(() -> scan(concat(first, tornConflicting)),
+                "a torn tail must not hide an earlier conflicting operation ID");
     }
 
     private static byte[] encode(long sequence, UUID operationId, UUID companionId,
@@ -273,7 +277,10 @@ public final class JournalFormatHarness {
         long expectedSequence = 1;
         while (offset < bytes.length) {
             int remaining = bytes.length - offset;
-            if (remaining < 60) return new Scan(records, offset, true);
+            if (remaining < 60) {
+                validateOperationIds(records);
+                return new Scan(records, offset, true);
+            }
             ByteBuffer header = ByteBuffer.wrap(bytes, offset, remaining).order(ByteOrder.BIG_ENDIAN);
             for (byte expected : MAGIC) {
                 if (header.get() != expected) throw new IOException("bad journal magic at " + offset);
@@ -288,7 +295,10 @@ public final class JournalFormatHarness {
             if (version != VERSION || type != PREPARE) throw new IOException("unsupported record version/type");
             if (payloadLength > MAX_PAYLOAD) throw new IOException("payload exceeds limit");
             long totalLength = FIXED_BYTES + payloadLength;
-            if (remaining < totalLength) return new Scan(records, offset, true);
+            if (remaining < totalLength) {
+                validateOperationIds(records);
+                return new Scan(records, offset, true);
+            }
             if (sequence != expectedSequence) throw new IOException("non-contiguous sequence");
             int bodyLength = (int) (totalLength - 4);
             CRC32C crc = new CRC32C();
