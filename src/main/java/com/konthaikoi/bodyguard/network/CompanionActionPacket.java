@@ -79,6 +79,12 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
+                case "transfer_owner" -> {
+                    if (!packet.value.isBlank()) {
+                        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
+                        if (target != null) success = CompanionLifecycleService.transferOwnershipForOwner(player, target);
+                    }
+                }
                 case "talk" -> {
                     int line = player.getRandom().nextInt(5) + 1;
                     player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
