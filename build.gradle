@@ -117,8 +117,17 @@ tasks.register('verifyJournalSnapshotCompaction', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.JournalSnapshotCompactionHarness'
 }
 
-tasks.register('verifyJournalProcessRestart', JavaExec) {\n    group = 'verification'\n    description = 'Runs the test-only separate-process persistence restart/replay harness.'\n    dependsOn tasks.named('testClasses')\n    classpath = sourceSets.test.runtimeClasspath\n    mainClass = 'com.konthaikoi.bodyguard.verification.JournalProcessRestartHarness'\n}\n\ntasks.named('check') {
+tasks.register('verifyJournalProcessRestart', JavaExec) {
+    group = 'verification'
+    description = 'Runs the test-only separate-process persistence restart/replay harness.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.JournalProcessRestartHarness'
+}
+
+tasks.named('check') {
     dependsOn tasks.named('verifyJournalFormat')
     dependsOn tasks.named('verifyJournalFailureInjection')
-    dependsOn tasks.named('verifyJournalSnapshotCompaction')\n    dependsOn tasks.named('verifyJournalProcessRestart')
+    dependsOn tasks.named('verifyJournalSnapshotCompaction')
+    dependsOn tasks.named('verifyJournalProcessRestart')
 }
