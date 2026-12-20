@@ -29,6 +29,11 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
         require(workGoal, "isMiningCandidate(order, state)", "nearby mining candidate validation");
+        require(workGoal, "hasSuitableTool(state)", "tool availability across Companion inventory");
+        require(workGoal, "equipBestToolFor(state)", "automatic matching utility tool selection");
+        require(workGoal, "candidate.getDestroySpeed(state)", "best matching tool selection");
+        require(workGoal, "companion.getInventory().setItem(bestSlot, held)", "safe inventory/tool swap");
+
         require(workGoal, "tool.isCorrectToolForDrops(state)", "item-specific mining tool validation");
         require(workGoal, "CompanionWorkStatus.UNREACHABLE", "unreachable target status");
         require(workGoal, "CompanionWorkStatus.INVENTORY_FULL", "work storage status");
