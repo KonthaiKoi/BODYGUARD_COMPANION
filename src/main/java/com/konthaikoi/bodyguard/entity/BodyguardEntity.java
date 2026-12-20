@@ -38,6 +38,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> DATA_OWNER_NAME =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_WORK_ORDER =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
     private long entityGeneration;
@@ -68,6 +70,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_OWNER_ID, "");
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
         this.entityData.define(DATA_OWNER_NAME, "");
+        this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -99,7 +102,13 @@ public class BodyguardEntity extends PathfinderMob {
     }
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
-    public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public CompanionWorkOrder getWorkOrder() {
+        try {
+            return CompanionWorkOrder.valueOf(this.entityData.get(DATA_WORK_ORDER));
+        } catch (IllegalArgumentException ignored) {
+            return workOrder;
+        }
+    }
     public SimpleContainer getInventory() { return inventory; }
     public CompoundTag saveLoadout() {
         CompoundTag result = new CompoundTag();
@@ -158,6 +167,7 @@ public class BodyguardEntity extends PathfinderMob {
 
     public void setWorkOrder(CompanionWorkOrder order) {
         this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
+        this.entityData.set(DATA_WORK_ORDER, this.workOrder.name());
         this.getNavigation().stop();
     }
 
@@ -220,6 +230,8 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.set(DATA_OWNER_ID, cachedOwner == null ? "" : cachedOwner.toString());
         this.entityData.set(DATA_OWNER_NAME, tag.getString("OwnerNameCache"));
         this.entityData.set(DATA_FOLLOW_DISTANCE, 5);
+        this.workOrder = CompanionWorkOrder.NONE;
+        this.entityData.set(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
         setSkinSourceId(null);
