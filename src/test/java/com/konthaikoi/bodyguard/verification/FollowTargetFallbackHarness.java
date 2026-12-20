@@ -19,6 +19,13 @@ public final class FollowTargetFallbackHarness {
         String th = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/th_th.json"),
                 StandardCharsets.UTF_8);
 
+        require(service, "owner == target", "reject following oneself");
+        require(service, "owner.getServer() != target.getServer()", "reject follow targets from another server");
+        require(service, "owner.serverLevel() != target.serverLevel()", "reject targets in another dimension");
+        require(service, "target.isSpectator()", "reject spectator follow targets");
+        require(service, "profile.getLifecycleState() != CompanionLifecycleState.ACTIVE",
+                "require a live Companion generation before assigning a follow target");
+        require(service, "journal == null || journal.isReadOnly()", "require writable lifecycle persistence");
         require(service, "public static void onFollowTargetUnavailable(ServerPlayer unavailable)",
                 "server-side unavailable-target handler");
         require(service, "previous.getMode() != CompanionMode.FOLLOW_PLAYER",
