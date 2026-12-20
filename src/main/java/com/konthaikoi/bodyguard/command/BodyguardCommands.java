@@ -6,7 +6,17 @@ import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -146,6 +156,17 @@ public final class BodyguardCommands {
                                         .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.FARMING)))
                                 .then(Commands.literal("plant")
                                         .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.PLANTING))))
+                        .then(Commands.literal("find")
+                                .then(Commands.literal("biome")
+                                        .then(Commands.argument("biome", StringArgumentType.word())
+                                                .executes(context -> findBiome(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "biome")))))
+                                .then(Commands.literal("structure")
+                                        .then(Commands.argument("tag", StringArgumentType.word())
+                                                .executes(context -> findStructure(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "tag"))))))
                         .then(Commands.literal("status")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
@@ -165,6 +186,59 @@ public final class BodyguardCommands {
                                             "bodyguard_companion.command.status.detailed", name, translatedMode, translatedWork), false);
                                     return 1;
                                 })));
+    }
+
+    private static int findBiome(net.minecraft.commands.CommandSourceStack source, String rawId)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ResourceLocation id = ResourceLocation.tryParse(rawId);
+        if (id == null) {
+            source.sendFailure(Component.translatable("bodyguard_companion.search.invalid_id", rawId));
+            return 0;
+        }
+
+        ServerLevel level = player.serverLevel();
+        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, id);
+        if (level.registryAccess().registryOrThrow(Registries.BIOME).getHolder(biomeKey).isEmpty()) {
+            source.sendFailure(Component.translatable("bodyguard_companion.search.biome.unknown", id));
+            return 0;
+        }
+
+        Pair<BlockPos, Holder<Biome>> result = level.findClosestBiome3d(
+                holder -> holder.is(biomeKey), player.blockPosition(), 6400, 32, 16);
+        if (result == null) {
+            source.sendFailure(Component.translatable("bodyguard_companion.search.biome.not_found", id));
+            return 0;
+        }
+
+        BlockPos pos = result.getFirst();
+        source.sendSuccess(() -> Component.translatable(
+                "bodyguard_companion.search.biome.found", id,
+                pos.getX(), pos.getY(), pos.getZ()), false);
+        return 1;
+    }
+
+    private static int findStructure(net.minecraft.commands.CommandSourceStack source, String rawTag)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ResourceLocation id = ResourceLocation.tryParse(rawTag);
+        if (id == null) {
+            source.sendFailure(Component.translatable("bodyguard_companion.search.invalid_id", rawTag));
+            return 0;
+        }
+
+        ServerLevel level = player.serverLevel();
+        TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, id);
+        BlockPos pos = level.findNearestMapStructure(tag, player.blockPosition(), 100, false);
+        if (pos == null) {
+            source.sendFailure(Component.translatable("bodyguard_companion.search.structure.not_found", id));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.translatable(
+                "bodyguard_companion.search.structure.found", id,
+                pos.getX(), pos.getY(), pos.getZ()), false);
+        return 1;
     }
 
     private static int setWorkOrder(net.minecraft.commands.CommandSourceStack source,
