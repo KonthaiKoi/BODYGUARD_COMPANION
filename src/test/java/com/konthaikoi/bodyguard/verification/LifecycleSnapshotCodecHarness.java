@@ -5,6 +5,8 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.UUID;
@@ -22,6 +24,9 @@ public final class LifecycleSnapshotCodecHarness {
         deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
+        workRadiusPersistsAcrossNbtAndJournal(); count++;
+        invalidWorkRadiusRejected(); count++;
+        legacyVersionFiveSnapshotDefaultsWorkRadius(); count++;
         workOrderPersistsAcrossNbtAndJournal(); count++;
         pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
@@ -72,6 +77,7 @@ public final class LifecycleSnapshotCodecHarness {
         check("\u0E19\u0E34\u0E27's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
         check(skinSource.equals(loaded.getSkinSourceId()), "NBT save/load must retain selected skin source");
         check(loaded.getFollowDistance() == 11, "NBT save/load must retain follow distance");
+        check(loaded.getWorkRadius() == 12, "legacy profiles must default to the standard work radius");
 
         var legacy = new net.minecraft.nbt.CompoundTag();
         legacy.putUUID("CompanionId", UUID.randomUUID());
@@ -119,6 +125,57 @@ public final class LifecycleSnapshotCodecHarness {
                 "ownership transfer must preserve the active lifecycle state");
         check(restored.generation() == 1L,
                 "ownership transfer must not create a new Companion generation");
+    }
+
+    private static void workRadiusPersistsAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.setWorkRadius(16);
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getWorkRadius() == 16, "work radius must survive profile NBT save/load");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.workRadius() == 16, "work radius must survive lifecycle journal encoding");
+    }
+
+    private static void invalidWorkRadiusRejected() {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        try {
+            profile.setWorkRadius(99);
+            throw new AssertionError("Out-of-range work radius must be rejected");
+        } catch (IllegalArgumentException expected) {
+            check(profile.getWorkRadius() == 12, "invalid radius must not mutate the profile");
+        }
+    }
+
+    private static void legacyVersionFiveSnapshotDefaultsWorkRadius() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeInt(0x4247434C);
+            output.writeInt(5);
+            writeUuid(output, UUID.randomUUID());
+            writeUuid(output, UUID.randomUUID());
+            output.writeBoolean(false); // entity UUID
+            output.writeLong(2L);
+            output.writeUTF(CompanionLifecycleState.ACTIVE.name());
+            output.writeUTF(CompanionMode.FOLLOW_OWNER.name());
+            output.writeBoolean(false); // follow target UUID
+            output.writeUTF("minecraft:overworld");
+            output.writeDouble(10.0D);
+            output.writeDouble(70.0D);
+            output.writeDouble(-4.0D);
+            output.writeUTF(CompanionProfile.DEFAULT_DISPLAY_NAME);
+            output.writeBoolean(false); // skin source UUID
+            output.writeInt(7); // follow distance
+            output.writeUTF(CompanionWorkOrder.NONE.name());
+            output.writeUTF(""); // pickup item filter
+        }
+        var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
+        check(decoded.followDistance() == 7, "version-5 follow distance must remain readable");
+        check(decoded.workRadius() == 12, "version-5 snapshots must receive the default work radius");
+    }
+
+    private static void writeUuid(DataOutputStream output, UUID value) throws IOException {
+        output.writeLong(value.getMostSignificantBits());
+        output.writeLong(value.getLeastSignificantBits());
     }
 
     private static void invalidDisplayNameRejected() throws Exception {
