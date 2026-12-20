@@ -162,10 +162,10 @@ at a controlled transaction boundary using a test-only hard halt. It uses
 only disposable temporary directories and generic PREPARE/COMMIT text records;
 it does not load Minecraft, modify a world, or call production lifecycle code.
 
-The five crash points are: before PREPARE; after PREPARE is forced; after a
-simulated side-effect marker is forced but before COMMIT; during a partial
-COMMIT append; and after COMMIT is forced. A separate recovery JVM is started
-twice for every case. The harness checks stable recovery classification
+The five implemented crash points are: before PREPARE; after PREPARE is
+forced; after a simulated side-effect marker is forced but before COMMIT;
+during a partial COMMIT append; and after COMMIT is forced. A separate
+recovery JVM is started twice for every case. The harness checks stable recovery classification
 (NO_OPERATION, PENDING_RECONCILIATION, AMBIGUOUS_RECONCILIATION, or COMMITTED)
 and verifies that replay does not create, remove, or mutate the simulated
 side-effect marker.
@@ -177,6 +177,13 @@ the specified binary envelope; it does not validate production record
 schemas, filesystem metadata durability, Windows behavior, snapshot recovery,
 or real server reconciliation. A passing result is not Stage D production
 completion; production evidence remains pending architecture signoff.
+
+**Coverage gap against the required eight-point matrix:** the current harness
+does not yet inject a crash during PREPARE append, during snapshot replacement,
+or after validated snapshot replacement but before journal cleanup. The partial
+COMMIT case is a deliberately written unterminated `COMMIT|` suffix, not an
+OS-level interruption at an arbitrary write boundary. These cases remain open
+and must not be counted as covered by the five passing scenarios.
 
 ### Stage E — Lifecycle and ownership integration
 
