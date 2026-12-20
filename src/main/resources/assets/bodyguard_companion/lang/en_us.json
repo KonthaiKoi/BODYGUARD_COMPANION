@@ -104,5 +104,14 @@
   "bodyguard_companion.ownership.transferred": "You transferred your Bodyguard to %s.",
   "bodyguard_companion.ownership.received": "%s transferred a Bodyguard to you.",
   "bodyguard_companion.ownership.replacement_ready": "A new personal Bodyguard has been assigned to you.",
-  "bodyguard_companion.ownership.replacement_pending": "Your new Bodyguard could not be spawned now; it will be restored on your next login."
+  "bodyguard_companion.ownership.replacement_pending": "Your new Bodyguard could not be spawned now; it will be restored on your next login.",
+  "bodyguard_companion.command.work.failed": "Could not set the Companion's work order.",
+  "bodyguard_companion.command.work.success": "Work order set: %s",
+  "bodyguard_companion.work_order.none": "Follow owner",
+  "bodyguard_companion.work_order.woodcutting": "Gather wood",
+  "bodyguard_companion.work_order.stone_mining": "Mine stone",
+  "bodyguard_companion.work_order.ore_mining": "Mine ores",
+  "bodyguard_companion.work_order.farming": "Harvest crops",
+  "bodyguard_companion.gui.tab.work": "Work",
+  "bodyguard_companion.gui.work.hint": "Choose a gathering task. Drops are left nearby."
 }
