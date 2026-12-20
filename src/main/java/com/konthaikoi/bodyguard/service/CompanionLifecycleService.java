@@ -352,6 +352,20 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    public static boolean setFollowDistanceForOwner(ServerPlayer owner, int distance) {
+        if (distance < 3 || distance > 12) return false;
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        profile.setFollowDistance(distance);
+        data.putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) entity.setFollowDistance(distance);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        return true;
+    }
+
     public static void reconcileEntityOnJoin(BodyguardEntity entity, ServerLevel level) {
         if (!JOURNALS.containsKey(level.getServer()) || entity.getCompanionId() == null) return;
         CompanionProfile profile = CompanionSavedData.get(level).getProfile(entity.getCompanionId());
@@ -497,6 +511,7 @@ public final class CompanionLifecycleService {
         entity.setMode(profile.getMode());
         entity.setFollowTargetId(profile.getFollowTargetId());
         entity.setSkinSourceId(profile.getSkinSourceId());
+        entity.setFollowDistance(profile.getFollowDistance());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
         entity.setCustomNameVisible(true);
     }
