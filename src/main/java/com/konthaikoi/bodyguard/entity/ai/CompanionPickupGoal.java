@@ -42,6 +42,7 @@ public final class CompanionPickupGoal extends Goal {
             return false;
         }
         scanCooldown = 20;
+        pruneExpiredUnreachableItems();
         target = findNearestItem();
         if (target == null) {
             companion.setWorkStatus(hasMatchingDropWithoutSpace()
@@ -126,6 +127,12 @@ public final class CompanionPickupGoal extends Goal {
         return nearby.stream()
                 .min(Comparator.comparingDouble(item -> companion.distanceToSqr(item)))
                 .orElse(null);
+    }
+
+    private void pruneExpiredUnreachableItems() {
+        long now = companion.level().getGameTime();
+        unreachableItems.entrySet().removeIf(entry ->
+                now - entry.getValue() >= UNREACHABLE_RETRY_TICKS);
     }
 
     private boolean isTemporarilyUnreachable(UUID itemId) {
