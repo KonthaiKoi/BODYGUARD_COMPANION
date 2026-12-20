@@ -15,6 +15,7 @@ public final class BodyguardCompanion {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModEntityTypes.ENTITY_TYPES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModItems.TABS.register(modEventBus);
         CompanionNetwork.register();
     }
 }
