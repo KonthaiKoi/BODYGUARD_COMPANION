@@ -18,7 +18,6 @@ import net.minecraft.world.SimpleContainer;
 
 /** Inventory menu with live equipment slots backed directly by the Companion entity. */
 public final class CompanionMenu extends AbstractContainerMenu {
-    private static final int EQUIPMENT_START = 0;
     private static final int EQUIPMENT_END = 6;
     private static final int STORAGE_START = 6;
     private static final int STORAGE_END = 33;
@@ -77,39 +76,41 @@ public final class CompanionMenu extends AbstractContainerMenu {
         Slot sourceSlot = slots.get(index);
         if (sourceSlot == null || !sourceSlot.hasItem()) return ItemStack.EMPTY;
 
-        ItemStack source = sourceSlot.getItem();
-        ItemStack original = source.copy();
+        // Always mutate a copy. Equipment slots expose the entity's live stack;
+        // mutating that reference directly can bypass setItemSlot() and leave
+        // the server/client equipment state out of sync after Shift-click.
+        ItemStack original = sourceSlot.getItem().copy();
+        ItemStack remainder = original.copy();
         boolean moved = false;
 
         if (index < EQUIPMENT_END) {
-            // Shift-clicking gear returns it to the player's inventory.
-            moved = moveItemStackTo(source, PLAYER_START, PLAYER_END, true);
+            moved = moveItemStackTo(remainder, PLAYER_START, PLAYER_END, true);
         } else if (index < STORAGE_END) {
-            // Shift-clicking Companion storage returns items to the player.
-            moved = moveItemStackTo(source, PLAYER_START, PLAYER_END, true);
+            moved = moveItemStackTo(remainder, PLAYER_START, PLAYER_END, true);
         } else {
-            // Auto-equip armor and useful hand items first. Any remaining
-            // stack is moved into the Companion storage instead of being lost.
-            int targetEquipment = findEquipmentSlot(source);
+            int targetEquipment = findEquipmentSlot(remainder);
             if (targetEquipment >= 0) {
                 Slot destination = slots.get(targetEquipment);
-                if (!destination.hasItem() && destination.mayPlace(source)) {
-                    ItemStack equipped = source.copy();
+                if (!destination.hasItem() && destination.mayPlace(remainder)) {
+                    ItemStack equipped = remainder.copy();
                     equipped.setCount(1);
                     destination.setByPlayer(equipped);
-                    source.shrink(1);
+                    remainder.shrink(1);
                     moved = true;
                 }
             }
-            if (!source.isEmpty()) {
-                moved |= moveItemStackTo(source, STORAGE_START, STORAGE_END, false);
+            if (!remainder.isEmpty()) {
+                moved |= moveItemStackTo(remainder, STORAGE_START, STORAGE_END, false);
             }
         }
 
-        if (!moved || source.getCount() == original.getCount()) return ItemStack.EMPTY;
-        if (source.isEmpty()) sourceSlot.set(ItemStack.EMPTY);
-        else sourceSlot.setChanged();
-        sourceSlot.onTake(player, source);
+        if (!moved || remainder.getCount() == original.getCount()) return ItemStack.EMPTY;
+
+        // Calling Slot.set is important for equipment views: it routes the
+        // remaining stack through LivingEntity.setItemSlot, rather than only
+        // marking the temporary backing container as changed.
+        sourceSlot.set(remainder.isEmpty() ? ItemStack.EMPTY : remainder);
+        sourceSlot.onTake(player, remainder);
         return original;
     }
 
@@ -126,9 +127,6 @@ public final class CompanionMenu extends AbstractContainerMenu {
             }
         }
 
-        // Tools are preferred in the main hand. Ordinary items can be held in
-        // either hand, so blocks, food, buckets and utility items are not
-        // forced into storage when the player shift-clicks them.
         if (!slots.get(0).hasItem() && stack.getItem() instanceof DiggerItem) return 0;
         if (!slots.get(0).hasItem()) return 0;
         if (!slots.get(1).hasItem()) return 1;

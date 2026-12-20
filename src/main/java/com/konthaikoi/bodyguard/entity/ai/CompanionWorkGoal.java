@@ -446,17 +446,27 @@ public final class CompanionWorkGoal extends Goal {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
         Level level = companion.level();
-        for (int dy = -1; dy <= 1; dy++) {
-            for (Direction direction : Direction.Plane.HORIZONTAL) {
-                BlockPos candidate = blockPos.relative(direction).offset(0, dy, 0);
-                if (!isStandablePosition(candidate)) continue;
-                var path = companion.getNavigation().createPath(candidate, 0);
-                if (path == null || !path.canReach()) continue;
-            double distance = companion.distanceToSqr(
-                    candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    best = candidate.immutable();
+
+        // The nearest four neighbors are not always standable, especially
+        // inside caves and uneven terrain. Search a small walkable ring and
+        // let the navigator choose the actual route to a reachable position.
+        for (int radius = 1; radius <= 2; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        BlockPos candidate = blockPos.offset(dx, dy, dz);
+                        if (!isStandablePosition(candidate)) continue;
+                        var path = companion.getNavigation().createPath(candidate, 0);
+                        if (path == null || !path.canReach()) continue;
+
+                        double distance = companion.distanceToSqr(
+                                candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            best = candidate.immutable();
+                        }
+                    }
                 }
             }
         }
@@ -474,6 +484,7 @@ public final class CompanionWorkGoal extends Goal {
         return feet.getCollisionShape(level, pos).isEmpty()
                 && head.getCollisionShape(level, pos.above()).isEmpty()
                 && !floor.getCollisionShape(level, pos.below()).isEmpty()
+                && feet.getFluidState().isEmpty()
                 && floor.getFluidState().isEmpty();
     }
 
