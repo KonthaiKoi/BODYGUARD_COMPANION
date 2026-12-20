@@ -7,7 +7,6 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
-import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
@@ -29,7 +28,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
@@ -69,17 +67,16 @@ public class BodyguardEntity extends PathfinderMob {
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
-        this.goalSelector.addGoal(2, new OwnerFollowGoal(this));
-        this.goalSelector.addGoal(3, new CompanionWorkGoal(this));
-        this.goalSelector.addGoal(4, new CompanionPickupGoal(this));
-        this.goalSelector.addGoal(5, new CompanionWanderGoal(this));
+        this.goalSelector.addGoal(1, new OwnerFollowGoal(this));
+        this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
+        this.goalSelector.addGoal(3, new CompanionPickupGoal(this));
+        this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
         // Natural idle gaze: when no higher-priority task controls movement/look,
         // the Companion notices nearby players and occasionally looks around.
-        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
-        // Only hostile mobs actively targeting the owner are eligible targets.
-        this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
+        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+        // Threat handling is intentionally non-combat: this Companion warns and looks
+        // toward hostile creatures but never acquires an attack target on its own.
     }
 
     @Override
