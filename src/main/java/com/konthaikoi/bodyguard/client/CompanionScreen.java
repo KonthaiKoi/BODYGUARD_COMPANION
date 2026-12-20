@@ -37,7 +37,9 @@ public final class CompanionScreen extends Screen {
     private boolean isOwner() {
         Player player = minecraft == null ? null : minecraft.player;
         UUID owner = companion.getOwnerId();
-        return player != null && owner != null && owner.equals(player.getUUID());
+        // A missing client cache is not proof of non-ownership. The server validates
+        // every action against the authoritative persistent profile.
+        return player != null && (owner == null || owner.equals(player.getUUID()));
     }
 
     private void send(String action, String value) {
