@@ -28,7 +28,7 @@
 
 ## Validation
 
-CI run #955 for the 0.1.1 source revision passes:
+CI run #131 for commit `eccdd9117b44251b4be156c00c4d6925f2051ee2` passes: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50596027181
 - Gradle verification tasks on Windows and Ubuntu.
 - Forge Dedicated Server ready-marker startup smoke test on Windows and Ubuntu.
 - Ubuntu reobfuscated JAR build and artifact upload.
