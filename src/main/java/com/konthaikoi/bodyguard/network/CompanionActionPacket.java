@@ -5,6 +5,7 @@ import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import com.konthaikoi.bodyguard.service.CompanionSearchService;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -30,11 +31,11 @@ public final class CompanionActionPacket {
     public static void encode(CompanionActionPacket packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.entityId);
         buffer.writeUtf(packet.action, 32);
-        buffer.writeUtf(packet.value, 64);
+        buffer.writeUtf(packet.value, 128);
     }
 
     public static CompanionActionPacket decode(FriendlyByteBuf buffer) {
-        return new CompanionActionPacket(buffer.readVarInt(), buffer.readUtf(32), buffer.readUtf(64));
+        return new CompanionActionPacket(buffer.readVarInt(), buffer.readUtf(32), buffer.readUtf(128));
     }
 
     public static void handle(CompanionActionPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
@@ -85,6 +86,8 @@ public final class CompanionActionPacket {
                 case "skin_reset" -> success = CompanionLifecycleService.resetSkinForOwner(player);
                 case "skin_owner" -> success =
                         CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
+                case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
+                case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
@@ -119,9 +122,14 @@ public final class CompanionActionPacket {
                 default -> player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
             }
 
+            boolean searchAction = "find_biome".equals(packet.action)
+                    || "find_structure".equals(packet.action);
             if (!success) {
-                player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
-            } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)) {
+                if (!searchAction) {
+                    player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
+                }
+            } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
+                    && !searchAction) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
         });
