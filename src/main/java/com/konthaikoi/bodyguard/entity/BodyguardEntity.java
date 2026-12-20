@@ -21,6 +21,8 @@ import net.minecraft.world.level.Level;
 public class BodyguardEntity extends PathfinderMob {
     private static final EntityDataAccessor<String> DATA_SKIN_SOURCE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_OWNER_ID =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
 
     private UUID companionId;
     private UUID ownerId;
@@ -40,17 +42,23 @@ public class BodyguardEntity extends PathfinderMob {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_SKIN_SOURCE, "");
+        this.entityData.define(DATA_OWNER_ID, "");
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
         this.companionId = companionId;
-        this.ownerId = ownerId;
+        this.entityData.set(DATA_OWNER_ID, ownerId == null ? "" : ownerId.toString());
         this.entityGeneration = generation;
         this.setPersistenceRequired();
     }
 
     public UUID getCompanionId() { return companionId; }
-    public UUID getOwnerId() { return ownerId; }
+    public UUID getOwnerId() {
+        String value = this.entityData.get(DATA_OWNER_ID);
+        if (value == null || value.isBlank()) return null;
+        try { return UUID.fromString(value); }
+        catch (IllegalArgumentException ignored) { return null; }
+    }
     public long getEntityGeneration() { return entityGeneration; }
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
@@ -90,7 +98,7 @@ public class BodyguardEntity extends PathfinderMob {
         entityGeneration = tag.getLong("EntityGeneration");
         // Mutable owner/behavior/customization fields are restored from the
         // authoritative server profile, never trusted from entity NBT.
-        ownerId = null;
+        this.entityData.set(DATA_OWNER_ID, "");
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
         setSkinSourceId(null);
