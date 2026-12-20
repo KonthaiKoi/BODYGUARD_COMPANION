@@ -14,7 +14,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.EquipmentSlot;
-import org.lwjgl.glfw.GLFW;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
@@ -227,8 +226,15 @@ public final class CompanionScreen extends Screen {
         addRenderableWidget(applyOnline);
 
         Button copyOwnerSkin = Button.builder(Component.translatable("bodyguard_companion.gui.skin.copy_owner"),
-                button -> send("skin_owner", ""))
-                .bounds(left + 12, top + 118, 308, 20).build();
+                button -> {
+                    UUID companionKey = companion.getCompanionId() == null
+                            ? companion.getUUID() : companion.getCompanionId();
+                    // A local offline PNG has higher render priority; clear it so
+                    // copying the owner's online skin takes effect immediately.
+                    LocalSkinManager.reset(companionKey);
+                    send("skin_owner", "");
+                    skinStatus = Component.translatable("bodyguard_companion.local_skin.owner_applied");
+                }).bounds(left + 12, top + 118, 308, 20).build();
         copyOwnerSkin.active = isOwner();
         addRenderableWidget(copyOwnerSkin);
 
@@ -284,7 +290,7 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSearch(int left, int top) {
-        biomeSearchInput = new EditBox(font, left + 12, top + 142, 210, 20,
+        biomeSearchInput = new EditBox(font, left + 12, top + 145, 210, 20,
                 Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
         biomeSearchInput.setMaxLength(128);
         biomeSearchInput.setValue(biomeSearchDraft);
@@ -295,11 +301,11 @@ public final class CompanionScreen extends Screen {
                 button -> {
                     biomeSearchDraft = biomeSearchInput.getValue().strip();
                     send("find_biome", biomeSearchDraft);
-                }).bounds(left + 230, top + 142, 90, 20).build();
+                }).bounds(left + 230, top + 145, 90, 20).build();
         findBiome.active = isOwner();
         addRenderableWidget(findBiome);
 
-        structureSearchInput = new EditBox(font, left + 12, top + 178, 210, 20,
+        structureSearchInput = new EditBox(font, left + 12, top + 181, 210, 20,
                 Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
         structureSearchInput.setMaxLength(128);
         structureSearchInput.setValue(structureSearchDraft);
@@ -310,7 +316,7 @@ public final class CompanionScreen extends Screen {
                 button -> {
                     structureSearchDraft = structureSearchInput.getValue().strip();
                     send("find_structure", structureSearchDraft);
-                }).bounds(left + 230, top + 178, 90, 20).build();
+                }).bounds(left + 230, top + 181, 90, 20).build();
         findStructure.active = isOwner();
         addRenderableWidget(findStructure);
     }
@@ -439,9 +445,9 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.hint"),
                     left + 12, top + 118, 0xD0D8E0, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.biome.label"),
-                    left + 12, top + 148, 0xFFFFFF, false);
+                    left + 12, top + 132, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.structure.label"),
-                    left + 12, top + 184, 0xFFFFFF, false);
+                    left + 12, top + 168, 0xFFFFFF, false);
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
