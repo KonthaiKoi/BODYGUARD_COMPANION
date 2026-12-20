@@ -406,8 +406,8 @@ public final class CompanionLifecycleService {
 
         BodyguardEntity entity = findLoadedEntity(server, previous.getActiveEntityId());
         if (entity == null || !entity.isAlive()
+                || !isAuthoritativeOwner(owner, entity)
                 || entity.getEntityGeneration() != previous.getEntityGeneration()
-                || !owner.getUUID().equals(entity.getOwnerId())
                 || target.serverLevel() != entity.level()
                 || target.distanceToSqr(entity) > 128.0D * 128.0D) return false;
 
