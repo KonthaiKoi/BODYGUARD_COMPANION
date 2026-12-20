@@ -88,5 +88,7 @@
   "itemGroup.bodyguard_companion": "บอดี้การ์ด",
   "bodyguard_companion.gui.follow_distance": "ระยะติดตาม: %s บล็อก",
   "bodyguard_companion.gui.follow_closer": "ให้ตามใกล้ขึ้น",
-  "bodyguard_companion.gui.follow_farther": "ให้ตามห่างขึ้น"
+  "bodyguard_companion.gui.follow_farther": "ให้ตามห่างขึ้น",
+  "bodyguard_companion.gui.mode_value": "พฤติกรรม: %s",
+  "bodyguard_companion.gui.health": "พลังชีวิต: %s / %s"
 }
