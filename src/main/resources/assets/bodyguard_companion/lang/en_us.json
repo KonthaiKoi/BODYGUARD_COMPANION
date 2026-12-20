@@ -157,5 +157,12 @@
   "bodyguard_companion.search.biome.not_found": "Could not find biome %s within the search radius.",
   "bodyguard_companion.search.biome.found": "Found biome %s near X: %s, Y: %s, Z: %s",
   "bodyguard_companion.search.structure.not_found": "No structure matching tag %s was found within the search radius.",
-  "bodyguard_companion.search.structure.found": "Found a structure matching tag %s near X: %s, Y: %s, Z: %s"
+  "bodyguard_companion.search.structure.found": "Found a structure matching tag %s near X: %s, Y: %s, Z: %s",
+  "bodyguard_companion.gui.tab.search": "Explore",
+  "bodyguard_companion.gui.search.hint": "Find nearby biomes and structures. Results are coordinates; chunks are not force-loaded.",
+  "bodyguard_companion.gui.search.biome.label": "Biome (e.g. minecraft:cherry_grove)",
+  "bodyguard_companion.gui.search.biome.placeholder": "Biome resource ID",
+  "bodyguard_companion.gui.search.structure.label": "Structure tag (e.g. minecraft:village)",
+  "bodyguard_companion.gui.search.structure.placeholder": "Structure tag ID",
+  "bodyguard_companion.gui.search.find": "Find"
 }
