@@ -151,5 +151,11 @@
   "bodyguard_companion.local_skin.folder_opened": "Opened the local skins folder.",
   "bodyguard_companion.local_skin.folder_error": "Could not open the local skins folder.",
   "bodyguard_companion.death.location": "Your Companion fell at %s (X: %s, Y: %s, Z: %s).",
-  "bodyguard_companion.gui.skin.copy_owner": "Copy my current skin"
+  "bodyguard_companion.gui.skin.copy_owner": "Copy my current skin",
+  "bodyguard_companion.search.invalid_id": "Invalid resource ID: %s",
+  "bodyguard_companion.search.biome.unknown": "No registered biome named %s exists in this world.",
+  "bodyguard_companion.search.biome.not_found": "Could not find biome %s within the search radius.",
+  "bodyguard_companion.search.biome.found": "Found biome %s near X: %s, Y: %s, Z: %s",
+  "bodyguard_companion.search.structure.not_found": "No structure matching tag %s was found within the search radius.",
+  "bodyguard_companion.search.structure.found": "Found a structure matching tag %s near X: %s, Y: %s, Z: %s"
 }
