@@ -52,7 +52,8 @@ public final class JournalFormatHarness {
         testMalformedUnsignedLengthsRejected();
         testDuplicateOperationIdSemantics();
         testDeterministicPartialHeaderMutationFuzz();
-        System.out.println("JournalFormatHarness: 17 checks passed.");
+        testTornRecordSequenceGapRejected();
+        System.out.println("JournalFormatHarness: 18 checks passed.");
     }
 
     private static void testRoundTripAndCrc() throws Exception {
@@ -198,6 +199,14 @@ public final class JournalFormatHarness {
         check(!scan(complete).tornTail, "complete header and record accepted");
     }
 
+    private static void testTornRecordSequenceGapRejected() throws Exception {
+        byte[] first = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {1});
+        byte[] skipped = encode(3, UUID.randomUUID(), UUID.randomUUID(), 1, new byte[] {2, 3});
+        byte[] torn = java.util.Arrays.copyOf(skipped, skipped.length - 2);
+        expectFailure(() -> scan(concat(first, torn)),
+                "a torn final record must not hide a sequence gap");
+    }
+
     private static void testDeterministicPartialHeaderMutationFuzz() throws Exception {
         Random random = new Random(0x51A7_2026L);
         byte[] valid = encode(1, UUID.randomUUID(), UUID.randomUUID(), 0, new byte[] {11, 12, 13});
@@ -311,6 +320,7 @@ public final class JournalFormatHarness {
             long payloadLength = Integer.toUnsignedLong(header.getInt());
             if (version != VERSION || type != PREPARE) throw new IOException("unsupported record version/type");
             if (payloadLength > MAX_PAYLOAD) throw new IOException("payload exceeds limit");
+            if (sequence != expectedSequence) throw new IOException("non-contiguous sequence");
             long totalLength = FIXED_BYTES + payloadLength;
             if (remaining < totalLength) {
                 // If the complete header and payload are present but the CRC
@@ -327,7 +337,6 @@ public final class JournalFormatHarness {
                 validateOperationIds(records);
                 return new Scan(records, offset, true);
             }
-            if (sequence != expectedSequence) throw new IOException("non-contiguous sequence");
             int bodyLength = (int) (totalLength - 4);
             CRC32C crc = new CRC32C();
             crc.update(bytes, offset, bodyLength);
