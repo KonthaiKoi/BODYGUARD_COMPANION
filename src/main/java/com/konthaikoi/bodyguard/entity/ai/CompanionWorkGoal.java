@@ -390,7 +390,9 @@ public final class CompanionWorkGoal extends Goal {
 
     private boolean hasSuitableTool(BlockState state) {
         ItemStack held = companion.getMainHandItem();
-        if (!held.isEmpty() && held.isCorrectToolForDrops(state)) return true;
+        if (!held.isEmpty() && held.isCorrectToolForDrops(state)
+                && (!held.isDamageableItem()
+                || held.getDamageValue() < held.getMaxDamage() - 1)) return true;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack candidate = companion.getInventory().getItem(slot);
             if (!candidate.isEmpty() && candidate.isCorrectToolForDrops(state)
@@ -407,8 +409,10 @@ public final class CompanionWorkGoal extends Goal {
     private ItemStack equipBestToolFor(BlockState state) {
         ItemStack held = companion.getMainHandItem();
         int bestSlot = -1;
-        float bestSpeed = !held.isEmpty() && held.isCorrectToolForDrops(state)
-                ? held.getDestroySpeed(state) : 1.0F;
+        boolean heldToolUsable = !held.isEmpty() && held.isCorrectToolForDrops(state)
+                && (!held.isDamageableItem()
+                || held.getDamageValue() < held.getMaxDamage() - 1);
+        float bestSpeed = heldToolUsable ? held.getDestroySpeed(state) : 1.0F;
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack candidate = companion.getInventory().getItem(slot);
             if (candidate.isEmpty() || !candidate.isCorrectToolForDrops(state)
@@ -770,7 +774,7 @@ public final class CompanionWorkGoal extends Goal {
         return switch (companion.getWorkOrder()) {
             case WOODCUTTING -> state.is(BlockTags.LOGS);
             case STONE_MINING, ORE_MINING -> isMiningCandidate(companion.getWorkOrder(), state)
-                    && !tool.isEmpty() && tool.isCorrectToolForDrops(state);
+                    && hasSuitableTool(state);
             case FARMING -> isFarmHarvestTarget(pos, state);
             case PLANTING -> state.isAir();
             default -> false;
