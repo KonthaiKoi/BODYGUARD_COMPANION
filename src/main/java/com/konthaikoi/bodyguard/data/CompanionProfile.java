@@ -116,7 +116,7 @@ public final class CompanionProfile {
     public void markDead(long reviveAtGameTime) {
         this.activeEntityId = null;
         this.reviveAtGameTime = reviveAtGameTime;
-        this.lifecycleState = CompanionLifecycleState.PARKED;
+        this.lifecycleState = CompanionLifecycleState.DEAD;
     }
 
     public CompanionProfile copy() { return load(save()); }
