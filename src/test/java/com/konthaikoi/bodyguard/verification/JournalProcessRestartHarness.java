@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,6 +65,7 @@ public final class JournalProcessRestartHarness {
                 check(new String(marker, StandardCharsets.UTF_8).equals(OPERATION),
                         fault + ": side-effect marker remains byte-stable");
             }
+            verifySnapshotBoundary(dir, fault);
         } finally {
             deleteTree(dir);
         }
@@ -73,6 +75,10 @@ public final class JournalProcessRestartHarness {
         Files.createDirectories(dir);
         Path journal = dir.resolve("journal.log");
         if (fault == Fault.BEFORE_PREPARE) halt();
+        if (fault == Fault.DURING_PREPARE_APPEND) {
+            appendForced(journal, "PREPARE|");
+            halt();
+        }
         appendForced(journal, "PREPARE|" + OPERATION + "\n");
         if (fault == Fault.AFTER_PREPARE_FORCE) halt();
 
@@ -91,7 +97,55 @@ public final class JournalProcessRestartHarness {
             halt();
         }
         appendForced(journal, "COMMIT|" + OPERATION + "\n");
+        if (fault == Fault.AFTER_COMMIT_FORCE) halt();
+        if (fault == Fault.DURING_SNAPSHOT_REPLACEMENT) {
+            writeForced(dir.resolve("snapshot.dat"), "SNAPSHOT|previous\n");
+            writeForced(dir.resolve("snapshot.tmp"), "SNAPSHOT|" + OPERATION);
+            halt();
+        }
+        if (fault == Fault.AFTER_VALIDATED_SNAPSHOT_REPLACEMENT_BEFORE_CLEANUP) {
+            writeForced(dir.resolve("snapshot.dat"), "SNAPSHOT|previous\n");
+            Path temp = dir.resolve("snapshot.tmp");
+            writeForced(temp, "SNAPSHOT|" + OPERATION + "\n");
+            String staged = Files.readString(temp, StandardCharsets.UTF_8);
+            if (!("SNAPSHOT|" + OPERATION + "\n").equals(staged)) {
+                throw new IOException("staged snapshot validation failed");
+            }
+            Files.move(temp, dir.resolve("snapshot.dat"),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            halt();
+        }
         halt();
+    }
+
+    private static void verifySnapshotBoundary(Path dir, Fault fault) throws IOException {
+        Path snapshot = dir.resolve("snapshot.dat");
+        Path temp = dir.resolve("snapshot.tmp");
+        if (fault == Fault.DURING_SNAPSHOT_REPLACEMENT) {
+            check(Files.readString(snapshot, StandardCharsets.UTF_8).equals("SNAPSHOT|previous\n"),
+                    "interrupted pre-replacement staging must preserve the previous snapshot");
+            check(Files.exists(temp), "staged temporary snapshot must remain for diagnosis");
+            check(Files.exists(dir.resolve("journal.log")),
+                    "journal must remain until replacement is validated");
+        } else if (fault == Fault.AFTER_VALIDATED_SNAPSHOT_REPLACEMENT_BEFORE_CLEANUP) {
+            check(Files.readString(snapshot, StandardCharsets.UTF_8)
+                            .equals("SNAPSHOT|" + OPERATION + "\n"),
+                    "validated replacement snapshot must be visible after restart");
+            check(!Files.exists(temp), "atomic replacement must consume the temporary snapshot");
+            check(Files.exists(dir.resolve("journal.log")),
+                    "journal must remain until post-replacement cleanup is authorized");
+        }
+    }
+
+    private static void writeForced(Path path, String value) throws IOException {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        try (FileChannel channel = FileChannel.open(path,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE)) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
     }
 
     private static String recover(Path dir) throws IOException {
@@ -175,10 +229,13 @@ public final class JournalProcessRestartHarness {
 
     private enum Fault {
         BEFORE_PREPARE("NO_OPERATION", false),
+        DURING_PREPARE_APPEND("NO_OPERATION", false),
         AFTER_PREPARE_FORCE("PENDING_RECONCILIATION", false),
         AFTER_EFFECT_BEFORE_COMMIT("AMBIGUOUS_RECONCILIATION", true),
         DURING_COMMIT_APPEND("AMBIGUOUS_RECONCILIATION", true),
-        AFTER_COMMIT_FORCE("COMMITTED", true);
+        AFTER_COMMIT_FORCE("COMMITTED", true),
+        DURING_SNAPSHOT_REPLACEMENT("COMMITTED", true),
+        AFTER_VALIDATED_SNAPSHOT_REPLACEMENT_BEFORE_CLEANUP("COMMITTED", true);
 
         private final String expectedRecovery;
         private final boolean effectWritten;
