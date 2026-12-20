@@ -160,7 +160,11 @@ public final class BodyguardCommands {
                                 .then(Commands.literal("plant")
                                         .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.PLANTING)))
                                 .then(Commands.literal("collect")
-                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.COLLECT_ITEMS))))
+                                        .executes(context -> setWorkOrder(context.getSource(), CompanionWorkOrder.COLLECT_ITEMS))
+                                        .then(Commands.argument("item", StringArgumentType.word())
+                                                .executes(context -> setPickupItemOrder(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "item"))))))
                         .then(Commands.literal("find")
                                 .then(Commands.literal("biome")
                                         .then(Commands.argument("biome", StringArgumentType.word())
@@ -191,6 +195,17 @@ public final class BodyguardCommands {
                                             "bodyguard_companion.command.status.detailed", name, translatedMode, translatedWork), false);
                                     return 1;
                                 })));
+    }
+
+    private static int setPickupItemOrder(net.minecraft.commands.CommandSourceStack source,
+                                           String itemId)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!CompanionLifecycleService.setPickupItemForOwner(player, itemId)) {
+            source.sendFailure(Component.translatable("bodyguard_companion.command.work.collect_item_failed", itemId));
+            return 0;
+        }
+        return 1;
     }
 
     private static int setWorkOrder(net.minecraft.commands.CommandSourceStack source,
