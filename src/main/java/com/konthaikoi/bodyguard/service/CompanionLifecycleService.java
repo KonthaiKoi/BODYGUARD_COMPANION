@@ -77,8 +77,8 @@ public final class CompanionLifecycleService {
         CompanionSavedData savedData = CompanionSavedData.get(owner.serverLevel());
         CompanionProfile profile = findProfileByOwner(savedData, owner.getUUID());
         if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ERROR) {
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "Your Companion is in recovery-required state. Ask a server operator to inspect the journal."));
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.error.recovery_required"));
             return null;
         }
 
@@ -109,8 +109,8 @@ public final class CompanionLifecycleService {
         BlockPos spawn = findSafeSpawn(level, owner, companion);
         if (spawn == null) {
             companion.discard();
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "No safe loaded place was found nearby for your Companion."));
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.error.no_safe_spawn"));
             return null;
         }
 
