@@ -243,6 +243,9 @@ public final class CompanionScreen extends Screen {
                 left + 12, top + 62, 0xD0D8E0, false);
 
         if (tab == Tab.OVERVIEW) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_name",
+                    companion.getOwnerName().isBlank() ? "—" : companion.getOwnerName()),
+                    left + 12, top + 68, 0xD0D8E0, false);
             Component displayName = companion.getCustomName() == null
                     ? companion.getDisplayName() : companion.getCustomName();
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_value", displayName),
