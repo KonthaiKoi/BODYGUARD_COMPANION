@@ -384,7 +384,7 @@ public final class CompanionLifecycleService {
         if (entity == null || !entity.isAlive()
                 || entity.getEntityGeneration() != previous.getEntityGeneration()
                 || !owner.getUUID().equals(entity.getOwnerId())
-                || target.serverLevel() != entity.serverLevel()
+                || target.serverLevel() != entity.level()
                 || target.distanceToSqr(entity) > 128.0D * 128.0D) return false;
 
         CompanionProfile candidate = previous.copy();
