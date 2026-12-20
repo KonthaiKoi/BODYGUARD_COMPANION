@@ -13,6 +13,13 @@ This document records public design patterns reviewed during development. It is 
 
 These are reference points for user experience and feature discovery only. BODYGUARD_COMPANION keeps its own identity, data model, UI, and server-authoritative action flow.
 
+### Source-level review: worker food and inventory patterns
+
+- [MineColonies ItemStackUtils.java](https://github.com/ldtteam/minecolonies/blob/7fdcb90252a0b57af149a88deb3b83a9bc992573/src/main/java/com/minecolonies/api/util/ItemStackUtils.java) and [EntityAIEatTask.java](https://github.com/ldtteam/minecolonies/blob/7fdcb90252a0b57af149a88deb3b83a9bc992573/src/main/java/com/minecolonies/core/entity/ai/minimal/EntityAIEatTask.java) were reviewed for worker food selection and staged task design. The useful design ideas are to evaluate the actual ItemStack food properties, separate deciding that food is needed from selecting a suitable stack, and keep eating behavior as a bounded AI task rather than an unbounded inventory scan every tick.
+- The reviewed MineColonies repository is GPL-3.0. No MineColonies source was copied into this project. Its implementation is treated as a design reference only; BODYGUARD_COMPANION keeps an independent implementation and data model.
+- BODYGUARD_COMPANION currently uses the vanilla item-stack food properties available to its entity, skips effect-bearing food, consumes only from its own inventory, and applies a cooldown. Because the Companion is not a player and has no vanilla hunger bar, this is explicitly a health self-care behavior rather than a simulated player hunger system.
+- Tool selection also compares the destroy speed of every suitable utility tool in storage against the currently held tool, then swaps stacks without duplication. This preserves item metadata and avoids choosing a slower tool just because the held item was already technically valid.
+
 ## What this project adopts
 
 1. **Explainable work, not silent work.** A player should be able to see whether the Companion is searching, moving, working, waiting for supplies, blocked by a server rule, unable to reach a target, or unable to store an item. The current Work Status system implements this first layer.
