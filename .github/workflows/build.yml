@@ -13,6 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 17
@@ -97,6 +98,7 @@ jobs:
 
   windows-journal:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 17
@@ -109,5 +111,5 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
-      - name: Compile and run journal verification harnesses on Windows
+      - name: Compile and run verification harnesses on Windows
         run: gradle check --no-daemon

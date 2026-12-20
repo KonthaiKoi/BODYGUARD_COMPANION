@@ -246,6 +246,28 @@ real power-loss behavior, event ordering, or lifecycle correctness. The
 production journal remains unimplemented and architecture signoff remains
 withheld.
 
+### CI #100 — source-level target/attack gate and five-task cross-platform verification
+
+CI run #100 for commit `ed6e656eea57ae0861ecdc9080274707c8d75f23`
+completed successfully on 2026-12-20:
+https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50586917580
+
+Both Ubuntu and Windows completed all five Gradle JavaExec verification tasks:
+- JournalFailureInjectionHarness: 8 scenarios passed.
+- JournalFormatHarness: 19 test groups passed.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
+- JournalSnapshotCompactionHarness: 10 scenarios passed.
+- NonCombatBehaviorGateHarness: scanned all production Java sources and found
+  no autonomous target/attack goal registration.
+
+The Ubuntu job also passed the Forge Dedicated Server ready-marker smoke test
+and artifact upload. Workflow jobs now have bounded 15-minute timeouts.
+
+**Evidence boundary:** the additional target/attack guard is a static source
+scan, not a runtime behavior test. All persistence harnesses remain test-only;
+the production journal and Minecraft lifecycle integration are not implemented.
+No architecture signoff is implied.
+
 ## 7. Current gaps
 
 The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling. The `JournalSnapshotCompactionHarness` uses disposable temporary files to model snapshot replacement ordering, but it does not exercise the production save path, separate-process crashes, power loss, or Windows filesystem behavior.

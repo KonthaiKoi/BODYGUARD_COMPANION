@@ -1043,4 +1043,43 @@ No implementation is authorized by this draft. Architecture signoff remains
 withheld until the technical gates above are evidenced and the updated draft
 receives final review.
 
+======================================================================
+16. FOLLOW-UP SOURCE / CI AUDIT — 2026-12-20
+======================================================================
+
+Follow-up commit: ed6e656eea57ae0861ecdc9080274707c8d75f23
+CI run #100: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50586917580
+
+The follow-up source change removes the MeleeAttackGoal and
+OwnerDefenseTargetGoal registrations from BodyguardEntity. The legacy
+OwnerDefenseTargetGoal class remains in the source tree but is not instantiated
+by the Companion entity. No TargetPolicy implementation exists. Autonomous
+target/attack behavior therefore remains disabled.
+
+A test-only NonCombatBehaviorGateHarness is wired into Gradle check. It scans
+all production Java source files and rejects imports/registrations of
+MeleeAttackGoal, OwnerDefenseTargetGoal and direct targetSelector.addGoal calls.
+It also asserts the baseline owner-follow and wander goals remain present. This
+is a source-level regression guard, not a runtime behavior test.
+
+CI #100 completed successfully on both Windows and Ubuntu:
+- JournalFailureInjectionHarness: 8 scenarios passed.
+- JournalFormatHarness: 19 test groups passed.
+- JournalProcessRestartHarness: 8 separate-process crash/restart scenarios passed.
+- JournalSnapshotCompactionHarness: 10 scenarios passed.
+- NonCombatBehaviorGateHarness: scanned the production source tree and passed.
+- Ubuntu Gradle build, Forge Dedicated Server ready-marker smoke test and
+  artifact upload passed.
+- Windows Gradle check passed.
+
+The current BodyguardEntity source blob SHA is recorded in the follow-up
+verification matrix and Git history. The older source evidence manifest above
+remains a dated historical audit, not a claim about the latest main branch.
+
+No architecture signoff is granted by these tests. The production journal,
+authoritative CompanionRecord migration, lifecycle reconciliation, permissions,
+safe-spawn algorithm, inventory ownership, dedicated-server classloading
+coverage beyond startup, and full Forge GameTests remain unimplemented or
+unverified. The compile probe and test-only harnesses do not close those gates.
+
 END OF ARCHITECTURE V3 DRAFT
