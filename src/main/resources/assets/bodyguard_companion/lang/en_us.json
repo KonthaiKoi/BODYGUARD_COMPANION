@@ -85,5 +85,8 @@
   "bodyguard_companion.hiring_contract.used": "A new bodyguard has been hired.",
   "bodyguard_companion.gui.death_hint": "If your Bodyguard dies, collect the Remains. The old one cannot return.",
   "bodyguard_companion.gui.hiring_hint": "Craft a Hiring Contract: 2 Paper + 1 Iron Ingot + 1 Emerald.",
-  "itemGroup.bodyguard_companion": "Bodyguard"
+  "itemGroup.bodyguard_companion": "Bodyguard",
+  "bodyguard_companion.gui.follow_distance": "Follow distance: %s blocks",
+  "bodyguard_companion.gui.follow_closer": "Follow closer",
+  "bodyguard_companion.gui.follow_farther": "Follow farther"
 }
