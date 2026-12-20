@@ -44,6 +44,7 @@ public final class CompanionLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.onFollowTargetUnavailable(player);
             CompanionLifecycleService.parkForOwner(player);
         }
     }
@@ -51,6 +52,7 @@ public final class CompanionLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            CompanionLifecycleService.onFollowTargetUnavailable(player);
             CompanionLifecycleService.ensureActiveForOwner(player);
         }
     }
