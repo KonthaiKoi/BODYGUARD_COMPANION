@@ -88,5 +88,7 @@
   "itemGroup.bodyguard_companion": "Bodyguard",
   "bodyguard_companion.gui.follow_distance": "Follow distance: %s blocks",
   "bodyguard_companion.gui.follow_closer": "Follow closer",
-  "bodyguard_companion.gui.follow_farther": "Follow farther"
+  "bodyguard_companion.gui.follow_farther": "Follow farther",
+  "bodyguard_companion.gui.mode_value": "Behavior: %s",
+  "bodyguard_companion.gui.health": "Health: %s / %s"
 }
