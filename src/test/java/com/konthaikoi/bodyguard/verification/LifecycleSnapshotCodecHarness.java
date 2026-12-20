@@ -21,6 +21,7 @@ public final class LifecycleSnapshotCodecHarness {
         deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
+        ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
         trailingBytesRejected(); count++;
@@ -95,6 +96,26 @@ public final class LifecycleSnapshotCodecHarness {
                 LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
         check(snapshot.state() == CompanionLifecycleState.DEAD,
                 "terminal death state must survive journal snapshot encoding");
+    }
+
+    private static void ownershipTransferPreservesProfileIdentity() throws Exception {
+        UUID originalOwner = UUID.randomUUID();
+        UUID newOwner = UUID.randomUUID();
+        UUID companionId = UUID.randomUUID();
+        CompanionProfile profile = new CompanionProfile(companionId, originalOwner);
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 3, 70, 3);
+        profile.markActive();
+        profile.setOwnerId(newOwner);
+        var restored = LifecycleSnapshotCodec.decode(
+                LifecycleSnapshotCodec.encode(profile.toSnapshot()));
+        check(companionId.equals(restored.companionId()),
+                "ownership transfer must preserve Companion identity");
+        check(newOwner.equals(restored.ownerId()),
+                "ownership transfer must persist the new owner UUID");
+        check(restored.state() == CompanionLifecycleState.ACTIVE,
+                "ownership transfer must preserve the active lifecycle state");
+        check(restored.generation() == 1L,
+                "ownership transfer must not create a new Companion generation");
     }
 
     private static void invalidDisplayNameRejected() throws Exception {
