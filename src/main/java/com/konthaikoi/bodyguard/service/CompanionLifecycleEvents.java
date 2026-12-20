@@ -5,6 +5,7 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -51,6 +52,14 @@ public final class CompanionLifecycleEvents {
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionLifecycleService.ensureActiveForOwner(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onCompanionDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity companion
+                && companion.level() instanceof ServerLevel level) {
+            CompanionLifecycleService.recordCompanionDeath(companion, level);
         }
     }
 
