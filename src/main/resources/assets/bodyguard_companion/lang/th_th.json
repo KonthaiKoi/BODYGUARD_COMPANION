@@ -115,5 +115,7 @@
   "bodyguard_companion.gui.tab.work": "งาน",
   "bodyguard_companion.gui.work.hint": "เลือกงานเก็บทรัพยากร ไอเทมที่ได้จะตกอยู่ใกล้ ๆ",
   "bodyguard_companion.gui.owner_name": "เจ้าของ: %s",
-  "bodyguard_companion.command.status.detailed": "บอดี้การ์ด: %s | โหมด: %s | งาน: %s"
+  "bodyguard_companion.command.status.detailed": "บอดี้การ์ด: %s | โหมด: %s | งาน: %s",
+  "bodyguard_companion.gui.work.equipment_hint": "คลิกขวาด้วยขวาน พลั่ว จอบ ดาบ หรือชุดเกราะเพื่อสวมใส่ให้บอดี้การ์ด",
+  "bodyguard_companion.equipment.equipped": "สวมใส่แล้ว: %s"
 }
