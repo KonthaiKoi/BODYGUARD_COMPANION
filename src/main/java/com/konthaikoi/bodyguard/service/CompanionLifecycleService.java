@@ -366,6 +366,51 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    /** Transfers the existing Companion to an online player who does not already own a profile. */
+    public static boolean transferOwnershipForOwner(ServerPlayer owner, ServerPlayer target) {
+        if (owner == null || target == null || owner == target
+                || owner.getServer() == null || owner.getServer() != target.getServer()) return false;
+
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile previous = findProfileByOwner(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || findProfileByOwner(data, target.getUUID()) != null) return false;
+
+        BodyguardEntity entity = findLoadedEntity(server, previous.getActiveEntityId());
+        if (entity == null || !entity.isAlive()
+                || entity.getEntityGeneration() != previous.getEntityGeneration()
+                || !owner.getUUID().equals(entity.getOwnerId())) return false;
+
+        CompanionProfile candidate = previous.copy();
+        candidate.setOwnerId(target.getUUID());
+        candidate.setMode(CompanionMode.FOLLOW_OWNER);
+        candidate.setFollowTargetId(null);
+        UUID operationId = UUID.randomUUID();
+
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            data.putProfile(candidate);
+            bindRuntimeState(entity, candidate);
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            data.putProfile(candidate);
+            writeSnapshotIfSafe(server, journal, data);
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.ownership.transferred", target.getGameProfile().getName()));
+            target.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.ownership.received", owner.getGameProfile().getName()));
+            return true;
+        } catch (IOException failure) {
+            candidate.markError();
+            data.putProfile(candidate);
+            LOGGER.error("Companion ownership transfer could not be durably committed; profile was locked for recovery.", failure);
+            return false;
+        }
+    }
+
     public static void reconcileEntityOnJoin(BodyguardEntity entity, ServerLevel level) {
         if (!JOURNALS.containsKey(level.getServer()) || entity.getCompanionId() == null) return;
         CompanionProfile profile = CompanionSavedData.get(level).getProfile(entity.getCompanionId());
