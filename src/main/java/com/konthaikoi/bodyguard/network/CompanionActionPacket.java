@@ -71,6 +71,14 @@ public final class CompanionActionPacket {
                         if (target != null) success = CompanionLifecycleService.setFollowTargetForOwner(player, target);
                     }
                 }
+                case "follow_distance" -> {
+                    try {
+                        int distance = Integer.parseInt(packet.value);
+                        success = CompanionLifecycleService.setFollowDistanceForOwner(player, distance);
+                    } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
                 case "talk" -> {
                     int line = player.getRandom().nextInt(5) + 1;
                     player.sendSystemMessage(Component.translatable("bodyguard_companion.dialogue.line." + line));
