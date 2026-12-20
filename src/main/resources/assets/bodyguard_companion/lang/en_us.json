@@ -184,5 +184,13 @@
   "bodyguard_companion.work_status.inventory_full": "Storage is full. Make room to continue.",
   "bodyguard_companion.gui.work_radius": "Work area radius: %s blocks",
   "bodyguard_companion.gui.work_radius_smaller": "Smaller work area",
-  "bodyguard_companion.gui.work_radius_larger": "Larger work area"
+  "bodyguard_companion.gui.work_radius_larger": "Larger work area",
+  "bodyguard_companion.dialogue.status.searching": "I'm checking the area for a suitable task.",
+  "bodyguard_companion.dialogue.status.moving": "I'm heading toward the assigned work area.",
+  "bodyguard_companion.dialogue.status.working": "I'm working on %s right now.",
+  "bodyguard_companion.dialogue.status.waiting_for_supplies": "I need the right tools or supplies for %s.",
+  "bodyguard_companion.dialogue.status.no_target": "I couldn't find a matching target for %s nearby.",
+  "bodyguard_companion.dialogue.status.blocked_by_rules": "The server rules currently prevent me from doing this task.",
+  "bodyguard_companion.dialogue.status.unreachable": "I couldn't reach the last target, so I'll look for another.",
+  "bodyguard_companion.dialogue.status.inventory_full": "My storage is full. Please make some room before I collect more."
 }
