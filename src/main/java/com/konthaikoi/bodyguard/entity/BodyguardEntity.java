@@ -23,6 +23,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_OWNER_ID =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> DATA_FOLLOW_DISTANCE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
 
     private UUID companionId;
     private long entityGeneration;
@@ -42,6 +44,7 @@ public class BodyguardEntity extends PathfinderMob {
         super.defineSynchedData();
         this.entityData.define(DATA_SKIN_SOURCE, "");
         this.entityData.define(DATA_OWNER_ID, "");
+        this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -59,6 +62,10 @@ public class BodyguardEntity extends PathfinderMob {
         catch (IllegalArgumentException ignored) { return null; }
     }
     public long getEntityGeneration() { return entityGeneration; }
+    public int getFollowDistance() { return this.entityData.get(DATA_FOLLOW_DISTANCE); }
+    public void setFollowDistance(int distance) {
+        this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(12, distance)));
+    }
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
 
@@ -98,6 +105,7 @@ public class BodyguardEntity extends PathfinderMob {
         // Mutable owner/behavior/customization fields are restored from the
         // authoritative server profile, never trusted from entity NBT.
         this.entityData.set(DATA_OWNER_ID, "");
+        this.entityData.set(DATA_FOLLOW_DISTANCE, 5);
         mode = CompanionMode.FOLLOW_OWNER;
         followTargetId = null;
         setSkinSourceId(null);
