@@ -12,6 +12,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Uses a safe nearby spawn search that only checks already-loaded chunks.
 - Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. In FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, and WANDER modes, the Companion can defend its owner against hostile monsters that are already targeting that owner; PASSIVE disables this defense. It never selects players or unrelated monsters.
 - Uses low-priority idle gaze goals so the Companion looks toward nearby players and occasionally looks around when no higher-priority task is controlling its attention; follow behavior still looks toward its current follow target.
+- Work tasks are managed from the in-game GUI: gather wood, mine stone, mine ores, harvest mature crops, or plant supported vanilla crops on empty farmland using seeds stored in the Companion inventory. Work respects the `mobGriefing` game rule.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
 - Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
 - Lets the owner heal an injured Companion by right-clicking it with an edible item; the item is consumed only when health is actually restored. Creative players do not consume food.
