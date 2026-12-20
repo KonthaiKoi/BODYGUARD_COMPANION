@@ -85,5 +85,8 @@
   "bodyguard_companion.hiring_contract.used": "จ้างบอดี้การ์ดคนใหม่แล้ว",
   "bodyguard_companion.gui.death_hint": "หากบอดี้การ์ดเสียชีวิต ให้เก็บซากของเขา ตัวเดิมจะไม่กลับมาอีก",
   "bodyguard_companion.gui.hiring_hint": "คราฟสัญญาจ้าง: กระดาษ 2 + แท่งเหล็ก 1 + มรกต 1",
-  "itemGroup.bodyguard_companion": "บอดี้การ์ด"
+  "itemGroup.bodyguard_companion": "บอดี้การ์ด",
+  "bodyguard_companion.gui.follow_distance": "ระยะติดตาม: %s บล็อก",
+  "bodyguard_companion.gui.follow_closer": "ให้ตามใกล้ขึ้น",
+  "bodyguard_companion.gui.follow_farther": "ให้ตามห่างขึ้น"
 }
