@@ -132,5 +132,6 @@
   "bodyguard_companion.gui.inventory.open": "เปิดกระเป๋าเก็บของ",
   "bodyguard_companion.gui.inventory.title": "กระเป๋าบอดี้การ์ด",
   "bodyguard_companion.gui.inventory.storage": "ช่องเก็บของ",
-  "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง"
+  "bodyguard_companion.gui.equipment.slot.offhand": "มือรอง",
+  "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s"
 }
