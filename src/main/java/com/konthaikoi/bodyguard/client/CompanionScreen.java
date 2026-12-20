@@ -403,7 +403,7 @@ public final class CompanionScreen extends Screen {
         graphics.fillGradient(left, top, left + 368, top + 28, 0xFF344B62, 0xFF202D3D);
         graphics.fill(left, top + 28, left + 3, top + 260, 0xFF5B9A91);
         graphics.fill(left + 3, top + 82, left + 365, top + 83, 0xFF34495D);
-        graphics.fill(left + 8, top + 90, left + 360, top + 220, 0xAA1B2633);
+        graphics.fill(left + 8, top + 90, left + 360, top + 228, 0xAA1B2633);
         graphics.fill(left + 8, top + 90, left + 360, top + 91, 0xFF31465A);
         graphics.drawCenteredString(font, title, width / 2, top + 9, 0xFFF3F6FA);
         graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status",
@@ -480,7 +480,8 @@ public final class CompanionScreen extends Screen {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.item.label"),
                     left + 12, top + 180, 0xFFFFFF, false);
             if (!searchStatus.getString().isBlank()) {
-                graphics.drawString(font, searchStatus, left + 12, top + 214, 0xFFB8DCCF, false);
+                graphics.drawString(font, font.substrByWidth(searchStatus, 336),
+                        left + 12, top + 214, 0xFFB8DCCF, false);
             }
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
