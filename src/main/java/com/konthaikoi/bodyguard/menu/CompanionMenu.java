@@ -8,7 +8,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
@@ -89,8 +88,8 @@ public final class CompanionMenu extends AbstractContainerMenu {
             // Shift-clicking Companion storage returns items to the player.
             moved = moveItemStackTo(source, PLAYER_START, PLAYER_END, true);
         } else {
-            // Try a compatible equipment slot first, then place any remainder
-            // into the 27-slot Companion inventory.
+            // Auto-equip armor and useful hand items first. Any remaining
+            // stack is moved into the Companion storage instead of being lost.
             int targetEquipment = findEquipmentSlot(source);
             if (targetEquipment >= 0) {
                 Slot destination = slots.get(targetEquipment);
@@ -115,13 +114,7 @@ public final class CompanionMenu extends AbstractContainerMenu {
     }
 
     private int findEquipmentSlot(ItemStack stack) {
-        if (stack.isEmpty()) return -1;
-
-        // Tools belong in the main hand; offensive weapon classes are not
-        // accepted by this companion work/equipment menu.
-        if (stack.getItem() instanceof DiggerItem) return 0;
-        if (stack.getItem() instanceof SwordItem || stack.getItem() instanceof ProjectileWeaponItem
-                || stack.getItem() instanceof TridentItem || stack.getItem() instanceof ShieldItem) return -1;
+        if (stack.isEmpty() || isCombatWeapon(stack)) return -1;
 
         EquipmentSlot[] armorSlots = {
                 EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
@@ -132,7 +125,21 @@ public final class CompanionMenu extends AbstractContainerMenu {
                 return menuSlots[i];
             }
         }
+
+        // Tools are preferred in the main hand. Ordinary items can be held in
+        // either hand, so blocks, food, buckets and utility items are not
+        // forced into storage when the player shift-clicks them.
+        if (!slots.get(0).hasItem() && stack.getItem() instanceof DiggerItem) return 0;
+        if (!slots.get(0).hasItem()) return 0;
+        if (!slots.get(1).hasItem()) return 1;
         return -1;
+    }
+
+    private static boolean isCombatWeapon(ItemStack stack) {
+        return stack.getItem() instanceof SwordItem
+                || stack.getItem() instanceof ProjectileWeaponItem
+                || stack.getItem() instanceof TridentItem
+                || stack.getItem() instanceof ShieldItem;
     }
 
     private static final class EquipmentSlotView extends Slot {
@@ -170,11 +177,10 @@ public final class CompanionMenu extends AbstractContainerMenu {
         }
 
         @Override public boolean mayPlace(ItemStack stack) {
-            if (stack.isEmpty()) return false;
-            if (stack.getItem() instanceof SwordItem || stack.getItem() instanceof ProjectileWeaponItem
-                    || stack.getItem() instanceof TridentItem || stack.getItem() instanceof ShieldItem) return false;
-            if (equipmentSlot == EquipmentSlot.MAINHAND) return stack.getItem() instanceof DiggerItem;
-            if (equipmentSlot == EquipmentSlot.OFFHAND) return false;
+            if (stack.isEmpty() || isCombatWeapon(stack)) return false;
+            if (equipmentSlot == EquipmentSlot.MAINHAND || equipmentSlot == EquipmentSlot.OFFHAND) {
+                return true;
+            }
             return stack.canEquip(equipmentSlot, entity);
         }
 
