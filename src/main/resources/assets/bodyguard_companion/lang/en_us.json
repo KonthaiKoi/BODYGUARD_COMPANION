@@ -181,5 +181,8 @@
   "bodyguard_companion.work_status.no_target": "No suitable task target found nearby.",
   "bodyguard_companion.work_status.blocked_by_rules": "Work is disabled by the server's mob-griefing rule.",
   "bodyguard_companion.work_status.unreachable": "The last target was unreachable. Looking for another.",
-  "bodyguard_companion.work_status.inventory_full": "Storage is full. Make room to continue."
+  "bodyguard_companion.work_status.inventory_full": "Storage is full. Make room to continue.",
+  "bodyguard_companion.gui.work_radius": "Work area radius: %s blocks",
+  "bodyguard_companion.gui.work_radius_smaller": "Smaller work area",
+  "bodyguard_companion.gui.work_radius_larger": "Larger work area"
 }
