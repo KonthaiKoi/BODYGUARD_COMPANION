@@ -28,10 +28,10 @@ public final class CompanionJournalHarness {
             UUID op = UUID.randomUUID(), companion = UUID.randomUUID();
             try (CompanionJournal journal = CompanionJournal.open(root)) {
                 journal.append(CompanionJournal.RecordType.PREPARE, op, companion, 0, new byte[] {1, 2});
-                journal.append(CompanionJournal.RecordType.COMMIT, UUID.randomUUID(), companion, 1, new byte[] {3});
+                journal.append(CompanionJournal.RecordType.COMMIT, op, companion, 1, new byte[] {3});
             }
             try (CompanionJournal reopened = CompanionJournal.open(root)) {
-                check(reopened.records().size() == 2, "both records replay");
+                check(reopened.records().size() == 2, "PREPARE and COMMIT with the same operation ID replay");
                 check(reopened.nextSequence() == 3, "sequence resumes");
                 check(Arrays.equals(reopened.records().get(0).payload(), new byte[] {1, 2}), "payload retained");
             }

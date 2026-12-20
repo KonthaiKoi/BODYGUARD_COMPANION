@@ -64,7 +64,7 @@ public final class CompanionJournal implements AutoCloseable {
     private final Path journalDir;
     private final Path quarantineDir;
     private final List<JournalRecord> records = new ArrayList<>();
-    private final Map<UUID, JournalRecord> operations = new HashMap<>();
+    private final Map<OperationPhase, JournalRecord> operations = new HashMap<>();
     private Path activeSegment;
     private long nextSequence;
     private boolean closed;
@@ -98,7 +98,8 @@ public final class CompanionJournal implements AutoCloseable {
         ensureWritable();
         JournalRecord candidate = new JournalRecord(nextSequence, type, operationId,
                 companionId, expectedRevision, payload);
-        JournalRecord previous = operations.get(operationId);
+        OperationPhase phaseKey = new OperationPhase(operationId, type);
+        JournalRecord previous = operations.get(phaseKey);
         if (previous != null) {
             if (previous.type() == type && previous.companionId().equals(companionId)
                     && previous.expectedRevision() == expectedRevision
@@ -122,7 +123,7 @@ public final class CompanionJournal implements AutoCloseable {
         }
 
         records.add(candidate);
-        operations.put(operationId, candidate);
+        operations.put(phaseKey, candidate);
         nextSequence++;
         return candidate;
     }
@@ -206,12 +207,13 @@ public final class CompanionJournal implements AutoCloseable {
                 catch (IOException unsupported) { quarantineAndThrow(segments, "unknown-record-type"); return; }
                 JournalRecord record = new JournalRecord(sequence, type, operationId,
                         companionId, revision, payload);
-                JournalRecord prior = operations.get(operationId);
+                OperationPhase phaseKey = new OperationPhase(operationId, type);
+                JournalRecord prior = operations.get(phaseKey);
                 if (prior != null && (prior.type() != type || !prior.companionId().equals(companionId)
                         || prior.expectedRevision() != revision || !Arrays.equals(prior.payload(), payload)))
                     quarantineAndThrow(segments, "conflicting-operation-id");
                 if (prior == null) {
-                    operations.put(operationId, record);
+                    operations.put(phaseKey, record);
                     records.add(record);
                 }
                 expectedSequence++;
@@ -329,6 +331,8 @@ public final class CompanionJournal implements AutoCloseable {
         throw new IOException("Journal quarantined (" + reason + "); Companion mutations are disabled. Copy: "
                 + destination);
     }
+
+    private record OperationPhase(UUID operationId, RecordType type) {}
 
     private void ensureWritable() throws IOException {
         if (closed) throw new IOException("Journal is closed");
