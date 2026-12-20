@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.UUID;
 
-/** Pure-Java tests for lifecycle journal payload encoding. */
+/** Pure-Java tests for lifecycle journal payload encoding and customization persistence. */
 public final class LifecycleSnapshotCodecHarness {
     private LifecycleSnapshotCodecHarness() {}
 
@@ -15,6 +15,8 @@ public final class LifecycleSnapshotCodecHarness {
         int count = 0;
         roundTrip(); count++;
         nullableIdsRoundTrip(); count++;
+        customizationFieldsRoundTrip(); count++;
+        invalidDisplayNameRejected(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
         trailingBytesRejected(); count++;
@@ -41,6 +43,20 @@ public final class LifecycleSnapshotCodecHarness {
         check(decoded.entityId() == null && decoded.followTargetId() == null,
                 "nullable IDs must remain absent");
     }
+    private static void customizationFieldsRoundTrip() throws Exception {
+        UUID skinSource = UUID.randomUUID();
+        var original = new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), 2, CompanionLifecycleState.ACTIVE, CompanionMode.FOLLOW_OWNER,
+                null, "minecraft:overworld", 1, 70, 1, "New's Guard", skinSource);
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(original));
+        check("New's Guard".equals(decoded.displayName()), "display name must survive journal encoding");
+        check(skinSource.equals(decoded.skinSourceId()), "skin source UUID must survive journal encoding");
+    }
+    private static void invalidDisplayNameRejected() throws Exception {
+        expectIllegalArgument(() -> new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
+                null, 0, CompanionLifecycleState.PARKED, CompanionMode.PASSIVE,
+                null, "minecraft:overworld", 0, 70, 0, "bad\nname", null));
+    }
     private static void badMagicRejected() throws Exception {
         byte[] bytes = LifecycleSnapshotCodec.encode(sample());
         bytes[0] ^= 1;
@@ -56,12 +72,9 @@ public final class LifecycleSnapshotCodecHarness {
         expectFailure(() -> LifecycleSnapshotCodec.decode(extended));
     }
     private static void invalidCoordinatesRejected() throws Exception {
-        try {
-            new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
-                    null, 0, CompanionLifecycleState.PARKED, CompanionMode.STAY_GUARD,
-                    null, "minecraft:overworld", Double.NaN, 0, 0);
-            throw new AssertionError("Non-finite coordinates must be rejected");
-        } catch (IllegalArgumentException expected) { }
+        expectIllegalArgument(() -> new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
+                null, 0, CompanionLifecycleState.PARKED, CompanionMode.STAY_GUARD,
+                null, "minecraft:overworld", Double.NaN, 0, 0));
     }
     private static void oversizedPayloadRejected() throws Exception {
         expectFailure(() -> LifecycleSnapshotCodec.decode(new byte[2049]));
@@ -69,6 +82,10 @@ public final class LifecycleSnapshotCodecHarness {
     private static void expectFailure(Checked action) throws Exception {
         try { action.run(); throw new AssertionError("Expected IOException"); }
         catch (IOException expected) {}
+    }
+    private static void expectIllegalArgument(Checked action) throws Exception {
+        try { action.run(); throw new AssertionError("Expected IllegalArgumentException"); }
+        catch (IllegalArgumentException expected) {}
     }
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
