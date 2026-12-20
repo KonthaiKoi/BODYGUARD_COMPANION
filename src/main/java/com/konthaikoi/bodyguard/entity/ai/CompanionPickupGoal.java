@@ -40,6 +40,7 @@ public final class CompanionPickupGoal extends Goal {
     public boolean canContinueToUse() {
         return companion.getWorkOrder() == CompanionWorkOrder.COLLECT_ITEMS
                 && target != null && target.isAlive() && !target.getItem().isEmpty()
+                && companion.acceptsPickupItem(target.getItem())
                 && companion.getInventory().canAddItem(target.getItem())
                 && companion.level().hasChunkAt(target.blockPosition());
     }
@@ -87,6 +88,7 @@ public final class CompanionPickupGoal extends Goal {
         AABB area = companion.getBoundingBox().inflate(SEARCH_RADIUS, 6.0D, SEARCH_RADIUS);
         List<ItemEntity> nearby = companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
+                        && companion.acceptsPickupItem(item.getItem())
                         && companion.getInventory().canAddItem(item.getItem()));
         return nearby.stream()
                 .min(Comparator.comparingDouble(item -> companion.distanceToSqr(item)))
