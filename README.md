@@ -10,7 +10,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - A Companion death is permanent for that generation: it drops a collectible Bodyguard Remains item and is not silently revived on login.
 - A player can craft one Bodyguard Hiring Contract (2 paper, 1 iron ingot, 1 emerald) and use it after their Companion dies to hire exactly one replacement. The contract is not consumed if the player already has a living Companion or has no dead Companion profile.
 - Uses a safe nearby spawn search that only checks already-loaded chunks.
-- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. Autonomous attack/target selection remains disabled.
+- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. In FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, and WANDER modes, the Companion can defend its owner against hostile monsters that are already targeting that owner; PASSIVE disables this defense. It never selects players or unrelated monsters.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
 - Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
 - Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
@@ -22,7 +22,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Name, Skin, and Settings tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
 
-The current GUI can change behavior modes, follow an online player, adjust follow distance, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
+The current GUI can change behavior modes, follow an online player, adjust follow distance, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. The Companion's defense policy is automatic: it only retaliates against hostile monsters that are actively targeting its owner, and PASSIVE mode disables combat. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
 
 ## Commands
 
