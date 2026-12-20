@@ -82,5 +82,7 @@
   "item.bodyguard_companion.hiring_contract": "สัญญาจ้างบอดี้การ์ด",
   "item.bodyguard_companion.bodyguard_remains": "ร่างของบอดี้การ์ด",
   "bodyguard_companion.hiring_contract.not_needed": "ใช้สัญญาจ้างได้เฉพาะหลังจากบอดี้การ์ดเสียชีวิตแล้วเท่านั้น",
-  "bodyguard_companion.hiring_contract.used": "จ้างบอดี้การ์ดคนใหม่แล้ว"
+  "bodyguard_companion.hiring_contract.used": "จ้างบอดี้การ์ดคนใหม่แล้ว",
+  "bodyguard_companion.gui.death_hint": "หากบอดี้การ์ดเสียชีวิต ให้เก็บซากของเขา ตัวเดิมจะไม่กลับมาอีก",
+  "bodyguard_companion.gui.hiring_hint": "คราฟสัญญาจ้าง: กระดาษ 2 + แท่งเหล็ก 1 + มรกต 1"
 }
