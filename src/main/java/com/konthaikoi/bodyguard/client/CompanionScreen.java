@@ -151,6 +151,11 @@ public final class CompanionScreen extends Screen {
         addUnequipButton(left + 170, top + 110, "chest", EquipmentSlot.CHEST);
         addUnequipButton(left + 12, top + 138, "legs", EquipmentSlot.LEGS);
         addUnequipButton(left + 170, top + 138, "feet", EquipmentSlot.FEET);
+        Button inventory = Button.builder(Component.translatable("bodyguard_companion.gui.inventory.open"),
+                button -> send("open_inventory", ""))
+                .bounds(left + 12, top + 164, 308, 20).build();
+        inventory.active = isOwner();
+        addRenderableWidget(inventory);
     }
 
     private void addUnequipButton(int x, int y, String slotName, EquipmentSlot slot) {
