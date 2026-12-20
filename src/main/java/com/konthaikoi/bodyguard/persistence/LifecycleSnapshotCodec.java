@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.persistence;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
+import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -13,18 +14,18 @@ import java.util.UUID;
 /** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final int MAX_DIMENSION_LENGTH = 256;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                            String dimension, double x, double y, double z,
-                           String displayName, UUID skinSourceId, int followDistance) {
+                           String displayName, UUID skinSourceId, int followDistance, CompanionWorkOrder workOrder) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
                     || !CompanionProfile.isValidDisplayName(displayName)
-                    || followDistance < 3 || followDistance > 12)
+                    || followDistance < 3 || followDistance > 12 || workOrder == null)
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
@@ -38,7 +39,7 @@ public final class LifecycleSnapshotCodec {
                         CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                         String dimension, double x, double y, double z) {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
-                    dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null, 5);
+                    dimension, x, y, z, CompanionProfile.DEFAULT_DISPLAY_NAME, null, 5, CompanionWorkOrder.NONE);
         }
 
         /** Backward-compatible constructor for version-2 customization snapshots. */
@@ -47,7 +48,16 @@ public final class LifecycleSnapshotCodec {
                         String dimension, double x, double y, double z,
                         String displayName, UUID skinSourceId) {
             this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
-                    dimension, x, y, z, displayName, skinSourceId, 5);
+                    dimension, x, y, z, displayName, skinSourceId, 5, CompanionWorkOrder.NONE);
+        }
+
+        /** Backward-compatible constructor for version-3 follow-distance snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z,
+                        String displayName, UUID skinSourceId, int followDistance) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId,
+                    dimension, x, y, z, displayName, skinSourceId, followDistance, CompanionWorkOrder.NONE);
         }
     }
 
@@ -73,6 +83,7 @@ public final class LifecycleSnapshotCodec {
             output.writeUTF(snapshot.displayName());
             writeNullableUuid(output, snapshot.skinSourceId());
             output.writeInt(snapshot.followDistance());
+            output.writeUTF(snapshot.workOrder().name());
         }
         return bytes.toByteArray();
     }
@@ -105,15 +116,20 @@ public final class LifecycleSnapshotCodec {
             String displayName = CompanionProfile.DEFAULT_DISPLAY_NAME;
             UUID skinSource = null;
             int followDistance = 5;
+            CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
             if (version >= 2) {
                 displayName = input.readUTF();
                 skinSource = readNullableUuid(input);
             }
             if (version >= 3) followDistance = input.readInt();
+            if (version >= 4) {
+                try { workOrder = CompanionWorkOrder.valueOf(input.readUTF()); }
+                catch (IllegalArgumentException invalid) { throw new IOException("Unknown Companion work order", invalid); }
+            }
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z, displayName, skinSource, followDistance);
+                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workOrder);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }
