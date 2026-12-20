@@ -10,8 +10,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 
 /** Keeps the companion near its owner or an authorized follow target. */
 public final class OwnerFollowGoal extends Goal {
-    private static final double START_DISTANCE_SQR = 6.0D * 6.0D;
-    private static final double STOP_DISTANCE_SQR = 3.0D * 3.0D;
     private static final double MAX_TRACK_DISTANCE_SQR = 128.0D * 128.0D;
     private static final double MOVE_SPEED = 1.15D;
 
@@ -30,7 +28,7 @@ public final class OwnerFollowGoal extends Goal {
         if (companion.getMode() != CompanionMode.FOLLOW_OWNER
                 && companion.getMode() != CompanionMode.FOLLOW_PLAYER) return false;
         double distance = owner == null ? 0.0D : companion.distanceToSqr(owner);
-        return owner != null && distance > START_DISTANCE_SQR
+        return owner != null && distance > startDistanceSqr()
                 && distance < MAX_TRACK_DISTANCE_SQR;
     }
 
@@ -43,7 +41,7 @@ public final class OwnerFollowGoal extends Goal {
                 && companion.getMode() != CompanionMode.FOLLOW_PLAYER)
                 || !owner.isAlive() || owner.isSpectator()) return false;
         double distance = companion.distanceToSqr(owner);
-        return distance > STOP_DISTANCE_SQR
+        return distance > stopDistanceSqr()
                 && distance < MAX_TRACK_DISTANCE_SQR
                 && !companion.getNavigation().isDone();
     }
@@ -75,10 +73,20 @@ public final class OwnerFollowGoal extends Goal {
         return player != null && player.isAlive() && !player.isSpectator() ? player : null;
     }
 
+    private double startDistanceSqr() {
+        double threshold = companion.getFollowDistance() + 1.0D;
+        return threshold * threshold;
+    }
+
+    private double stopDistanceSqr() {
+        double threshold = Math.max(2.0D, companion.getFollowDistance() - 2.0D);
+        return threshold * threshold;
+    }
+
     private void updateNavigation() {
         if (owner == null) return;
         double distance = companion.distanceToSqr(owner);
-        if (distance <= STOP_DISTANCE_SQR || distance >= MAX_TRACK_DISTANCE_SQR) {
+        if (distance <= stopDistanceSqr() || distance >= MAX_TRACK_DISTANCE_SQR) {
             companion.getNavigation().stop();
             return;
         }
