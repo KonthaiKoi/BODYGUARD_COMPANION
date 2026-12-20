@@ -18,6 +18,7 @@ public final class LifecycleSnapshotCodecHarness {
         nullableIdsRoundTrip(); count++;
         customizationFieldsRoundTrip(); count++;
         profileNbtRoundTrip(); count++;
+        deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
@@ -73,6 +74,24 @@ public final class LifecycleSnapshotCodecHarness {
                 "legacy profiles must receive the default name");
         check(migrated.getSkinSourceId() == null, "legacy profiles must receive the default skin");
     }
+    private static void deadProfileStaysDeadAfterSaveLoad() {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 4, 70, 4);
+        profile.markActive();
+        profile.markDead(-1L);
+        check(profile.getLifecycleState() == CompanionLifecycleState.DEAD,
+                "death must be terminal, not treated as a parked companion");
+        check(profile.getActiveEntityId() == null,
+                "dead companion must not retain an active entity UUID");
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getLifecycleState() == CompanionLifecycleState.DEAD,
+                "terminal death state must survive NBT save/load");
+        var snapshot = LifecycleSnapshotCodec.decode(
+                LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(snapshot.state() == CompanionLifecycleState.DEAD,
+                "terminal death state must survive journal snapshot encoding");
+    }
+
     private static void invalidDisplayNameRejected() throws Exception {
         expectIllegalArgument(() -> new LifecycleSnapshotCodec.Snapshot(UUID.randomUUID(), UUID.randomUUID(),
                 null, 0, CompanionLifecycleState.PARKED, CompanionMode.PASSIVE,
