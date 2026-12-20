@@ -22,7 +22,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
 - Keeps server-side profile, lifecycle journal, and snapshot state authoritative. Owner authorization is keyed to the stable player UUID in the persistent profile, not a cached username; the owner UUID and display name are synchronized to clients and revalidated server-side after updates.
 - Supports persistent work orders: gather wood, mine stone, mine ores, harvest mature crops, and plant supported vanilla crops. Work orders survive profile snapshots and logout/login. The Companion searches a limited area around its work position, respects the `mobGriefing` gamerule, collects nearby drops into its persistent storage, and replants supported crops when matching seeds are available. Renewable sugar cane, cactus, and bamboo are harvested from the top down while their bottom segment is preserved.
-- Owners equip supported tools and armor through the Gear and Inventory GUI. Wood, stone, and ore work requires an appropriate equipped tool; ore drops still follow Minecraft tool-tier rules.
+- Owners equip supported tools and armor through the Gear and Inventory GUI. Wood work uses the vanilla log tag; stone and ore work use vanilla and Forge tags, so compatible modded blocks can participate when their mods register the expected tags. Mining still requires an appropriate equipped tool and respects Minecraft tool-tier rules.
 
 ## In-game management GUI
 
