@@ -61,6 +61,7 @@ public final class CompanionJournal implements AutoCloseable {
     }
 
     private final Path root;
+    private final Thread ownerThread;
     private final Path journalDir;
     private final Path quarantineDir;
     private final List<JournalRecord> records = new ArrayList<>();
@@ -71,6 +72,7 @@ public final class CompanionJournal implements AutoCloseable {
     private boolean failed;
 
     private CompanionJournal(Path root) throws IOException {
+        this.ownerThread = Thread.currentThread();
         this.root = root.toRealPath();
         Path dataDir = this.root.resolve("data").resolve("bodyguard_companion").normalize();
         this.journalDir = dataDir.resolve("journal").normalize();
@@ -79,9 +81,13 @@ public final class CompanionJournal implements AutoCloseable {
             throw new IOException("Journal path escapes world save root");
         Files.createDirectories(journalDir);
         Files.createDirectories(quarantineDir);
-        if (Files.isSymbolicLink(dataDir) || Files.isSymbolicLink(journalDir)
-                || Files.isSymbolicLink(quarantineDir))
-            throw new IOException("Symbolic-link journal paths are not supported");
+        Path dataRoot = this.root.resolve("data");
+        if (Files.isSymbolicLink(dataRoot) || Files.isSymbolicLink(dataDir)
+                || Files.isSymbolicLink(journalDir) || Files.isSymbolicLink(quarantineDir)
+                || !dataDir.toRealPath().startsWith(this.root)
+                || !journalDir.toRealPath().startsWith(this.root)
+                || !quarantineDir.toRealPath().startsWith(this.root))
+            throw new IOException("Journal paths must remain inside the world save root and cannot be symbolic links");
         this.nextSequence = 1L;
         loadAndRepair();
     }
@@ -284,8 +290,7 @@ public final class CompanionJournal implements AutoCloseable {
         ByteBuffer expected = ByteBuffer.allocate(SEGMENT_HEADER_BYTES).order(ByteOrder.BIG_ENDIAN);
         expected.put(SEGMENT_MAGIC).putShort((short) FORMAT_VERSION).putShort((short) 0)
                 .putLong(expectedFirstSequence);
-        return bytes.length > 0 && Arrays.equals(bytes,
-                Arrays.copyOf(expected.array(), bytes.length));
+        return Arrays.equals(bytes, Arrays.copyOf(expected.array(), bytes.length));
     }
 
     private boolean validPartialRecordHeader(byte[] bytes, int offset, int remaining,
@@ -335,6 +340,8 @@ public final class CompanionJournal implements AutoCloseable {
     private record OperationPhase(UUID operationId, RecordType type) {}
 
     private void ensureWritable() throws IOException {
+        if (Thread.currentThread() != ownerThread)
+            throw new IOException("Journal mutation must run on its owning server thread");
         if (closed) throw new IOException("Journal is closed");
         if (failed) throw new IOException("Journal is read-only after a prior failure");
     }
