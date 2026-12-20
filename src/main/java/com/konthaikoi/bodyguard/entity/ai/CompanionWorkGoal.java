@@ -11,6 +11,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 
 import java.util.EnumSet;
 
@@ -66,8 +70,19 @@ public final class CompanionWorkGoal extends Goal {
         if (isValidTarget(level.getBlockState(target))) {
             BlockState state = level.getBlockState(target);
             net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(target);
-            Block.dropResources(state, level, target, blockEntity, companion, companion.getMainHandItem());
+            ItemStack tool = companion.getMainHandItem();
+            Block.dropResources(state, level, target, blockEntity, companion, tool);
             level.destroyBlock(target, false, companion);
+            collectNearbyDrops(target);
+            if (state.getBlock() instanceof CropBlock crop) {
+                ItemStack seed = state.getBlock().getCloneItemStack(level, target, state);
+                if (!seed.isEmpty() && consumeOne(seed)) {
+                    level.setBlock(target, crop.defaultBlockState(), 3);
+                }
+            }
+            if (!tool.isEmpty() && tool.isDamageableItem()) {
+                tool.hurtAndBreak(1, companion, entity -> entity.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+            }
             workCooldown = 12;
         }
         target = null;
@@ -94,6 +109,28 @@ public final class CompanionWorkGoal extends Goal {
             }
         }
         return best;
+    }
+
+    private void collectNearbyDrops(BlockPos center) {
+        AABB area = new AABB(center).inflate(1.75D);
+        for (ItemEntity itemEntity : companion.level().getEntitiesOfClass(ItemEntity.class, area)) {
+            if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()) continue;
+            ItemStack remaining = companion.getInventory().addItem(itemEntity.getItem().copy());
+            if (remaining.isEmpty()) itemEntity.discard();
+            else itemEntity.setItem(remaining);
+        }
+    }
+
+    private boolean consumeOne(ItemStack template) {
+        for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = companion.getInventory().getItem(slot);
+            if (!stack.isEmpty() && ItemStack.isSameItem(stack, template)) {
+                stack.shrink(1);
+                companion.getInventory().setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isValidTarget(BlockState state) {
