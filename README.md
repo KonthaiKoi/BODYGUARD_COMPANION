@@ -14,6 +14,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
 - Lets the owner rename the Companion, reset its name, and select the skin of an online player profile.
 - Lets the owner heal an injured Companion by right-clicking it with an edible item; the item is consumed only when health is actually restored. Creative players do not consume food.
+- Supports confirmed ownership transfer to an online player in the same dimension who does not already have a Companion profile. The sender receives a new personal Companion after the transfer; the transferred Companion keeps its identity and customization.
 - Synchronizes the selected skin-source UUID to clients. Clients cache the selected player skin texture; if that player has not been seen by a client, that client falls back to the default Companion skin until the source player is online/visible.
 - Provides built-in local dialogue through /bodyguard talk. No AI key, network connection, or AI provider is needed for normal Companion behavior.
 - Includes English (en_us) and Thai (th_th) language catalogs. The mod follows each players Minecraft client language setting, so players on the same server can use different languages.
@@ -23,7 +24,7 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 Right-click your Bodyguard Companion to open the management screen. The GUI provides Overview, Behavior, Name, Skin, and Settings tabs. It is the primary way to configure the Companion; chat commands remain available as an optional fallback. GUI actions are sent to the server and checked against the Companion owner before changes are applied. Each client uses its own Minecraft language setting (Thai or English).
 
-The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy/reset an online player's skin, and use built-in dialogue. The Companion's defense policy is automatic: it only retaliates against hostile monsters that are actively targeting its owner, and PASSIVE mode disables combat. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
+The current GUI can change behavior modes, follow an online player, adjust follow distance, view current health and selected behavior in the Overview tab, rename/reset the Companion, copy/reset an online player's skin, use built-in dialogue, and transfer ownership through the confirmed Owner tab. Transfers are limited to online players in the same dimension who do not already have a Companion; the sender receives a new personal Companion. The Companion's defense policy is automatic: it only retaliates against hostile monsters that are actively targeting its owner, and PASSIVE mode disables combat. Skin selection is limited to a currently online player's Minecraft skin; arbitrary PNG upload is not included. After death, collect the Bodyguard Remains drop and craft/use a Hiring Contract to get a new Companion; the old generation never returns.
 
 ## Commands
 
@@ -67,6 +68,6 @@ Custom skin support in this release means selecting a currently online player Mi
 
 The AI integration is intentionally optional and is not included in this baseline. There is no AI provider dependency or API credential requirement; local dialogue is the offline fallback and the core mod works without AI.
 
-Expanded settings pages, access roles and invitations, ownership transfer, inventory/equipment and food policies, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
+Expanded settings pages, access roles and invitations, inventory/equipment and advanced food policies, personality/memory configuration, and a local PNG skin uploader remain future features. The current remains item is a collectible memorial drop; it does not restore the old entity.
 
 See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
