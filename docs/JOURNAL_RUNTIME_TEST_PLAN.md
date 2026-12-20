@@ -127,7 +127,7 @@ directories and controlled process-restart tests.
 required journal segments remain available; compaction never deletes the only
 recoverable copy.
 
-### Stage D — Process restart and replay
+### Stage D — Required production process restart and replay matrix
 
 Use a disposable test server process and generic records only (for example CREATE_INTENT, PARK_INTENT, OWNER_TRANSFER_INTENT, COMMIT and ABORT). The production record types may use the final schema names.
 
@@ -153,8 +153,11 @@ For each restart:
 
 ### Stage D — Process restart and replay
 
-**Latest verified test-only harness result: pending CI.** The new
-`JournalProcessRestartHarness` starts separate child JVMs and terminates each
+**Latest verified test-only harness result: 5 separate-process scenarios passed in CI #95** for commit `0116128b74e4e411a8769bc825b00e4f01a63098`. The workflow log reports `JournalProcessRestartHarness: 5 separate-process crash/restart scenarios passed.`, and the same run reports the Stage A, B and C harnesses passing, `BUILD SUCCESSFUL`, Forge dedicated-server ready marker and successful artifact upload.
+
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50585471778
+
+The new `JournalProcessRestartHarness` starts separate child JVMs and terminates each
 at a controlled transaction boundary using a test-only hard halt. It uses
 only disposable temporary directories and generic PREPARE/COMMIT text records;
 it does not load Minecraft, modify a world, or call production lifecycle code.
