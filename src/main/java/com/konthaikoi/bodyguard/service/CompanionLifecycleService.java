@@ -386,6 +386,24 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    public static boolean setWorkRadiusForOwner(ServerPlayer owner, int radius) {
+        if (owner == null || radius < 4 || radius > 16) return false;
+        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        try {
+            profile.setWorkRadius(radius);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+        data.putProfile(profile);
+        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (entity != null) entity.setWorkRadius(radius);
+        CompanionJournal journal = JOURNALS.get(owner.getServer());
+        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        return true;
+    }
+
     /** Returns one equipped item to the owner's inventory (or drops it if full). */
     public static boolean unequipForOwner(ServerPlayer owner, net.minecraft.world.entity.EquipmentSlot slot) {
         if (owner == null || slot == null || owner.getServer() == null) return false;
@@ -664,6 +682,7 @@ public final class CompanionLifecycleService {
         entity.setFollowTargetId(profile.getFollowTargetId());
         entity.setSkinSourceId(profile.getSkinSourceId());
         entity.setFollowDistance(profile.getFollowDistance());
+        entity.setWorkRadius(profile.getWorkRadius());
         entity.setWorkOrder(profile.getWorkOrder());
         entity.setPickupItemId(profile.getPickupItemId());
         entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
