@@ -15,15 +15,19 @@ import net.minecraft.world.entity.player.Player;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, IDENTITY, APPEARANCE, SETTINGS }
+    private enum Tab { OVERVIEW, BEHAVIOR, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
     private EditBox nameInput;
     private EditBox playerInput;
+    private EditBox ownerInput;
     private String nameDraft = "";
     private String followPlayerDraft = "";
     private String skinPlayerDraft = "";
+    private String ownerDraft = "";
+    private String transferTargetDraft = "";
+    private boolean transferArmed;
 
     public CompanionScreen(BodyguardEntity companion) {
         super(Component.translatable("bodyguard_companion.gui.title"));
@@ -51,14 +55,14 @@ public final class CompanionScreen extends Screen {
         clearWidgets();
         int left = width / 2 - 184;
         int top = height / 2 - 112;
-        int tabWidth = 72;
+        int tabWidth = 58;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             final Tab selected = tabs[i];
             addRenderableWidget(Button.builder(
                     Component.translatable("bodyguard_companion.gui.tab." + selected.name().toLowerCase()),
                     button -> { tab = selected; buildWidgets(); })
-                    .bounds(left + i * 74, top + 34, tabWidth, 20).build());
+                    .bounds(left + i * 61, top + 34, tabWidth, 20).build());
         }
 
         switch (tab) {
@@ -67,6 +71,7 @@ public final class CompanionScreen extends Screen {
             case IDENTITY -> buildIdentity(left, top);
             case APPEARANCE -> buildAppearance(left, top);
             case SETTINGS -> buildSettings(left, top);
+            case OWNERSHIP -> buildOwnership(left, top);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
@@ -162,6 +167,48 @@ public final class CompanionScreen extends Screen {
         // requested or transmitted by this offline-first build.
     }
 
+    private void buildOwnership(int left, int top) {
+        ownerInput = new EditBox(font, left + 12, top + 104, 205, 20,
+                Component.translatable("bodyguard_companion.gui.transfer_player"));
+        ownerInput.setMaxLength(16);
+        ownerInput.setValue(ownerDraft);
+        ownerInput.setHint(Component.translatable("bodyguard_companion.gui.transfer_player"));
+        ownerInput.active = isOwner();
+        addRenderableWidget(ownerInput);
+
+        Button transfer = Button.builder(Component.translatable(transferArmed
+                        ? "bodyguard_companion.gui.confirm_transfer"
+                        : "bodyguard_companion.gui.transfer"),
+                button -> {
+                    if (!transferArmed) {
+                        ownerDraft = ownerInput.getValue().strip();
+                        if (!ownerDraft.isBlank()) {
+                            transferTargetDraft = ownerDraft;
+                            transferArmed = true;
+                            buildWidgets();
+                        }
+                    } else {
+                        send("transfer_owner", transferTargetDraft);
+                        transferArmed = false;
+                        transferTargetDraft = "";
+                        ownerDraft = "";
+                        buildWidgets();
+                    }
+                }).bounds(left + 230, top + 104, 90, 20).build();
+        transfer.active = isOwner() && (transferArmed || !ownerInput.getValue().isBlank());
+        addRenderableWidget(transfer);
+
+        Button cancel = Button.builder(Component.translatable("bodyguard_companion.gui.cancel"),
+                button -> {
+                    transferArmed = false;
+                    transferTargetDraft = "";
+                    ownerDraft = "";
+                    buildWidgets();
+                }).bounds(left + 12, top + 134, 150, 20).build();
+        cancel.active = isOwner() && transferArmed;
+        addRenderableWidget(cancel);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
@@ -207,6 +254,15 @@ public final class CompanionScreen extends Screen {
         } else if (tab == Tab.APPEARANCE) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
                     left + 12, top + 72, 0xD0D8E0, false);
+        } else if (tab == Tab.OWNERSHIP) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
+                    left + 12, top + 64, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_warning"),
+                    left + 12, top + 82, 0xD0D8E0, false);
+            if (transferArmed) {
+                graphics.drawString(font, Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
+                        transferTargetDraft), left + 12, top + 140, 0xFFFFCC66, false);
+            }
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 58, 0xFFFFFF, false);
