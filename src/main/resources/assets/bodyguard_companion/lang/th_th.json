@@ -151,5 +151,11 @@
   "bodyguard_companion.local_skin.folder_opened": "เปิดโฟลเดอร์สกินในเครื่องแล้ว",
   "bodyguard_companion.local_skin.folder_error": "ไม่สามารถเปิดโฟลเดอร์สกินได้",
   "bodyguard_companion.death.location": "บอดี้การ์ดของคุณเสียชีวิตที่มิติ %s พิกัด X: %s, Y: %s, Z: %s",
-  "bodyguard_companion.gui.skin.copy_owner": "คัดลอกสกินของฉัน"
+  "bodyguard_companion.gui.skin.copy_owner": "คัดลอกสกินของฉัน",
+  "bodyguard_companion.search.invalid_id": "รหัสที่ใส่ไม่ถูกต้อง: %s",
+  "bodyguard_companion.search.biome.unknown": "ไม่พบไบโอมที่ลงทะเบียนชื่อ %s ในโลกนี้",
+  "bodyguard_companion.search.biome.not_found": "ค้นหาไบโอม %s ไม่พบในระยะค้นหา",
+  "bodyguard_companion.search.biome.found": "พบไบโอม %s ใกล้พิกัด X: %s, Y: %s, Z: %s",
+  "bodyguard_companion.search.structure.not_found": "ไม่พบโครงสร้างที่ตรงกับแท็ก %s ในระยะค้นหา",
+  "bodyguard_companion.search.structure.found": "พบโครงสร้างจากแท็ก %s ใกล้พิกัด X: %s, Y: %s, Z: %s"
 }
