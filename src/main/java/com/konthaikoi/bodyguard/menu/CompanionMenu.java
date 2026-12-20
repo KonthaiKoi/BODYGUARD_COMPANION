@@ -9,6 +9,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.Container;
 
@@ -112,6 +116,8 @@ public final class CompanionMenu extends AbstractContainerMenu {
 
         @Override public boolean mayPlace(ItemStack stack) {
             if (stack.isEmpty()) return false;
+            if (stack.getItem() instanceof SwordItem || stack.getItem() instanceof ProjectileWeaponItem
+                    || stack.getItem() instanceof TridentItem || stack.getItem() instanceof ShieldItem) return false;
             return equipmentSlot == EquipmentSlot.MAINHAND || equipmentSlot == EquipmentSlot.OFFHAND
                     || stack.canEquip(equipmentSlot, entity);
         }
