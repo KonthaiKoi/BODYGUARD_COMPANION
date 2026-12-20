@@ -5,6 +5,12 @@ import com.konthaikoi.bodyguard.data.CompanionLifecycleState;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
+import com.konthaikoi.bodyguard.data.CompanionRole;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -15,26 +21,47 @@ import java.util.UUID;
 /** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 7;
+    private static final int VERSION = 8;
     private static final int MAX_DIMENSION_LENGTH = 256;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                            String dimension, double x, double y, double z,
-                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy) {
+                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy, Map<UUID, CompanionRole> authorizedMembers) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
                     || !CompanionProfile.isValidDisplayName(displayName)
                     || followDistance < 3 || followDistance > 12 || workRadius < 4 || workRadius > 16 || workOrder == null
                     || pickupItemId == null || pickupItemId.length() > 256
-                    || pickupItemId.chars().anyMatch(Character::isISOControl) || foodPolicy == null)
+                    || pickupItemId.chars().anyMatch(Character::isISOControl) || foodPolicy == null
+                    || authorizedMembers == null || authorizedMembers.size() > CompanionProfile.MAX_AUTHORIZED_MEMBERS)
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
+            Map<UUID, CompanionRole> validatedMembers = new LinkedHashMap<>();
+            for (Map.Entry<UUID, CompanionRole> entry : authorizedMembers.entrySet()) {
+                UUID playerId = entry.getKey();
+                CompanionRole role = entry.getValue();
+                if (playerId == null || role == null || role == CompanionRole.OWNER || playerId.equals(ownerId))
+                    throw new IllegalArgumentException("Invalid authorized-member entry");
+                validatedMembers.put(playerId, role);
+            }
+            authorizedMembers = Map.copyOf(validatedMembers);
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
             if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
                     || y < -2048 || y > 4096)
                 throw new IllegalArgumentException("Lifecycle coordinates outside supported world bounds");
+        }
+
+        /** Backward-compatible constructor for version-7 food-policy snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z,
+                        String displayName, UUID skinSourceId, int followDistance, int workRadius,
+                        CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId, dimension,
+                    x, y, z, displayName, skinSourceId, followDistance, workRadius, workOrder,
+                    pickupItemId, foodPolicy, Map.of());
         }
 
         /** Backward-compatible constructor for version-6 snapshots. */
@@ -121,6 +148,13 @@ public final class LifecycleSnapshotCodec {
             output.writeUTF(snapshot.workOrder().name());
             output.writeUTF(snapshot.pickupItemId());
             output.writeUTF(snapshot.foodPolicy().name());
+            output.writeInt(snapshot.authorizedMembers().size());
+            List<UUID> memberIds = new ArrayList<>(snapshot.authorizedMembers().keySet());
+            memberIds.sort(Comparator.comparing(UUID::toString));
+            for (UUID memberId : memberIds) {
+                writeUuid(output, memberId);
+                output.writeUTF(snapshot.authorizedMembers().get(memberId).name());
+            }
         }
         return bytes.toByteArray();
     }
@@ -157,6 +191,7 @@ public final class LifecycleSnapshotCodec {
             CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
             String pickupItemId = "";
             CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
+            Map<UUID, CompanionRole> authorizedMembers = Map.of();
             if (version >= 2) {
                 displayName = input.readUTF();
                 skinSource = readNullableUuid(input);
@@ -172,10 +207,27 @@ public final class LifecycleSnapshotCodec {
                 try { foodPolicy = CompanionFoodPolicy.valueOf(input.readUTF()); }
                 catch (IllegalArgumentException invalid) { throw new IOException("Unknown Companion food policy", invalid); }
             }
+            if (version >= 8) {
+                int memberCount = input.readInt();
+                if (memberCount < 0 || memberCount > CompanionProfile.MAX_AUTHORIZED_MEMBERS)
+                    throw new IOException("Authorized-member count outside limits");
+                Map<UUID, CompanionRole> members = new LinkedHashMap<>();
+                try {
+                    for (int i = 0; i < memberCount; i++) {
+                        UUID playerId = readUuid(input);
+                        CompanionRole role = CompanionRole.valueOf(input.readUTF());
+                        if (role == CompanionRole.OWNER || members.putIfAbsent(playerId, role) != null)
+                            throw new IOException("Invalid/duplicate authorized-member role");
+                    }
+                } catch (IllegalArgumentException invalidRole) {
+                    throw new IOException("Unknown authorized-member role", invalidRole);
+                }
+                authorizedMembers = members;
+            }
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId, foodPolicy);
+                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }

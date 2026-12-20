@@ -5,6 +5,7 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
+import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -31,6 +32,8 @@ public final class LifecycleSnapshotCodecHarness {
         workOrderPersistsAcrossNbtAndJournal(); count++;
         foodPolicyPersistsAcrossNbtAndJournal(); count++;
         legacyVersionSixSnapshotDefaultsFoodPolicy(); count++;
+        authorizedMembersPersistAcrossNbtAndJournal(); count++;
+        legacyVersionSevenSnapshotDefaultsMembers(); count++;
         pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
@@ -277,6 +280,56 @@ public final class LifecycleSnapshotCodecHarness {
         var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
         check(decoded.foodPolicy() == CompanionFoodPolicy.AUTOMATIC,
                 "version-6 snapshots must default to automatic food use");
+    }
+
+    private static void authorizedMembersPersistAcrossNbtAndJournal() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID manager = UUID.randomUUID();
+        UUID viewer = UUID.randomUUID();
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), owner);
+        profile.setAuthorizedMember(manager, CompanionRole.MANAGER);
+        profile.setAuthorizedMember(viewer, CompanionRole.VIEWER);
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getRole(owner) == CompanionRole.OWNER, "primary owner role is implicit");
+        check(loaded.getRole(manager) == CompanionRole.MANAGER, "manager role survives profile NBT");
+        check(loaded.getRole(viewer) == CompanionRole.VIEWER, "viewer role survives profile NBT");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.authorizedMembers().get(manager) == CompanionRole.MANAGER,
+                "manager role survives lifecycle journal encoding");
+        check(decoded.authorizedMembers().get(viewer) == CompanionRole.VIEWER,
+                "viewer role survives lifecycle journal encoding");
+        check(!loaded.setAuthorizedMember(owner, CompanionRole.MEMBER),
+                "owner cannot be demoted through member access list");
+        check(loaded.removeAuthorizedMember(manager), "authorized members can be revoked");
+        check(loaded.getRole(manager) == null, "revoked member no longer has access");
+    }
+
+    private static void legacyVersionSevenSnapshotDefaultsMembers() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeInt(0x4247434C);
+            output.writeInt(7);
+            writeUuid(output, UUID.randomUUID());
+            writeUuid(output, UUID.randomUUID());
+            output.writeBoolean(false);
+            output.writeLong(2L);
+            output.writeUTF(CompanionLifecycleState.ACTIVE.name());
+            output.writeUTF(CompanionMode.FOLLOW_OWNER.name());
+            output.writeBoolean(false);
+            output.writeUTF("minecraft:overworld");
+            output.writeDouble(10.0D);
+            output.writeDouble(70.0D);
+            output.writeDouble(-4.0D);
+            output.writeUTF(CompanionProfile.DEFAULT_DISPLAY_NAME);
+            output.writeBoolean(false);
+            output.writeInt(7);
+            output.writeInt(16);
+            output.writeUTF(CompanionWorkOrder.NONE.name());
+            output.writeUTF("");
+            output.writeUTF(CompanionFoodPolicy.AUTOMATIC.name());
+        }
+        var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
+        check(decoded.authorizedMembers().isEmpty(), "version-7 snapshots must default to no authorized members");
     }
 
     private static void badMagicRejected() throws Exception {

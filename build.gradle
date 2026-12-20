@@ -161,6 +161,14 @@ tasks.register('verifyForgeEventApi', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.ForgeEventApiProbeHarness'
 }
 
+tasks.register('verifyCompanionRolePersistence', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded persisted Companion membership roles and lifecycle snapshot migration.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionRolePersistenceHarness'
+}
+
 tasks.register('verifyCompanionFoodPolicy', JavaExec) {
     group = 'verification'
     description = 'Checks persisted autonomous food-consumption policy and GUI routing.'
@@ -242,4 +250,5 @@ tasks.named('check') {
     dependsOn tasks.named('verifySafeSpawnSource')
     dependsOn tasks.named('verifyFollowTargetFallback')
     dependsOn tasks.named('verifyCompanionFoodPolicy')
+    dependsOn tasks.named('verifyCompanionRolePersistence')
 }

@@ -1,6 +1,8 @@
 package com.konthaikoi.bodyguard.data;
 
 import java.util.UUID;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import net.minecraft.nbt.CompoundTag;
@@ -9,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 public final class CompanionProfile {
     public static final String DEFAULT_DISPLAY_NAME = "Bodyguard";
     public static final int MAX_DISPLAY_NAME_LENGTH = 32;
+    public static final int MAX_AUTHORIZED_MEMBERS = 24;
 
     private final UUID companionId;
     private UUID ownerId;
@@ -29,6 +32,7 @@ public final class CompanionProfile {
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
     private String pickupItemId = "";
     private CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
+    private final Map<UUID, CompanionRole> authorizedMembers = new LinkedHashMap<>();
     private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
@@ -106,9 +110,24 @@ public final class CompanionProfile {
 
     public void setSkinSourceId(UUID skinSourceId) { this.skinSourceId = skinSourceId; }
 
+    public Map<UUID, CompanionRole> getAuthorizedMembers() { return Map.copyOf(authorizedMembers); }
+    public CompanionRole getRole(UUID playerId) {
+        if (playerId == null) return null;
+        if (playerId.equals(ownerId)) return CompanionRole.OWNER;
+        return authorizedMembers.get(playerId);
+    }
+    public boolean setAuthorizedMember(UUID playerId, CompanionRole role) {
+        if (playerId == null || role == null || role == CompanionRole.OWNER || playerId.equals(ownerId)) return false;
+        if (!authorizedMembers.containsKey(playerId) && authorizedMembers.size() >= MAX_AUTHORIZED_MEMBERS) return false;
+        authorizedMembers.put(playerId, role);
+        return true;
+    }
+    public boolean removeAuthorizedMember(UUID playerId) { return playerId != null && authorizedMembers.remove(playerId) != null; }
+
     public void setOwnerId(UUID ownerId) {
         if (ownerId == null) throw new IllegalArgumentException("ownerId");
         this.ownerId = ownerId;
+        authorizedMembers.remove(ownerId);
     }
 
     public long beginNewEntityGeneration(UUID entityId) {
@@ -160,7 +179,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -185,6 +204,8 @@ public final class CompanionProfile {
         workOrder = snapshot.workOrder();
         pickupItemId = snapshot.pickupItemId();
         foodPolicy = snapshot.foodPolicy();
+        authorizedMembers.clear();
+        authorizedMembers.putAll(snapshot.authorizedMembers());
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
@@ -196,7 +217,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 8);
+        tag.putInt("SchemaVersion", 9);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -216,6 +237,14 @@ public final class CompanionProfile {
         tag.putString("WorkOrder", workOrder.name());
         tag.putString("PickupItemId", pickupItemId);
         tag.putString("FoodPolicy", foodPolicy.name());
+        net.minecraft.nbt.ListTag memberTags = new net.minecraft.nbt.ListTag();
+        authorizedMembers.forEach((playerId, role) -> {
+            CompoundTag member = new CompoundTag();
+            member.putUUID("PlayerId", playerId);
+            member.putString("Role", role.name());
+            memberTags.add(member);
+        });
+        tag.put("AuthorizedMembers", memberTags);
         tag.put("Loadout", loadout.copy());
         return tag;
     }
@@ -254,6 +283,13 @@ public final class CompanionProfile {
         profile.workRadius = Math.max(4, Math.min(16, savedWorkRadius));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
         profile.foodPolicy = CompanionFoodPolicy.fromId(tag.getString("FoodPolicy"));
+        net.minecraft.nbt.ListTag members = tag.getList("AuthorizedMembers", 10);
+        for (int i = 0; i < members.size() && profile.authorizedMembers.size() < MAX_AUTHORIZED_MEMBERS; i++) {
+            CompoundTag member = members.getCompound(i);
+            if (!member.hasUUID("PlayerId")) continue;
+            CompanionRole role = CompanionRole.fromId(member.getString("Role"));
+            profile.setAuthorizedMember(member.getUUID("PlayerId"), role);
+        }
         String savedPickupItemId = tag.getString("PickupItemId");
         if (savedPickupItemId.length() <= 256
                 && savedPickupItemId.chars().noneMatch(Character::isISOControl)
