@@ -50,8 +50,12 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "CompanionWorkStatus.UNREACHABLE", "unreachable target status");
         require(workGoal, "CompanionWorkStatus.INVENTORY_FULL", "work storage status");
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
-        require(pickupGoal, "unreachableItems.add(target.getUUID())", "remember blocked item entities");
-        require(pickupGoal, "!unreachableItems.contains(item.getUUID())", "skip previously unreachable drops");
+        require(pickupGoal, "unreachableItems.put(target.getUUID(), companion.level().getGameTime())", "timestamp blocked item entities");
+        require(pickupGoal, "UNREACHABLE_RETRY_TICKS = 600L", "retry blocked drops after a temporary cooldown");
+        require(pickupGoal, "isTemporarilyUnreachable(item.getUUID())", "expire blocked-item suppression during later scans");
+        require(pickupGoal, "companion.level().getGameTime() - blockedAt >= UNREACHABLE_RETRY_TICKS",
+                "automatically retry a previously blocked drop after ten minutes");
+        require(pickupGoal, "private boolean isTemporarilyUnreachable(UUID itemId)", "time-limited unreachable cache");
         require(pickupGoal, "hasUnreachableItem()", "report unreachable drops instead of retrying forever");
         require(pickupGoal, "unreachableItems.clear()", "reset unreachable-item cache when collection task is disabled");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
