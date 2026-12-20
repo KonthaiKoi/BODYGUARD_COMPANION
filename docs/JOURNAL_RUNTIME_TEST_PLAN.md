@@ -44,12 +44,12 @@ A lower level never substitutes for a higher level. In particular, a successful 
 
 ### Stage A — Format and parser hardening
 
-**Latest verified harness result: 18 checks passed.** CI run #86, attempt 1, for commit
-`d792ae884e79bf4b8d72afdbd1a8b90ceb80cc85` explicitly reports
-`JournalFormatHarness: 18 checks passed.`, `BUILD SUCCESSFUL`, the Forge
+**Latest verified harness result: 19 test groups passed.** CI run #90 for commit
+`6d10ef08241594aac86f3a6a976d6e76f13e39e7` explicitly reports
+`JournalFormatHarness: 19 test groups passed.`, `BUILD SUCCESSFUL`, the Forge
 dedicated-server ready marker and successful artifact upload.
 
-Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50561740468
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50563142593
 
 The verified checks cover record encode/decode and CRC32C; sequence and
 identity retention; empty and zero-length payloads; maximum and oversized
@@ -68,9 +68,10 @@ not exercise a production journal, Minecraft world storage, entity/chunk
 persistence, event ordering, foreign mod listeners, actual process
 termination, or Windows filesystem behavior.
 
+Additional bounded fuzz evidence in CI #90: 512 fixed-seed byte-stream trials exercise generated records and payloads with truncation, mutation and random suffix variations. Record UUIDs are generated from the same seeded random source, so the complete test input is deterministic. This remains a bounded regression probe, not an exhaustive or general-purpose property-based fuzzing framework.
+
 Remaining Stage A work:
-- broader bounded property-based/random byte-stream fuzzing beyond the
-  targeted header-prefix and checksum mutation probes.
+- broader property-based/random byte-stream fuzzing beyond the current 512-trial bounded deterministic probe.
 
 **Pass:** every malformed complete record fails closed; a partial final
 header is eligible for backup-and-truncate only if its available bytes are a
@@ -80,21 +81,13 @@ configured limits; and a torn record with a sequence gap is rejected.
 
 ### Stage B — Append and force failure injection
 
-Use an injectable `JournalStorage` abstraction with test-only fault points:
-- before opening the segment;
-- after opening but before any bytes are written;
-- after a partial record write;
-- after all bytes are written but before force;
-- when force reports failure;
-- during segment rotation;
-- during close.
+A test-only `JournalFailureInjectionHarness` currently models coordinator/storage ordering with fake in-memory storage. CI run #90 reports `JournalFailureInjectionHarness: 8 scenarios passed.` The seven injected failure points are segment rotation, before open, after open, partial write, before force, force failure and close failure; one success-control scenario checks that the side effect occurs only after the complete storage sequence succeeds.
 
-For each injected failure, assert:
-- no associated world-side effect is invoked unless PREPARE force returned successfully;
-- the operation remains pending/error or ambiguous as specified;
-- the coordinator rejects conflicting subsequent mutations;
-- diagnostics identify the operation ID and failure stage without exposing secrets;
-- restart scanning either recovers the last complete record or quarantines corruption without guessing.
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50563142593
+
+**Evidence boundary:** this harness is a contract simulation only. It does not exercise production journal code, real file I/O, actual `FileChannel.force` durability, Minecraft server side effects, process termination/restart, or platform-specific filesystem behavior. Therefore Stage B production evidence is still pending; the eight passing scenarios do not complete Stage B.
+
+Next required work after architecture signoff: implement the production journal behind the injectable storage boundary, then repeat these cases against temporary real files and controlled server-side transaction hooks.
 
 **Pass:** every failure point has a deterministic expected state and no test silently treats a failed force as a successful commit.
 
@@ -167,7 +160,7 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 ## 6. CI and platform strategy
 
 - Keep the fast pure-Java harness in the normal Gradle `check` task.
-- Keep the current deterministic mutation probes bounded in the normal harness; add broader property-based fuzzing as a separate task with fixed seeds and execution limits.
+- Keep deterministic mutation and the 512-trial fixed-seed byte-stream probe bounded in the normal harness; add broader property-based fuzzing as a separate task with fixed seeds and execution limits.
 - Run process-crash tests in a dedicated integration workflow using only temporary saves.
 - Run Linux filesystem tests on every relevant change; run Windows tests before signoff and for storage-layer changes.
 - Do not interpret a Linux atomic-move success as proof of Windows behavior.
@@ -175,7 +168,7 @@ Do not upload real world saves, player-identifying data, API keys, or other secr
 
 ## 7. Current gaps
 
-The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, injected I/O failures, Minecraft server integration, or process-kill recovery. Its seeded mutation probes are targeted and bounded; they are not a general-purpose fuzzing framework.
+The existing `JournalFormatHarness` is a reference implementation and currently encodes the PREPARE envelope type only. It scans concatenated records for sequence validation, but does not implement the production segment header, all record types, operation replay rules, a production storage abstraction, Minecraft server integration, or process-kill recovery. Its deterministic mutation and 512-trial byte-stream probes are targeted and bounded; they are not a general-purpose fuzzing framework. The new `JournalFailureInjectionHarness` is also test-only and uses fake in-memory storage; it does not test real I/O or production journal failure handling.
 
 The current CI Dedicated Server step proves only that Forge reaches its ready marker. It does not exercise journal recovery. These gaps must remain visible in the verification matrix until corresponding tests exist and pass.
 
