@@ -95,7 +95,7 @@ public final class CompanionActionPacket {
 
             if (!success) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
-            } else if (!"talk".equals(packet.action)) {
+            } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
         });
