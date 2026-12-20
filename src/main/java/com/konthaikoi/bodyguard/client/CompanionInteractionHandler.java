@@ -2,7 +2,6 @@ package com.konthaikoi.bodyguard.client;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
