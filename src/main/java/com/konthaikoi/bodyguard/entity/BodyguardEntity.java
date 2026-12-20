@@ -12,6 +12,8 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -37,6 +39,9 @@ public class BodyguardEntity extends PathfinderMob {
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
     private CompanionWorkOrder workOrder = CompanionWorkOrder.NONE;
+    private final SimpleContainer inventory = new SimpleContainer(27) {
+        @Override public void setChanged() { super.setChanged(); BodyguardEntity.this.setChanged(); }
+    };
 
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -88,6 +93,7 @@ public class BodyguardEntity extends PathfinderMob {
     public CompanionMode getMode() { return mode; }
     public UUID getFollowTargetId() { return followTargetId; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public SimpleContainer getInventory() { return inventory; }
     public void setWorkOrder(CompanionWorkOrder order) {
         this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
         this.getNavigation().stop();
@@ -122,6 +128,7 @@ public class BodyguardEntity extends PathfinderMob {
         if (ownerId != null) tag.putUUID("OwnerIdCache", ownerId);
         tag.putString("OwnerNameCache", getOwnerName());
         tag.putLong("EntityGeneration", entityGeneration);
+        ContainerHelper.saveAllItems(tag, inventory.getItems());
     }
 
     @Override
@@ -129,6 +136,7 @@ public class BodyguardEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         companionId = tag.hasUUID("CompanionId") ? tag.getUUID("CompanionId") : null;
         entityGeneration = tag.getLong("EntityGeneration");
+        ContainerHelper.loadAllItems(tag, inventory.getItems());
         // Owner UUID is a cache for immediate client synchronization only.
         // Server authorization always checks the authoritative SavedData profile.
         UUID cachedOwner = tag.hasUUID("OwnerIdCache") ? tag.getUUID("OwnerIdCache") : null;
