@@ -60,8 +60,14 @@ public final class CompanionWorkStatusHarness {
         require(screen, "send(\"work_radius\"", "GUI work radius action");
 
         String statusRender = "Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());";
-        if (screen.split(statusRender, -1).length - 1 < 2)
+        int statusRenderCount = 0;
+        for (int position = screen.indexOf(statusRender); position >= 0;
+                position = screen.indexOf(statusRender, position + statusRender.length())) {
+            statusRenderCount++;
+        }
+        if (statusRenderCount < 2) {
             throw new AssertionError("Task status must be visible on both Overview and Work tabs.");
+        }
 
 
         for (String language : List.of("en_us.json", "th_th.json")) {
