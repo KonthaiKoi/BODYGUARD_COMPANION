@@ -164,5 +164,6 @@
   "bodyguard_companion.gui.search.biome.placeholder": "รหัสไบโอม",
   "bodyguard_companion.gui.search.structure.label": "แท็กโครงสร้าง (เช่น minecraft:village)",
   "bodyguard_companion.gui.search.structure.placeholder": "รหัสแท็กโครงสร้าง",
-  "bodyguard_companion.gui.search.find": "ค้นหา"
+  "bodyguard_companion.gui.search.find": "ค้นหา",
+  "bodyguard_companion.command.skin.self.success": "คัดลอกสกินของคุณให้บอดี้การ์ดแล้ว"
 }
