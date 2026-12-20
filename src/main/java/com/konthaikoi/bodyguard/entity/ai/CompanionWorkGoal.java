@@ -38,7 +38,7 @@ import net.minecraftforge.common.Tags;
  */
 public final class CompanionWorkGoal extends Goal {
     private static final int MAX_TREE_LOGS = 512;
-    private static final int TREE_CLEANUP_TICKS = 24;
+    private static final int TREE_CLEANUP_TICKS = 50;
 
     private final BodyguardEntity companion;
     private BlockPos target;
@@ -55,7 +55,7 @@ public final class CompanionWorkGoal extends Goal {
 
     public CompanionWorkGoal(BodyguardEntity companion) {
         this.companion = companion;
-        this.setFlags(EnumSet.of(Flag.MOVE));
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     @Override
@@ -116,6 +116,8 @@ public final class CompanionWorkGoal extends Goal {
             return;
         }
 
+        companion.getLookControl().setLookAt(
+                target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D, 30.0F, 30.0F);
         if (approach == null) {
             target = null;
             companion.getNavigation().stop();
@@ -175,10 +177,12 @@ public final class CompanionWorkGoal extends Goal {
     private void tickWoodcutting() {
         Level level = companion.level();
         if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
-            target = null;
-            companion.getNavigation().stop();
+            abortWoodcutting();
             return;
         }
+
+        companion.getLookControl().setLookAt(
+                treeAnchor.getX() + 0.5D, treeAnchor.getY() + 0.5D, treeAnchor.getZ() + 0.5D, 30.0F, 30.0F);
 
         // Skip logs already removed by leaf-decay or another world action.
         while (treeLogIndex < treeLogs.size()) {
@@ -202,8 +206,7 @@ public final class CompanionWorkGoal extends Goal {
         ItemStack axe = companion.getMainHandItem();
         if (!(axe.getItem() instanceof AxeItem) || !axe.isCorrectToolForDrops(nextLog)) {
             // Do not silently continue with an empty hand or a broken axe.
-            target = null;
-            companion.getNavigation().stop();
+            abortWoodcutting();
             return;
         }
 
@@ -220,8 +223,7 @@ public final class CompanionWorkGoal extends Goal {
             else navigationFailures = 0;
             if (navigationFailures > 10) {
                 // Abandon an unreachable tree instead of standing in place forever.
-                target = null;
-                companion.getNavigation().stop();
+                abortWoodcutting();
             }
             return;
         }
@@ -249,6 +251,13 @@ public final class CompanionWorkGoal extends Goal {
 
     @Override
     public void stop() {
+        target = null;
+        approach = null;
+        clearTreePlan();
+        companion.getNavigation().stop();
+    }
+
+    private void abortWoodcutting() {
         target = null;
         approach = null;
         clearTreePlan();
@@ -396,8 +405,10 @@ public final class CompanionWorkGoal extends Goal {
             maxY = Math.max(maxY, pos.getY());
             maxZ = Math.max(maxZ, pos.getZ());
         }
-        return new AABB(minX - 2.0D, minY - 2.0D, minZ - 2.0D,
-                maxX + 3.0D, maxY + 3.0D, maxZ + 3.0D);
+        // Include the leaf canopy around the connected logs so falling saplings
+        // and other tree drops can be collected while the worker remains nearby.
+        return new AABB(minX - 8.0D, minY - 2.0D, minZ - 8.0D,
+                maxX + 9.0D, maxY + 8.0D, maxZ + 9.0D);
     }
 
     private BlockPos findApproach(BlockPos blockPos) {
