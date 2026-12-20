@@ -48,6 +48,8 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_FOLLOW_DISTANCE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_WORK_RADIUS =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> DATA_OWNER_NAME =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_WORK_ORDER =
@@ -125,6 +127,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_SKIN_SOURCE, "");
         this.entityData.define(DATA_OWNER_ID, "");
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
+        this.entityData.define(DATA_WORK_RADIUS, 12);
         this.entityData.define(DATA_OWNER_NAME, "");
         this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
         this.entityData.define(DATA_WORK_STATUS, CompanionWorkStatus.IDLE.name());
@@ -166,6 +169,10 @@ public class BodyguardEntity extends PathfinderMob {
     public int getFollowDistance() { return this.entityData.get(DATA_FOLLOW_DISTANCE); }
     public void setFollowDistance(int distance) {
         this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(12, distance)));
+    }
+    public int getWorkRadius() { return this.entityData.get(DATA_WORK_RADIUS); }
+    public void setWorkRadius(int radius) {
+        this.entityData.set(DATA_WORK_RADIUS, Math.max(4, Math.min(16, radius)));
     }
     public CompanionMode getMode() {
         try {
