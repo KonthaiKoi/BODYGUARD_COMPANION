@@ -403,11 +403,18 @@ ordering or listener priority, or replace in-process Forge integration tests.
 ### Dedicated-server classloading source gate
 
 The test-only `DedicatedServerClassloadingGateHarness` is wired into
-`gradle check`. It scans all production Java sources for obvious
-`net.minecraft.client`, `net.minecraftforge.client` and
-`com.mojang.blaze3d` references outside the client package, rejects direct
-common-code references to the renderer, and verifies the renderer subscriber
-is restricted to `Dist.CLIENT`.
+`gradle check`. CI #115 for commit `5e373b1886d073d281e1122d33cf3ad566bad4c1`
+passed on Windows and Ubuntu; both logs report that it scanned all 14
+production Java files and found obvious client-only API references confined
+to the client package, with renderer registration restricted to `Dist.CLIENT`.
+Both Dedicated Server startup smoke tests also reached their ready markers.
+
+Run: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50590333275
+
+It scans all production Java sources for obvious `net.minecraft.client`,
+`net.minecraftforge.client` and `com.mojang.blaze3d` references outside the
+client package, rejects direct common-code references to the renderer, and
+verifies the renderer subscriber is restricted to `Dist.CLIENT`.
 
 **Evidence boundary:** this is a static source regression guard. It does not
 prove every transitive classloading path or runtime behavior; CI's separate

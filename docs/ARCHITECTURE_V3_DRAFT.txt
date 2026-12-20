@@ -1211,7 +1211,12 @@ Dist.CLIENT. It is a static source regression guard, not proof of every
 transitive classloading path. Dedicated-server startup smoke tests remain a
 separate runtime check, and full classloading verification remains open.
 
-CI #115 is required to confirm the new source gate on Windows and Ubuntu.
-Architecture V3 remains unsigned.
+CI #115 passed the new source gate on Windows and Ubuntu. Both logs scanned
+all 14 production Java files; the six other verification harnesses passed and
+both dedicated-server startup smoke tests reached their ready markers. This
+is static source evidence plus startup smoke only, not proof of every
+transitive classloading path. Architecture V3 remains unsigned.
+
+CI run #115: https://github.com/KonthaiKoi/BODYGUARD_COMPANION/actions/runs/50590333275
 
 END OF ARCHITECTURE V3 DRAFT
