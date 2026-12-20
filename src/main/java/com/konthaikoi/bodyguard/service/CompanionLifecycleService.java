@@ -383,7 +383,9 @@ public final class CompanionLifecycleService {
         BodyguardEntity entity = findLoadedEntity(server, previous.getActiveEntityId());
         if (entity == null || !entity.isAlive()
                 || entity.getEntityGeneration() != previous.getEntityGeneration()
-                || !owner.getUUID().equals(entity.getOwnerId())) return false;
+                || !owner.getUUID().equals(entity.getOwnerId())
+                || target.serverLevel() != entity.serverLevel()
+                || target.distanceToSqr(entity) > 128.0D * 128.0D) return false;
 
         CompanionProfile candidate = previous.copy();
         candidate.setOwnerId(target.getUUID());
@@ -402,6 +404,10 @@ public final class CompanionLifecycleService {
                     "bodyguard_companion.ownership.transferred", target.getGameProfile().getName()));
             target.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.ownership.received", owner.getGameProfile().getName()));
+            BodyguardEntity replacement = ensureActiveForOwner(owner);
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    replacement == null ? "bodyguard_companion.ownership.replacement_pending"
+                            : "bodyguard_companion.ownership.replacement_ready"));
             return true;
         } catch (IOException failure) {
             candidate.markError();
