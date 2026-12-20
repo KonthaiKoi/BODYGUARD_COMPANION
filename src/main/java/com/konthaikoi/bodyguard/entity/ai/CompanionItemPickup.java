@@ -19,6 +19,7 @@ public final class CompanionItemPickup {
         AABB area = companion.getBoundingBox().inflate(radius, Math.min(2.5D, radius), radius);
         List<ItemEntity> items = companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
+                        && companion.acceptsPickupItem(item.getItem())
                         && companion.getInventory().canAddItem(item.getItem()));
         items.sort(Comparator.comparingDouble(item -> companion.distanceToSqr(item)));
         int collected = 0;
@@ -31,7 +32,8 @@ public final class CompanionItemPickup {
 
     public static boolean pickup(BodyguardEntity companion, ItemEntity itemEntity) {
         if (companion.level().isClientSide || itemEntity == null
-                || !itemEntity.isAlive() || itemEntity.getItem().isEmpty()) return false;
+                || !itemEntity.isAlive() || itemEntity.getItem().isEmpty()
+                || !companion.acceptsPickupItem(itemEntity.getItem())) return false;
 
         ItemStack before = itemEntity.getItem().copy();
         if (!companion.getInventory().canAddItem(before)) return false;
