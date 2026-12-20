@@ -45,6 +45,7 @@ public final class CompanionWorkStatusHarness {
         require(codec, "private static final int VERSION = 6", "versioned work radius snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
+        require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");
         require(workGoal, "companion.getWorkRadius()", "dynamic task scan radius");
         require(screen, "send(\"work_radius\"", "GUI work radius action");
 
@@ -62,6 +63,12 @@ public final class CompanionWorkStatusHarness {
             require(json, "\"bodyguard_companion.gui.work_radius\"", language + " work radius label");
             require(json, "\"bodyguard_companion.gui.work_radius_smaller\"", language + " smaller radius");
             require(json, "\"bodyguard_companion.gui.work_radius_larger\"", language + " larger radius");
+            for (String status : statuses) {
+                if (!"idle".equals(status)) {
+                    require(json, "\"bodyguard_companion.dialogue.status." + status + "\"",
+                            language + " task dialogue " + status);
+                }
+            }
         }
 
         System.out.println("CompanionWorkStatusHarness: checked " + statuses.size()
