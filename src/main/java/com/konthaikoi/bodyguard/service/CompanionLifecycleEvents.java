@@ -6,6 +6,9 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
+import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
@@ -63,9 +66,31 @@ public final class CompanionLifecycleEvents {
     }
     @SubscribeEvent
     public static void onCompanionDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof BodyguardEntity companion && companion.level() instanceof ServerLevel level) {
+        if (event.getEntity() instanceof BodyguardEntity companion
+                && companion.level() instanceof ServerLevel level) {
             CompanionExplorationService.stopForEntity(companion);
-            CompanionLifecycleService.recordCompanionDeath(companion, level);
+            if (!CompanionLifecycleService.recordCompanionDeath(companion, level)) {
+                // Fail closed: do not permit a death that could erase the only live item copy.
+                event.setCanceled(true);
+                companion.setHealth(Math.max(1.0F, companion.getHealth()));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onCompanionDrops(LivingDropsEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onCompanionExperienceDrop(LivingExperienceDropEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity) event.setDroppedExperience(0);
+    }
+
+    @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            CompanionLifecycleService.ensureCorpseHandlesForChunk(level, event.getChunk().getPos());
         }
     }
     @SubscribeEvent
