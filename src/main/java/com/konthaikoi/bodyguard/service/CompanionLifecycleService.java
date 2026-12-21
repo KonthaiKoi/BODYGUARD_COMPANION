@@ -395,6 +395,11 @@ public final class CompanionLifecycleService {
         return true;
     }
 
+    private static BlockPos findCorpseHandlePosition(ServerLevel level, BlockPos deathPos) {
+        List<BlockPos> candidates = findCorpseHandlePositions(level, deathPos, new ChunkPos(deathPos));
+        return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
     private static List<BlockPos> findCorpseHandlePositions(ServerLevel level, BlockPos deathPos,
                                                                ChunkPos requiredChunk) {
         List<BlockPos> positions = new ArrayList<>();
