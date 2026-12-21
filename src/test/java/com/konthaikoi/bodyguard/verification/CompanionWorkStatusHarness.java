@@ -64,7 +64,7 @@ public final class CompanionWorkStatusHarness {
         require(service, "candidate.clearQueuedWorkOrders();", "direct GUI work assignment clears stale queued plan");
         require(service, "candidate.setWorkOrder(order);", "direct GUI work assignment sets selected task");
         int directAssignmentStart = service.indexOf("setWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity,");
-        int directAssignmentEnd = service.indexOf("queueWorkOrderForCompanion", directAssignmentStart);
+        int directAssignmentEnd = service.indexOf("public static boolean stopWorkOrderForCompanion(", directAssignmentStart);
         if (directAssignmentStart < 0 || directAssignmentEnd <= directAssignmentStart) {
             throw new AssertionError("Direct work assignment method boundaries are missing.");
         }
