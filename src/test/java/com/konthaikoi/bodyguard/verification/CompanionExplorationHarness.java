@@ -83,6 +83,12 @@ public final class CompanionExplorationHarness {
         require(packet, "case \"explore_resume\"", "resume route action");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
         require(th, "bodyguard_companion.gui.tab.explore", "Thai exploration label");
+        require(packet, "CompanionSearchService.findBiome(player, companion, packet.value)",
+                "biome lookup is centered on the bodyguard");
+        require(packet, "CompanionSearchService.findStructure(player, companion, packet.value)",
+                "structure lookup is centered on the bodyguard");
+        require(search, "companion.blockPosition()",
+                "search around the bodyguard's current chunk instead of the owner");
         require(search, "resolveStructureId(ServerLevel level, String input)",
                 "structure tags from live registry");
         System.out.println("CompanionExplorationHarness: saved progress, bounded tickets and unified search gates passed.");
