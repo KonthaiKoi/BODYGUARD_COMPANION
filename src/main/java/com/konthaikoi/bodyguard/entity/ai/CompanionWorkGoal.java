@@ -8,8 +8,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,6 +51,7 @@ public final class CompanionWorkGoal extends Goal {
     // Path creation is relatively expensive. Rank nearby work targets first,
     // then ask the navigator about only a bounded shortlist.
     private static final int MAX_PATH_CANDIDATES = 24;
+    private static final long FAILED_TARGET_RETRY_TICKS = 600L;
 
     private final BodyguardEntity companion;
     private BlockPos target;
@@ -63,7 +66,8 @@ public final class CompanionWorkGoal extends Goal {
     private int navigationFailures;
     private int cleanupTicks;
     private BlockPos lastFailedTreeRoot;
-    private final Set<BlockPos> failedTargets = new HashSet<>();
+    private long lastFailedTreeRootAt = Long.MIN_VALUE;
+    private final Map<BlockPos, Long> failedTargets = new HashMap<>();
     private CompanionWorkOrder lastOrder = CompanionWorkOrder.NONE;
 
     public CompanionWorkGoal(BodyguardEntity companion) {
@@ -93,10 +97,12 @@ public final class CompanionWorkGoal extends Goal {
         if (order != lastOrder) {
             failedTargets.clear();
             lastFailedTreeRoot = null;
+            lastFailedTreeRootAt = Long.MIN_VALUE;
             lastOrder = order;
         }
         if (scanCooldown-- > 0) return false;
         scanCooldown = 12;
+        pruneExpiredFailedTargets();
         companion.setWorkStatus(CompanionWorkStatus.SEARCHING);
 
         if (order == CompanionWorkOrder.WOODCUTTING) {
@@ -223,7 +229,7 @@ public final class CompanionWorkGoal extends Goal {
                 navigationFailures = 0;
             }
             if (navigationFailures >= 8) {
-                failedTargets.add(target.immutable());
+                failedTargets.put(target.immutable(), companion.level().getGameTime());
                 companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
                 target = null;
                 approach = null;
@@ -337,6 +343,7 @@ public final class CompanionWorkGoal extends Goal {
             if (navigationFailures > 10) {
                 // Abandon this tree and choose another instead of standing in place forever.
                 lastFailedTreeRoot = treeAnchor.immutable();
+                lastFailedTreeRootAt = companion.level().getGameTime();
                 companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
                 abortWoodcutting();
             } else {
@@ -396,6 +403,16 @@ public final class CompanionWorkGoal extends Goal {
         approach = null;
         clearTreePlan();
         companion.getNavigation().stop();
+    }
+
+    /** Expire blocked targets so player-made terrain changes can make them usable again. */
+    private void pruneExpiredFailedTargets() {
+        long now = companion.level().getGameTime();
+        failedTargets.entrySet().removeIf(entry -> now - entry.getValue() >= FAILED_TARGET_RETRY_TICKS);
+        if (lastFailedTreeRoot != null && now - lastFailedTreeRootAt >= FAILED_TARGET_RETRY_TICKS) {
+            lastFailedTreeRoot = null;
+            lastFailedTreeRootAt = Long.MIN_VALUE;
+        }
     }
 
     private void clearTreePlan() {
