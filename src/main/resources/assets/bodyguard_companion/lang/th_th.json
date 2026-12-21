@@ -237,7 +237,7 @@
   "bodyguard_companion.gui.search.query.placeholder": "พิมพ์ชื่อเพื่อค้นหา...",
   "bodyguard_companion.gui.search.range": "แสดง %s–%s จาก %s รายการ",
   "bodyguard_companion.gui.explore.count": "จำนวนชังก์",
-  "bodyguard_companion.gui.explore.hint": "เดินสำรวจเป็นลายก้นหอย โหลดเฉพาะชังก์ปัจจุบันและชังก์ถัดไป",
+  "bodyguard_companion.gui.explore.hint": "เดินสำรวจเป็นวงก้นหอยและโหลดเฉพาะชังก์ใกล้เส้นทาง",
   "bodyguard_companion.gui.explore.start": "เริ่มสำรวจ",
   "bodyguard_companion.gui.explore.pause": "พัก",
   "bodyguard_companion.gui.explore.resume": "สำรวจต่อ",

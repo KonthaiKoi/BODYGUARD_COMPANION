@@ -131,6 +131,7 @@ public final class CompanionScreen extends Screen {
         searchPreviousButton = null;
         searchNextButton = null;
         if (tab != Tab.PROFILE) skinStatus = Component.empty();
+        if (tab != Tab.EXPLORE) searchStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
         Tab[] tabs = Tab.values();
@@ -139,7 +140,7 @@ public final class CompanionScreen extends Screen {
             int column = i % 4;
             int row = i / 4;
             Component tabLabel = Component.translatable("bodyguard_companion.gui.tab."
-                    + selected.name().toLowerCase());
+                    + selected.name().toLowerCase(Locale.ROOT));
             if (selected == tab) {
                 tabLabel = Component.literal("◆ ").append(tabLabel);
             }
@@ -426,6 +427,7 @@ public final class CompanionScreen extends Screen {
             exploreView = view;
             if (view == ExploreView.SEARCH) {
                 searchScrollOffset = 0;
+                searchStatus = Component.empty();
                 searchCatalogCache = List.of();
                 cachedSearchCategory = null;
             }
@@ -448,6 +450,7 @@ public final class CompanionScreen extends Screen {
                         searchCategory = selected;
                         searchScrollOffset = 0;
                         searchQueryDraft = "";
+                        searchStatus = Component.empty();
                         searchCatalogCache = List.of();
                         cachedSearchCategory = null;
                         buildWidgets();
@@ -855,9 +858,11 @@ public final class CompanionScreen extends Screen {
             drawEquipmentLine(graphics, left + 12, top + 150, "legs", EquipmentSlot.LEGS);
             drawEquipmentLine(graphics, left + 170, top + 150, "feet", EquipmentSlot.FEET);
         } else if (tab == Tab.MANAGEMENT && managementView == ManagementView.TRANSFER) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
+            graphics.drawString(font, font.split(
+                    Component.translatable("bodyguard_companion.gui.ownership_hint"), 336).get(0),
                     left + 12, top + 116, 0xFFFFFF, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_warning"),
+            graphics.drawString(font, font.split(
+                    Component.translatable("bodyguard_companion.gui.ownership_warning"), 336).get(0),
                     left + 12, top + 134, 0xD0D8E0, false);
             if (transferArmed) {
                 Component confirmation = Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
@@ -896,8 +901,6 @@ public final class CompanionScreen extends Screen {
             if (filledWidth > 0) {
                 graphics.fill(left + 12, top + 218, left + 12 + filledWidth, top + 224, 0xFF52B788);
             }
-        }
-
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
@@ -913,11 +916,6 @@ public final class CompanionScreen extends Screen {
                     left + 12, top + 218, 0xD0D8E0, false);
         }
 
-        if (!canUseEveryday()) {
-            graphics.drawCenteredString(font,
-                    Component.translatable("bodyguard_companion.error.not_authorized"),
-                    width / 2, top + 192, 0xFFFF7777);
-        }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

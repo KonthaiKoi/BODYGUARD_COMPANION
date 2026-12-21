@@ -237,7 +237,7 @@
   "bodyguard_companion.gui.search.query.placeholder": "Search by name...",
   "bodyguard_companion.gui.search.range": "Showing %s–%s of %s",
   "bodyguard_companion.gui.explore.count": "Chunks",
-  "bodyguard_companion.gui.explore.hint": "Walks a square spiral. Only current and next chunks are ticketed.",
+  "bodyguard_companion.gui.explore.hint": "Walks a spiral and loads only nearby chunks.",
   "bodyguard_companion.gui.explore.start": "Start route",
   "bodyguard_companion.gui.explore.pause": "Pause",
   "bodyguard_companion.gui.explore.resume": "Resume",
