@@ -19,7 +19,8 @@ public final class CompanionStateSnapshotCodec {
     private static final int MAGIC = 0x42474352; // BGCR
     private static final int VERSION = 1;
     private static final int MAX_RECORDS = 4096;
-    private static final int MAX_RECORD_BYTES = 2048;
+    private static final int MAX_RECORD_BYTES = 930 * 1024;
+    private static final int MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
 
     private CompanionStateSnapshotCodec() {}
 
@@ -46,11 +47,14 @@ public final class CompanionStateSnapshotCodec {
                 output.write(encoded);
             }
         }
-        return bytes.toByteArray();
+        byte[] encoded = bytes.toByteArray();
+        if (encoded.length > MAX_SNAPSHOT_BYTES)
+            throw new IOException("Companion state snapshot exceeds size limit");
+        return encoded;
     }
 
     public static List<LifecycleSnapshotCodec.Snapshot> decode(byte[] bytes) throws IOException {
-        if (bytes == null || bytes.length < 12 || bytes.length > 1024 * 1024)
+        if (bytes == null || bytes.length < 12 || bytes.length > MAX_SNAPSHOT_BYTES)
             throw new IOException("Companion state snapshot size outside limits");
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (input.readInt() != MAGIC) throw new IOException("Companion snapshot magic mismatch");
