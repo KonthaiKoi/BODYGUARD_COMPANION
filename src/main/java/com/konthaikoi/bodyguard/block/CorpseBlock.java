@@ -43,8 +43,8 @@ public final class CorpseBlock extends BaseEntityBlock {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer serverPlayer)
                 || !(level.getBlockEntity(pos) instanceof CorpseBlockEntity corpse)
-                || !corpse.matches(corpse.getCompanionId(), corpse.getDeathGeneration())
-                || !CompanionLifecycleService.canOpenCorpseAt(serverPlayer,
+                || !corpse.matches(corpse.getCorpseId(), corpse.getCompanionId(), corpse.getDeathGeneration())
+                || !CompanionLifecycleService.canOpenCorpseAt(serverPlayer, corpse.getCorpseId(),
                         corpse.getCompanionId(), corpse.getDeathGeneration(), pos)) {
             player.displayClientMessage(Component.translatable(
                     "bodyguard_companion.corpse.no_access"), true);
@@ -53,10 +53,11 @@ public final class CorpseBlock extends BaseEntityBlock {
 
         NetworkHooks.openScreen(serverPlayer,
                 new net.minecraft.world.SimpleMenuProvider(
-                        (id, inventory, user) -> new CorpseMenu(id, inventory,
+                        (id, inventory, user) -> new CorpseMenu(id, inventory, corpse.getCorpseId(),
                                 corpse.getCompanionId(), corpse.getDeathGeneration(), pos),
                         Component.translatable("bodyguard_companion.corpse.title")),
                 buffer -> {
+                    buffer.writeUUID(corpse.getCorpseId());
                     buffer.writeUUID(corpse.getCompanionId());
                     buffer.writeLong(corpse.getDeathGeneration());
                     buffer.writeBlockPos(pos);
