@@ -887,6 +887,174 @@ public final class CompanionLifecycleService {
         return false;
     }
 
+    private static CompanionProfile getAuthorizedProfile(ServerPlayer player, BodyguardEntity entity) {
+        if (player == null || entity == null || entity.getCompanionId() == null
+                || player.getServer() == null || entity.level().isClientSide
+                || player.getServer() != entity.level().getServer()
+                || player.serverLevel() != entity.level()) return null;
+        CompanionProfile profile = CompanionSavedData.get(player.getServer().overworld())
+                .getProfile(entity.getCompanionId());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(profile.getActiveEntityId())
+                || entity.getEntityGeneration() != profile.getEntityGeneration()) return null;
+        return profile.getRole(player.getUUID()) == null ? null : profile;
+    }
+
+    private static CompanionProfile getAuthorizedManagerProfile(ServerPlayer player, BodyguardEntity entity) {
+        CompanionProfile profile = getAuthorizedProfile(player, entity);
+        CompanionRole role = profile == null ? null : profile.getRole(player.getUUID());
+        return role != null && role.canManage() ? profile : null;
+    }
+
+    /** Every GUI action resolves the exact entity UUID/generation supplied by the packet. */
+    public static boolean setModeForCompanion(ServerPlayer player, BodyguardEntity entity, CompanionMode mode) {
+        if (player == null || player.getServer() == null || mode == null) return false;
+        CompanionProfile previous = getAuthorizedProfile(player, entity);
+        if (previous == null) return false;
+        CompanionRole role = previous.getRole(player.getUUID());
+        if (role == CompanionRole.MEMBER && mode != CompanionMode.FOLLOW_OWNER
+                && mode != CompanionMode.STAY_GUARD) return false;
+        if (mode == CompanionMode.FOLLOW_PLAYER) {
+            UUID followTarget = previous.getFollowTargetId();
+            if (followTarget == null
+                    || (!followTarget.equals(previous.getOwnerId()) && previous.getRole(followTarget) == null)) return false;
+        }
+        CompanionProfile candidate = previous.copy();
+        candidate.setMode(mode);
+        if (mode != CompanionMode.STAY_GUARD) candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(), data, journal, candidate);
+    }
+
+    public static boolean setWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity,
+                                                     CompanionWorkOrder order) {
+        if (player == null || player.getServer() == null || order == null) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(order);
+        candidate.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setDisplayNameForCompanion(ServerPlayer player, BodyguardEntity entity, String displayName) {
+        if (player == null || player.getServer() == null || !CompanionProfile.isValidDisplayName(displayName)) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        try { candidate.setDisplayName(displayName); }
+        catch (IllegalArgumentException invalid) { return false; }
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setSkinSourceForCompanion(ServerPlayer player, BodyguardEntity entity, UUID skinSourceId) {
+        if (player == null || player.getServer() == null) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setSkinSourceId(skinSourceId);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setFollowTargetForCompanion(ServerPlayer player, BodyguardEntity entity,
+                                                       ServerPlayer target) {
+        if (player == null || target == null || player.getServer() == null
+                || player.getServer() != target.getServer()
+                || player.serverLevel() != target.serverLevel()
+                || !player.isAlive() || player.isSpectator()
+                || !target.isAlive() || target.isSpectator()) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null || (!target.getUUID().equals(previous.getOwnerId())
+                && previous.getRole(target.getUUID()) == null)) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setFollowTargetId(target.getUUID());
+        candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.setMode(CompanionMode.FOLLOW_PLAYER);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setFoodPolicyForCompanion(ServerPlayer player, BodyguardEntity entity,
+                                                     CompanionFoodPolicy policy) {
+        if (player == null || player.getServer() == null || policy == null) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setFoodPolicy(policy);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setFollowDistanceForCompanion(ServerPlayer player, BodyguardEntity entity, int distance) {
+        if (player == null || player.getServer() == null || distance < 3 || distance > 12) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setFollowDistance(distance);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setWorkRadiusForCompanion(ServerPlayer player, BodyguardEntity entity, int radius) {
+        if (player == null || player.getServer() == null || radius < 4 || radius > 16) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        try { candidate.setWorkRadius(radius); }
+        catch (IllegalArgumentException invalid) { return false; }
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean setPickupItemForCompanion(ServerPlayer player, BodyguardEntity entity, String rawItemId) {
+        if (player == null || player.getServer() == null || rawItemId == null) return false;
+        ResourceLocation itemId = ResourceLocation.tryParse(rawItemId.strip());
+        if (itemId == null || player.serverLevel().registryAccess().registryOrThrow(Registries.ITEM)
+                .getOptional(itemId).isEmpty()) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
+        candidate.setPickupItemId(itemId.toString());
+        candidate.setMode(CompanionMode.STAY_GUARD);
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    public static boolean unequipForCompanion(ServerPlayer player, BodyguardEntity entity,
+                                               net.minecraft.world.entity.EquipmentSlot slot) {
+        if (player == null || player.getServer() == null || slot == null
+                || slot == net.minecraft.world.entity.EquipmentSlot.OFFHAND) return false;
+        if (getAuthorizedManagerProfile(player, entity) == null) return false;
+        net.minecraft.world.item.ItemStack equipped = entity.getItemBySlot(slot);
+        if (equipped.isEmpty()) return false;
+        net.minecraft.world.item.ItemStack returned = equipped.copy();
+        entity.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+        if (!player.getInventory().add(returned)) player.drop(returned, false);
+        return true;
+    }
+
     public static boolean isAuthoritativeOwner(ServerPlayer player, BodyguardEntity entity) {
         if (player == null || entity == null || entity.getCompanionId() == null
                 || player.getServer() == null || entity.level().isClientSide) return false;

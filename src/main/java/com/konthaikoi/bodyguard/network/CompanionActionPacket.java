@@ -67,50 +67,50 @@ public final class CompanionActionPacket {
                 case "mode" -> {
                     try {
                         CompanionMode mode = CompanionMode.valueOf(packet.value.toUpperCase(Locale.ROOT));
-                        success = CompanionLifecycleService.setModeForOwner(player, mode);
+                        success = CompanionLifecycleService.setModeForCompanion(player, companion, mode);
                     } catch (IllegalArgumentException ignored) {
                         success = false;
                     }
                 }
                 case "work" -> {
                     CompanionWorkOrder order = CompanionWorkOrder.fromId(packet.value);
-                    success = CompanionLifecycleService.setWorkOrderForOwner(player, order);
+                    success = CompanionLifecycleService.setWorkOrderForCompanion(player, companion, order);
                 }
                 case "unequip" -> {
                     try {
                         EquipmentSlot slot = EquipmentSlot.valueOf(packet.value.toUpperCase(Locale.ROOT));
                         success = slot != EquipmentSlot.OFFHAND
-                                && CompanionLifecycleService.unequipForOwner(player, slot);
+                                && CompanionLifecycleService.unequipForCompanion(player, companion, slot);
                     } catch (IllegalArgumentException ignored) {
                         success = false;
                     }
                 }
-                case "rename" -> success = CompanionLifecycleService.setDisplayNameForOwner(player, packet.value);
-                case "rename_reset" -> success = CompanionLifecycleService.resetDisplayNameForOwner(player);
-                case "skin_reset" -> success = CompanionLifecycleService.resetSkinForOwner(player);
+                case "rename" -> success = CompanionLifecycleService.setDisplayNameForCompanion(player, companion, packet.value);
+                case "rename_reset" -> success = CompanionLifecycleService.setDisplayNameForCompanion(player, companion, com.konthaikoi.bodyguard.data.CompanionProfile.DEFAULT_DISPLAY_NAME);
+                case "skin_reset" -> success = CompanionLifecycleService.setSkinSourceForCompanion(player, companion, null);
                 case "skin_owner" -> success =
-                        CompanionLifecycleService.setSkinSourceForOwner(player, player.getUUID());
+                        CompanionLifecycleService.setSkinSourceForCompanion(player, companion, player.getUUID());
                 case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
                 case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
                 case "collect_item" -> success = packet.value.isBlank()
-                        ? CompanionLifecycleService.setWorkOrderForOwner(player, CompanionWorkOrder.COLLECT_ITEMS)
-                        : CompanionLifecycleService.setPickupItemForOwner(player, packet.value);
+                        ? CompanionLifecycleService.setWorkOrderForCompanion(player, companion, CompanionWorkOrder.COLLECT_ITEMS)
+                        : CompanionLifecycleService.setPickupItemForCompanion(player, companion, packet.value);
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
-                        if (source != null) success = CompanionLifecycleService.setSkinSourceForOwner(player, source.getUUID());
+                        if (source != null) success = CompanionLifecycleService.setSkinSourceForCompanion(player, companion, source.getUUID());
                     }
                 }
                 case "follow_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(packet.value);
-                        if (target != null) success = CompanionLifecycleService.setFollowTargetForOwner(player, target);
+                        if (target != null) success = CompanionLifecycleService.setFollowTargetForCompanion(player, companion, target);
                     }
                 }
                 case "food_policy" -> {
                     try {
-                        success = CompanionLifecycleService.setFoodPolicyForOwner(
-                                player, CompanionFoodPolicy.valueOf(packet.value.toUpperCase(Locale.ROOT)));
+                        success = CompanionLifecycleService.setFoodPolicyForCompanion(
+                                player, companion, CompanionFoodPolicy.valueOf(packet.value.toUpperCase(Locale.ROOT)));
                     } catch (IllegalArgumentException ignored) {
                         success = false;
                     }
@@ -118,7 +118,7 @@ public final class CompanionActionPacket {
                 case "follow_distance" -> {
                     try {
                         int distance = Integer.parseInt(packet.value);
-                        success = CompanionLifecycleService.setFollowDistanceForOwner(player, distance);
+                        success = CompanionLifecycleService.setFollowDistanceForCompanion(player, companion, distance);
                     } catch (NumberFormatException ignored) {
                         success = false;
                     }
@@ -126,7 +126,7 @@ public final class CompanionActionPacket {
                 case "work_radius" -> {
                     try {
                         int radius = Integer.parseInt(packet.value);
-                        success = CompanionLifecycleService.setWorkRadiusForOwner(player, radius);
+                        success = CompanionLifecycleService.setWorkRadiusForCompanion(player, companion, radius);
                     } catch (NumberFormatException ignored) {
                         success = false;
                     }

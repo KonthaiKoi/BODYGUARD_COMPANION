@@ -51,6 +51,20 @@ public final class CompanionAccessControlHarness {
         forbid(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
                 "Member cannot open the mutable inventory menu");
         require(service, 'if ("talk".equals(action)) return true;', "Member access excludes mutable inventory");
+        require(service, "getAuthorizedProfile(ServerPlayer player, BodyguardEntity entity)",
+                "resolve profile by exact clicked Companion entity");
+        require(service, "entity.getUUID().equals(profile.getActiveEntityId())",
+                "reject stale or mismatched entity UUIDs during GUI mutations");
+        require(service, "entity.getEntityGeneration() != profile.getEntityGeneration()",
+                "reject stale Companion generations during GUI mutations");
+        require(packet, "setModeForCompanion(player, companion, mode)",
+                "mode requests target the exact clicked Companion");
+        require(packet, "setWorkOrderForCompanion(player, companion, order)",
+                "work requests target the exact clicked Companion");
+        require(packet, "setDisplayNameForCompanion(player, companion, packet.value)",
+                "rename requests target the exact clicked Companion");
+        require(packet, "setFoodPolicyForCompanion(\n                                player, companion,",
+                "food policy requests target the exact clicked Companion");
         require(packet, "canPerformCompanionAction(player, companion, packet.action, packet.value)",
                 "every GUI packet revalidates server role");
         require(packet, "case \"invite_member\"", "invite packet handling");
