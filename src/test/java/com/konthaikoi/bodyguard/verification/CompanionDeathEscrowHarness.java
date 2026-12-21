@@ -31,7 +31,12 @@ public final class CompanionDeathEscrowHarness {
         require(service, "placeCorpseHandle(level, candidate, corpseId, corpseRecord)", "physical corpse handle");
         require(service, "ensureCorpseHandlesForChunk", "lazy handle reconciliation without force-loading");
         require(service, "canOpenCorpseAt", "server-side corpse ownership validation");
-        require(service, "commitCorpseItems", "journaled corpse recovery mutation");
+        require(service, "withdrawCorpseStack", "transactional corpse withdrawal");
+        require(service, "PendingClaims", "durable pending claim ledger");
+        require(service, "reconcileCorpseClaims", "login-time crash recovery");
+        require(service, "CORPSE_RECEIPTS_KEY", "player-save withdrawal receipt");
+        require(service, "insertIntoPlayerInventory", "grant only after journal commit");
+        require(service, "cleanupEmptyCorpseHandles", "remove handle only after claims settle");
         require(service, "player.serverLevel().destroyBlock(handlePos, false)", "empty corpse handle cleanup");
         forbid(service, "BODYGUARD_REMAINS", "new death must not create a marker item");
         forbid(service, "dropCompanionLoadout()", "failed journal must not destroy the live loadout");
@@ -48,7 +53,12 @@ public final class CompanionDeathEscrowHarness {
         require(codec, "corpseRecords = NbtIo.read", "corpse records decoded from journal payload");
         require(block, "new CorpseMenu", "right-click opens corpse recovery UI");
         require(menu, "mayPlace(ItemStack stack) { return false; }", "recovery UI cannot deposit or duplicate items");
-        require(container, "commitCorpseItems", "each recovery change is sent through journal persistence");
+        require(container, "requestWithdrawal", "withdrawals use explicit transactional requests");
+        require(container, "reloadFromRecord", "visual inventory reloads from authoritative record");
+        String menu = read("src/main/java/com/konthaikoi/bodyguard/menu/CorpseMenu.java");
+        require(menu, "public void clicked", "all click types are intercepted");
+        require(menu, "container.requestWithdrawal", "withdraw GUI calls transactional withdrawal");
+        require(menu, "return ItemStack.EMPTY", "vanilla quick-move cannot bypass transactions");
 
         System.out.println("CompanionDeathEscrowHarness: permanent corpse and recovery source gates passed.");
     }
