@@ -171,14 +171,14 @@
   "bodyguard_companion.gui.tab.search": "Explore",
   "bodyguard_companion.gui.search.hint": "Find nearby biomes/structures, or request a specific dropped item near your Companion.",
   "bodyguard_companion.gui.search.biome.label": "Biome",
-  "bodyguard_companion.gui.search.biome.placeholder": "Biome resource ID",
+  "bodyguard_companion.gui.search.biome.placeholder": "Biome name, e.g. Cherry Grove",
   "bodyguard_companion.gui.search.structure.label": "Structure tag",
-  "bodyguard_companion.gui.search.structure.placeholder": "Structure tag ID",
+  "bodyguard_companion.gui.search.structure.placeholder": "Place name, e.g. Village, Ancient City",
   "bodyguard_companion.gui.search.find": "Find",
   "bodyguard_companion.command.skin.self.success": "Your Companion now uses your skin.",
   "bodyguard_companion.local_skin.owner_applied": "Using the owner's skin.",
   "bodyguard_companion.gui.search.item.label": "Item to collect",
-  "bodyguard_companion.gui.search.item.placeholder": "Item ID, e.g. minecraft:diamond",
+  "bodyguard_companion.gui.search.item.placeholder": "Item name, e.g. Diamond, Oak Log",
   "bodyguard_companion.gui.search.collect": "Collect item",
   "bodyguard_companion.command.work.collect_item": "Collecting %s. The Companion will look for dropped items nearby.",
   "bodyguard_companion.command.work.collect_item_failed": "Could not set item collection for %s. Check the item ID and Companion status.",
@@ -219,5 +219,7 @@
   "bodyguard_companion.work_order.build_platform": "Build 3×3 platform",
   "bodyguard_companion.work_order.build_wall": "Build 3×2 wall",
   "bodyguard_companion.gui.inventory.sort": "Sort and compact storage",
-  "bodyguard_companion.inventory.sorted": "Storage sorted. Freed %s slots."
+  "bodyguard_companion.inventory.sorted": "Storage sorted. Freed %s slots.",
+  "bodyguard_companion.search.structure.unknown": "I don't recognize %s. Try Village, Shipwreck, or Ancient City.",
+  "bodyguard_companion.search.structure.matched": "No exact match for %1$s; using the closest name: %2$s"
 }
