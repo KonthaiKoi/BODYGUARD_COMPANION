@@ -171,14 +171,14 @@
   "bodyguard_companion.gui.tab.search": "ค้นหา",
   "bodyguard_companion.gui.search.hint": "ค้นหาไบโอม/โครงสร้างใกล้คุณ หรือสั่งเก็บไอเทมที่ตกอยู่ใกล้บอดี้การ์ด",
   "bodyguard_companion.gui.search.biome.label": "ไบโอม",
-  "bodyguard_companion.gui.search.biome.placeholder": "รหัสไบโอม",
+  "bodyguard_companion.gui.search.biome.placeholder": "ชื่อไบโอม เช่น Cherry Grove",
   "bodyguard_companion.gui.search.structure.label": "แท็กโครงสร้าง",
-  "bodyguard_companion.gui.search.structure.placeholder": "รหัสแท็กโครงสร้าง",
+  "bodyguard_companion.gui.search.structure.placeholder": "ชื่อสถานที่ เช่น Village, Ancient City",
   "bodyguard_companion.gui.search.find": "ค้นหา",
   "bodyguard_companion.command.skin.self.success": "คัดลอกสกินของคุณให้บอดี้การ์ดแล้ว",
   "bodyguard_companion.local_skin.owner_applied": "กำลังใช้สกินของเจ้าของ",
   "bodyguard_companion.gui.search.item.label": "ไอเทมที่ต้องการเก็บ",
-  "bodyguard_companion.gui.search.item.placeholder": "รหัสไอเทม เช่น minecraft:diamond",
+  "bodyguard_companion.gui.search.item.placeholder": "ชื่อไอเทม เช่น Diamond, Oak Log",
   "bodyguard_companion.gui.search.collect": "เริ่มเก็บไอเทม",
   "bodyguard_companion.command.work.collect_item": "สั่งให้เก็บไอเทม %s แล้ว จะค้นหาของที่ตกอยู่ใกล้บอดี้การ์ด",
   "bodyguard_companion.command.work.collect_item_failed": "ไม่สามารถตั้งค่างานเก็บไอเทม %s ได้ กรุณาตรวจรหัสไอเทมและสถานะบอดี้การ์ด",
@@ -219,5 +219,7 @@
   "bodyguard_companion.work_order.build_platform": "สร้างพื้นขนาด 3×3",
   "bodyguard_companion.work_order.build_wall": "สร้างกำแพงขนาด 3×2",
   "bodyguard_companion.gui.inventory.sort": "จัดเรียงและรวมกองไอเทม",
-  "bodyguard_companion.inventory.sorted": "จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง"
+  "bodyguard_companion.inventory.sorted": "จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง",
+  "bodyguard_companion.search.structure.unknown": "ไม่รู้จักชื่อโครงสร้าง %s ลองพิมพ์ Village, Shipwreck หรือ Ancient City",
+  "bodyguard_companion.search.structure.matched": "ไม่พบ %1$s ตรงตัว จึงเลือกชื่อที่ใกล้เคียงให้: %2$s"
 }
