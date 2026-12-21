@@ -61,7 +61,7 @@ public final class CompanionExplorationHarness {
                 "item search uses the full 10,000 chunk bound");
         require(packet, "case \"search_item\"",
                 "search drawer item selection starts an exploration-backed item search");
-        require(screen, 'send("search_item", entry.id())',
+        require(screen, "send(\"search_item\", entry.id())",
                 "item selection uses the exploration-backed search action");
         require(en, "Searching for %1$s while walking up to %2$s chunks",
                 "English item search feedback");
