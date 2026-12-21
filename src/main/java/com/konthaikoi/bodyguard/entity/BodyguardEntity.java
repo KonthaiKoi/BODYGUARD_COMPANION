@@ -88,18 +88,19 @@ public class BodyguardEntity extends PathfinderMob {
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        // Combat overrides follow/work only after a hostile creature is confirmed to be attacking its owner or the Companion.
+        // Combat has a strictly higher priority than follow/work so it can interrupt
+        // an already-running task immediately when the owner or Companion is attacked.
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2D, true));
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
-        this.goalSelector.addGoal(1, new OwnerFollowGoal(this));
-        this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
-        this.goalSelector.addGoal(2, new CompanionBuildPlatformGoal(this));
-        this.goalSelector.addGoal(3, new CompanionPickupGoal(this));
-        this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
+        this.goalSelector.addGoal(2, new OwnerFollowGoal(this));
+        this.goalSelector.addGoal(3, new CompanionWorkGoal(this));
+        this.goalSelector.addGoal(3, new CompanionBuildPlatformGoal(this));
+        this.goalSelector.addGoal(4, new CompanionPickupGoal(this));
+        this.goalSelector.addGoal(5, new CompanionWanderGoal(this));
         // Natural idle gaze: when no higher-priority task controls movement/look,
         // the Companion notices nearby players and occasionally looks around.
-        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         // OwnerDefenseTargetGoal ignores passive/neutral creatures and unrelated fights.
     }
 
