@@ -639,7 +639,12 @@ public final class CompanionLifecycleService {
                 case 32 -> "Equipment_FEET";
                 default -> "";
             };
-            if (!key.isEmpty()) updated.remove(key);
+            if (!key.isEmpty() && updated.contains(key, 10)) {
+                ItemStack equipment = ItemStack.of(updated.getCompound(key));
+                equipment.shrink(count);
+                if (equipment.isEmpty()) updated.remove(key);
+                else updated.put(key, equipment.save(new CompoundTag()));
+            }
         }
         return updated;
     }
