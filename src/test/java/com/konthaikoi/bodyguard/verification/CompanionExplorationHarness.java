@@ -72,8 +72,12 @@ public final class CompanionExplorationHarness {
                 "item selection uses the exploration-backed search action");
         require(en, "Searching for %1$s while walking up to %2$s chunks",
                 "English item search feedback");
+        require(service, "companion.getPickupItemId()",
+                "show the resolved item display name rather than its technical ID");
         require(th, "กำลังค้นหา %1$s โดยเดินสำรวจได้สูงสุด %2$s ชังก์",
                 "Thai item search feedback");
+        require(en, "Dropped items", "English item search category is explicit");
+        require(th, "ของที่ตกอยู่", "Thai item search category is explicit");
         require(packet, "case \"explore_start\"", "start route action");
         require(packet, "case \"explore_resume\"", "resume route action");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
