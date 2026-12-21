@@ -27,7 +27,7 @@ public final class SafeSpawnSourceHarness {
                 "clear stale velocity when recalling");
         require(events, "CompanionLifecycleService.ensureActiveForOwner(player)",
                 "automatically activate the Companion when its owner joins the world");
-        require(service, "public static boolean isRecordedActiveEntityMissing",
+        require(service, "private static boolean isRecordedActiveEntityMissing(",
                 "verify missing active-entity recovery helper");
         require(service, "isRecordedActiveEntityMissing(server, profile)",
                 "only recover an ACTIVE profile after checking its recorded chunk");
