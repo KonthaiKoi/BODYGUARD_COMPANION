@@ -7,11 +7,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 
 /** Single server-side policy for defensive target acquisition, retention and owner-target redirection. */
 public final class CombatTargetPolicy {
     public enum Decision { ALLOW, DENY_MISSING_COMPANION, DENY_PASSIVE_MODE, DENY_UNSUPPORTED_TARGET, DENY_ALLY, DENY_NOT_THREATENING }
     private static final double REDIRECT_RADIUS = 12.0D;
+    private static final double DEFENSIVE_ACQUISITION_RADIUS = 24.0D;
     private CombatTargetPolicy() {}
 
     /** Goal policy: only attack a Mob that has already selected the owner or Companion. */
@@ -24,7 +26,14 @@ public final class CombatTargetPolicy {
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(companion.getOwnerId());
         if (owner == null || !owner.isAlive() || owner.serverLevel() != level) return Decision.DENY_NOT_THREATENING;
         LivingEntity currentTarget = hostile.getTarget();
-        return currentTarget == owner || currentTarget == companion ? Decision.ALLOW : Decision.DENY_NOT_THREATENING;
+        // Standard hostile mobs (including modded mobs implementing Enemy) are
+        // proactively intercepted near the owner/guard. Neutral mobs remain
+        // protected unless they have already chosen the owner or guard as target.
+        boolean alreadyThreatening = currentTarget == owner || currentTarget == companion;
+        boolean nearbyHostile = candidate instanceof Enemy
+                && (hostile.distanceToSqr(owner) <= DEFENSIVE_ACQUISITION_RADIUS * DEFENSIVE_ACQUISITION_RADIUS
+                    || hostile.distanceToSqr(companion) <= DEFENSIVE_ACQUISITION_RADIUS * DEFENSIVE_ACQUISITION_RADIUS);
+        return alreadyThreatening || nearbyHostile ? Decision.ALLOW : Decision.DENY_NOT_THREATENING;
     }
 
     /** Event policy: the proposed target is supplied by LivingChangeTargetEvent before Mob#getTarget may update. */
