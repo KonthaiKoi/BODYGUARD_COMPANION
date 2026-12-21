@@ -16,7 +16,7 @@ public final class ModBlocks {
     public static final RegistryObject<CorpseBlock> BODYGUARD_CORPSE = BLOCKS.register(
             "bodyguard_corpse", () -> new CorpseBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BROWN)
-                    .strength(2.0F)
+                    .strength(-1.0F)
                     .noOcclusion()));
 
     private ModBlocks() {}
