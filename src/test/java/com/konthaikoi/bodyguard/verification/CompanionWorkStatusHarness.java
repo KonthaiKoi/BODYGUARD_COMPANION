@@ -113,6 +113,11 @@ public final class CompanionWorkStatusHarness {
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
         String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
+        require(entity, "DATA_QUEUED_WORK_COUNT", "synchronized queued work count");
+        require(entity, "setQueuedWorkCount(int count)", "bounded synchronized queue count setter");
+        require(service, "setQueuedWorkCount(profile.getQueuedWorkOrders().size())",
+                "queue count synchronization after profile binding");
+        require(screen, "bodyguard_companion.gui.queue_count", "queue count shown in central GUI header");
         require(entity, "foodUseCooldown", "self-care cooldown");
         require(entity, "candidate.getFoodProperties(this)", "item-sensitive food selection");
         require(entity, "food.getSaturationModifier()", "saturation-aware food tie-breaker");
@@ -168,6 +173,7 @@ public final class CompanionWorkStatusHarness {
                 require(json, "\"bodyguard_companion.work_status." + status + "\"", language + " " + status);
             }
             require(json, "\"bodyguard_companion.gui.work.status\"", language + " status label");
+            require(json, "\"bodyguard_companion.gui.queue_count\"", language + " queue count label");
             require(json, "\"bodyguard_companion.gui.work_radius\"", language + " work radius label");
             require(json, "\"bodyguard_companion.gui.work_radius_smaller\"", language + " smaller radius");
             require(json, "\"bodyguard_companion.gui.work_radius_larger\"", language + " larger radius");

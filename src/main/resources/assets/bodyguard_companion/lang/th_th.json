@@ -61,6 +61,7 @@
   "bodyguard_companion.gui.tab.appearance": "สกิน",
   "bodyguard_companion.gui.tab.settings": "ตั้งค่า",
   "bodyguard_companion.gui.owner_status": "สิทธิ์: %s",
+  "bodyguard_companion.gui.queue_count": "คิวงาน: %s/%s",
   "bodyguard_companion.gui.owner": "เจ้าของ",
   "bodyguard_companion.gui.read_only": "ดูได้อย่างเดียว",
   "bodyguard_companion.gui.name_value": "ชื่อ: %s",

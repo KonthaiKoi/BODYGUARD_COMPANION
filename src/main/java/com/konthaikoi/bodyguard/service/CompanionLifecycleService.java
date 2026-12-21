@@ -1324,6 +1324,7 @@ public final class CompanionLifecycleService {
         entity.setFollowDistance(profile.getFollowDistance());
         entity.setWorkRadius(profile.getWorkRadius());
         entity.setWorkOrder(profile.getWorkOrder());
+        entity.setQueuedWorkCount(profile.getQueuedWorkOrders().size());
         entity.setPickupItemId(profile.getPickupItemId());
         entity.setFoodPolicy(profile.getFoodPolicy());
         entity.setAuthorizedMembers(profile.getAuthorizedMembers());

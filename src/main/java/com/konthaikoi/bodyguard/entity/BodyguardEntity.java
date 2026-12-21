@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
@@ -58,6 +59,8 @@ public class BodyguardEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> DATA_FOLLOW_DISTANCE =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_WORK_RADIUS =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_QUEUED_WORK_COUNT =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> DATA_OWNER_NAME =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
@@ -178,6 +181,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_OWNER_ID, "");
         this.entityData.define(DATA_FOLLOW_DISTANCE, 5);
         this.entityData.define(DATA_WORK_RADIUS, 12);
+        this.entityData.define(DATA_QUEUED_WORK_COUNT, 0);
         this.entityData.define(DATA_OWNER_NAME, "");
         this.entityData.define(DATA_WORK_ORDER, CompanionWorkOrder.NONE.name());
         this.entityData.define(DATA_WORK_STATUS, CompanionWorkStatus.IDLE.name());
@@ -223,6 +227,11 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(12, distance)));
     }
     public int getWorkRadius() { return this.entityData.get(DATA_WORK_RADIUS); }
+    public int getQueuedWorkCount() { return this.entityData.get(DATA_QUEUED_WORK_COUNT); }
+    public void setQueuedWorkCount(int count) {
+        this.entityData.set(DATA_QUEUED_WORK_COUNT,
+                Math.max(0, Math.min(CompanionProfile.MAX_QUEUED_WORK_ORDERS, count)));
+    }
     public void setWorkRadius(int radius) {
         this.entityData.set(DATA_WORK_RADIUS, Math.max(4, Math.min(16, radius)));
     }

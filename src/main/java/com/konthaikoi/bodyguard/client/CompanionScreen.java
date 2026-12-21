@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.client;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.data.CompanionRole;
@@ -567,6 +568,9 @@ public final class CompanionScreen extends Screen {
                 : "bodyguard_companion.gui.role." + viewerRole.name().toLowerCase(Locale.ROOT));
         graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_status", roleLabel),
                 left + 12, top + 84, 0xD0D8E0, false);
+        Component queueCount = Component.translatable("bodyguard_companion.gui.queue_count",
+                companion.getQueuedWorkCount(), CompanionProfile.MAX_QUEUED_WORK_ORDERS);
+        graphics.drawString(font, queueCount, left + 360 - font.width(queueCount), top + 84, 0xD0D8E0, false);
 
         if (tab == Tab.OVERVIEW) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.owner_name",

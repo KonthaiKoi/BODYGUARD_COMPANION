@@ -61,6 +61,7 @@
   "bodyguard_companion.gui.tab.appearance": "Skin",
   "bodyguard_companion.gui.tab.settings": "Settings",
   "bodyguard_companion.gui.owner_status": "Access: %s",
+  "bodyguard_companion.gui.queue_count": "Queue: %s/%s",
   "bodyguard_companion.gui.owner": "Owner",
   "bodyguard_companion.gui.read_only": "Read only",
   "bodyguard_companion.gui.name_value": "Name: %s",
