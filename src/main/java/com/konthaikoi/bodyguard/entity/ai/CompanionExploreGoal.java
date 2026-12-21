@@ -242,7 +242,10 @@ public final class CompanionExploreGoal extends Goal {
                 if (!isSafeStandPosition(level, feet)) continue;
                 var path = companion.getNavigation().createPath(feet, 0);
                 if (path == null || !path.canReach()) continue;
-                double distance = feet.distToCenterSqr(target);
+                double dx = feet.getX() + 0.5D - (target.getX() + 0.5D);
+                double dy = feet.getY() - target.getY();
+                double dz = feet.getZ() + 0.5D - (target.getZ() + 0.5D);
+                double distance = dx * dx + dy * dy + dz * dz;
                 if (distance < bestDistance) {
                     bestDistance = distance;
                     best = feet.immutable();
