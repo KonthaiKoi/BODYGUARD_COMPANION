@@ -1,0 +1,68 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Source-level regression gates for bounded chunk exploration and the unified search drawer. */
+public final class CompanionExplorationHarness {
+    private CompanionExplorationHarness() {}
+
+    public static void main(String[] args) throws IOException {
+        String root = "src/main/java/com/konthaikoi/bodyguard/";
+        String saved = read(root + "data/CompanionExplorationSavedData.java");
+        String spiral = read(root + "data/ChunkSpiral.java");
+        String service = read(root + "service/CompanionExplorationService.java");
+        String goal = read(root + "entity/ai/CompanionExploreGoal.java");
+        String entity = read(root + "entity/BodyguardEntity.java");
+        String follow = read(root + "entity/ai/OwnerFollowGoal.java");
+        String screen = read(root + "client/CompanionScreen.java");
+        String packet = read(root + "network/CompanionActionPacket.java");
+        String search = read(root + "service/CompanionSearchService.java");
+        String en = read("src/main/resources/assets/bodyguard_companion/lang/en_us.json");
+        String th = read("src/main/resources/assets/bodyguard_companion/lang/th_th.json");
+
+        require(saved, "MAX_SCAN_CHUNKS = 10_000", "10,000 chunk limit");
+        require(saved, "tag.put(\"Plans\", list)", "exploration SavedData persistence");
+        require(saved, "CursorX", "saved spiral cursor");
+        require(spiral, "public static Cursor next(Cursor cursor)", "deterministic spiral");
+        require(service, "TicketType.create(\"bodyguard_companion_explore\", Comparator.naturalOrder())",
+                "removable region-ticket type");
+        require(service, "addRegionTicket(EXPLORATION_TICKET, wanted, 0, entityId, true)",
+                "ticket current and next chunks only");
+        require(service, "removeRegionTicket(EXPLORATION_TICKET, old, 0, entityId, true)",
+                "remove tickets for departed chunks");
+        require(service, "MAX_ITEMS_COLLECTED_PER_CHUNK = 32", "bounded item scan per chunk");
+        require(goal, "CHUNK_LOAD_TIMEOUT_TICKS = 240", "skip chunks that do not load");
+        require(goal, "MAX_TICKS_PER_CHUNK = 400", "bound attempts to walk each chunk");
+        forbid(goal, "teleportTo(", "exploration never teleports");
+        forbid(service, "getChunkSource().getChunk(", "exploration never force-loads route chunks");
+        require(entity, "new CompanionExploreGoal(this)", "exploration AI goal registration");
+        require(entity, "getExplorationProgress()", "synchronized progress");
+        require(follow, "CompanionExplorationService.isActive(companion)", "follow yields during exploration");
+        require(screen, "mouseScrolled(double mouseX, double mouseY, double delta)",
+                "mouse-wheel pagination");
+        require(screen, "SearchCategory.values()", "single multi-category search drawer");
+        require(screen, "registry.getTagNames()", "modded structure-tag catalog");
+        require(packet, "case \"explore_start\"", "start route action");
+        require(packet, "case \"explore_resume\"", "resume route action");
+        require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
+        require(th, "bodyguard_companion.gui.tab.explore", "Thai exploration label");
+        require(search, "resolveStructureId(ServerLevel level, String input)",
+                "structure tags from live registry");
+        System.out.println("CompanionExplorationHarness: saved progress, bounded tickets and unified search gates passed.");
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+    }
+
+    private static void require(String source, String fragment, String label) {
+        if (!source.contains(fragment)) throw new AssertionError("Missing " + label + ": " + fragment);
+    }
+
+    private static void forbid(String source, String fragment, String label) {
+        if (source.contains(fragment)) throw new AssertionError("Unexpected " + label + ": " + fragment);
+    }
+}

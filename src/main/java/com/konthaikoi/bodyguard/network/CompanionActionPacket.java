@@ -10,6 +10,7 @@ import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.menu.CompanionMenu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import com.konthaikoi.bodyguard.service.CompanionSearchService;
+import com.konthaikoi.bodyguard.service.CompanionExplorationService;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -91,7 +92,11 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
-                case "stop" -> success = CompanionLifecycleService.stopWorkOrderForCompanion(player, companion);
+                case "stop" -> {
+                    boolean stoppedWork = CompanionLifecycleService.stopWorkOrderForCompanion(player, companion);
+                    boolean stoppedExplore = CompanionExplorationService.stop(player, companion);
+                    success = stoppedWork || stoppedExplore;
+                }
                 case "unequip" -> {
                     try {
                         EquipmentSlot slot = EquipmentSlot.valueOf(packet.value.toUpperCase(Locale.ROOT));
@@ -147,6 +152,17 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
+                case "explore_start" -> {
+                    try {
+                        success = CompanionExplorationService.start(player, companion,
+                                Integer.parseInt(packet.value));
+                    } catch (NumberFormatException ignored) {
+                        success = false;
+                    }
+                }
+                case "explore_pause" -> success = CompanionExplorationService.pause(player, companion);
+                case "explore_resume" -> success = CompanionExplorationService.resume(player, companion);
+                case "explore_stop" -> success = CompanionExplorationService.stop(player, companion);
                 case "invite_member" -> {
                     String[] parts = packet.value.split("\\|", 2);
                     if (parts.length == 2 && !parts[0].isBlank()) {
@@ -206,7 +222,7 @@ public final class CompanionActionPacket {
                 }
             } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
                     && !"collect_item".equals(packet.action) && !"sort_inventory".equals(packet.action)
-                    && !searchAction) {
+                    && !packet.action.startsWith("explore_") && !searchAction) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
         });

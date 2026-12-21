@@ -109,20 +109,31 @@ public final class CompanionSearchService {
         return true;
     }
 
-    private static ResourceLocation resolveStructureId(String input) {
-        if (input == null || input.isBlank()) return null;
+    private static ResourceLocation resolveStructureId(ServerLevel level, String input) {
+        if (level == null || input == null || input.isBlank()) return null;
         String value = input.toLowerCase(java.util.Locale.ROOT);
-        if (value.contains(":")) return ResourceLocation.tryParse(value);
-        String query = normalizeSearchName(value);
+        java.util.Set<ResourceLocation> knownTags = new java.util.LinkedHashSet<>();
+        level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTagNames()
+                .map(TagKey::location).forEach(knownTags::add);
         String[] common = {"village", "mineshaft", "stronghold", "monument", "mansion",
                 "desert_pyramid", "jungle_temple", "igloo", "shipwreck", "buried_treasure",
                 "ruined_portal", "ancient_city", "trail_ruins", "trial_chambers"};
-        String best = null;
+        for (String commonTag : common) {
+            ResourceLocation fallback = ResourceLocation.tryBuild("minecraft", commonTag);
+            if (fallback != null) knownTags.add(fallback);
+        }
+        if (value.contains(":")) {
+            ResourceLocation exact = ResourceLocation.tryParse(value);
+            return exact != null && knownTags.contains(exact) ? exact : null;
+        }
+        String query = normalizeSearchName(value);
+        ResourceLocation best = null;
         int bestDistance = Integer.MAX_VALUE;
         int secondDistance = Integer.MAX_VALUE;
-        for (String candidate : common) {
-            String normalized = normalizeSearchName(candidate);
-            int distance = normalized.contains(query) || query.contains(normalized)
+        for (ResourceLocation candidate : knownTags) {
+            String normalized = normalizeSearchName(candidate.getPath());
+            int distance = normalized.equals(query) ? 0
+                    : normalized.contains(query) || query.contains(normalized)
                     ? Math.abs(normalized.length() - query.length()) : editDistance(query, normalized);
             if (distance < bestDistance) {
                 secondDistance = bestDistance;
@@ -130,17 +141,16 @@ public final class CompanionSearchService {
                 best = candidate;
             } else if (distance < secondDistance) secondDistance = distance;
         }
-        if (best != null && bestDistance == 0) return ResourceLocation.tryBuild("minecraft", best);
         int allowed = Math.max(2, Math.min(4, query.length() / 3));
-        if (best != null && bestDistance <= allowed && bestDistance != secondDistance) {
-            return ResourceLocation.tryBuild("minecraft", best);
-        }
-        return null;
+        if (best == null || bestDistance > allowed
+                || (bestDistance == secondDistance && bestDistance > 0)) return null;
+        return best;
     }
 
     public static boolean findStructure(ServerPlayer owner, String rawTag) {
         String input = rawTag == null ? "" : rawTag.strip().replaceFirst("^#", "");
-        ResourceLocation id = resolveStructureId(input);
+        ServerLevel level = owner.serverLevel();
+        ResourceLocation id = resolveStructureId(level, input);
         if (id == null) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.structure.unknown", input));
@@ -152,7 +162,6 @@ public final class CompanionSearchService {
                     "bodyguard_companion.search.structure.matched", input, id.getPath()));
         }
 
-        ServerLevel level = owner.serverLevel();
         TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, id);
         BlockPos pos = level.findNearestMapStructure(
                 tag, owner.blockPosition(), STRUCTURE_SEARCH_RADIUS_CHUNKS, false);

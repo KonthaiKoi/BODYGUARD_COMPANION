@@ -12,6 +12,13 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -24,7 +31,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, BUILDING, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, ACCESS }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, BUILDING, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, EXPLORE, ACCESS }
+    private enum SearchCategory { ITEMS, BIOMES, PLACES }
+    private record SearchEntry(String id, String label) {}
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
@@ -37,12 +46,21 @@ public final class CompanionScreen extends Screen {
     private CompanionRole memberRoleDraft = CompanionRole.MANAGER;
     private int memberPage;
     private EditBox localSkinInput;
-    private EditBox biomeSearchInput;
-    private EditBox structureSearchInput;
-    private EditBox itemSearchInput;
-    private String biomeSearchDraft = "";
-    private String structureSearchDraft = "";
-    private String itemSearchDraft = "";
+    private EditBox searchQueryInput;
+    private EditBox scanChunkInput;
+    private String searchQueryDraft = "";
+    private String scanChunkDraft = "256";
+    private SearchCategory searchCategory = SearchCategory.ITEMS;
+    private SearchCategory cachedSearchCategory;
+    private List<SearchEntry> searchCatalogCache = List.of();
+    private List<SearchEntry> filteredSearchEntries = List.of();
+    private final List<Button> searchResultButtons = new ArrayList<>();
+    private Button searchPreviousButton;
+    private Button searchNextButton;
+    private int searchPage;
+    private double searchDrawerTop;
+    private double searchDrawerBottom;
+    private double searchDrawerLeft;
     private String localSkinDraft = "";
     private Component skinStatus = Component.empty();
     private Component searchStatus = Component.empty();
@@ -103,9 +121,11 @@ public final class CompanionScreen extends Screen {
         ownerInput = null;
         memberInput = null;
         localSkinInput = null;
-        biomeSearchInput = null;
-        structureSearchInput = null;
-        itemSearchInput = null;
+        searchQueryInput = null;
+        scanChunkInput = null;
+        searchResultButtons.clear();
+        searchPreviousButton = null;
+        searchNextButton = null;
         if (tab != Tab.APPEARANCE) skinStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
@@ -137,6 +157,7 @@ public final class CompanionScreen extends Screen {
             case SETTINGS -> buildSettings(left, contentTop);
             case OWNERSHIP -> buildOwnership(left, contentTop);
             case SEARCH -> buildSearch(left, contentTop);
+            case EXPLORE -> buildExplore(left, contentTop);
             case ACCESS -> buildAccess(left, contentTop);
         }
 
@@ -382,50 +403,199 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSearch(int left, int top) {
-        biomeSearchInput = new EditBox(font, left + 12, top + 88, 210, 20,
-                Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
-        biomeSearchInput.setMaxLength(128);
-        biomeSearchInput.setValue(biomeSearchDraft);
-        biomeSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.biome.placeholder"));
-        biomeSearchInput.active = isPrimaryOwner();
-        addRenderableWidget(biomeSearchInput);
-        Button findBiome = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
-                button -> {
-                    biomeSearchDraft = biomeSearchInput.getValue().strip();
-                    send("find_biome", biomeSearchDraft);
-                }).bounds(left + 230, top + 88, 90, 20).build();
-        findBiome.active = isPrimaryOwner();
-        addRenderableWidget(findBiome);
+        searchDrawerLeft = left + 12;
+        searchDrawerTop = top + 120;
+        searchDrawerBottom = top + 204;
+        SearchCategory[] categories = SearchCategory.values();
+        for (int i = 0; i < categories.length; i++) {
+            SearchCategory selected = categories[i];
+            Button categoryButton = Button.builder(
+                    Component.translatable("bodyguard_companion.gui.search.category."
+                            + selected.name().toLowerCase(Locale.ROOT)),
+                    button -> {
+                        searchCategory = selected;
+                        searchPage = 0;
+                        searchQueryDraft = "";
+                        searchCatalogCache = List.of();
+                        cachedSearchCategory = null;
+                        buildWidgets();
+                    }).bounds(left + 12 + i * 104, top + 78, 96, 18).build();
+            categoryButton.active = isOwner();
+            addRenderableWidget(categoryButton);
+        }
 
-        structureSearchInput = new EditBox(font, left + 12, top + 128, 210, 20,
-                Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
-        structureSearchInput.setMaxLength(128);
-        structureSearchInput.setValue(structureSearchDraft);
-        structureSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.structure.placeholder"));
-        structureSearchInput.active = isPrimaryOwner();
-        addRenderableWidget(structureSearchInput);
-        Button findStructure = Button.builder(Component.translatable("bodyguard_companion.gui.search.find"),
-                button -> {
-                    structureSearchDraft = structureSearchInput.getValue().strip();
-                    send("find_structure", structureSearchDraft);
-                }).bounds(left + 230, top + 128, 90, 20).build();
-        findStructure.active = isPrimaryOwner();
-        addRenderableWidget(findStructure);
+        searchQueryInput = new EditBox(font, left + 12, top + 100, 308, 20,
+                Component.translatable("bodyguard_companion.gui.search.query.placeholder"));
+        searchQueryInput.setMaxLength(128);
+        searchQueryInput.setValue(searchQueryDraft);
+        searchQueryInput.setHint(Component.translatable("bodyguard_companion.gui.search.query.placeholder"));
+        searchQueryInput.active = isOwner();
+        searchQueryInput.setResponder(value -> {
+            searchQueryDraft = value;
+            searchPage = 0;
+            refreshSearchRows();
+        });
+        addRenderableWidget(searchQueryInput);
 
-        itemSearchInput = new EditBox(font, left + 12, top + 168, 210, 20,
-                Component.translatable("bodyguard_companion.gui.search.item.placeholder"));
-        itemSearchInput.setMaxLength(128);
-        itemSearchInput.setValue(itemSearchDraft);
-        itemSearchInput.setHint(Component.translatable("bodyguard_companion.gui.search.item.placeholder"));
-        itemSearchInput.active = isOwner();
-        addRenderableWidget(itemSearchInput);
-        Button collectItem = Button.builder(Component.translatable("bodyguard_companion.gui.search.collect"),
-                button -> {
-                    itemSearchDraft = itemSearchInput.getValue().strip();
-                    send("collect_item", itemSearchDraft);
-                }).bounds(left + 230, top + 168, 90, 20).build();
-        collectItem.active = isOwner();
-        addRenderableWidget(collectItem);
+        for (int row = 0; row < 3; row++) {
+            final int selectedRow = row;
+            Button result = Button.builder(Component.empty(),
+                    button -> selectSearchEntry(selectedRow))
+                    .bounds(left + 12, top + 122 + row * 20, 308, 18).build();
+            result.visible = false;
+            result.active = false;
+            searchResultButtons.add(result);
+            addRenderableWidget(result);
+        }
+
+        searchPreviousButton = Button.builder(Component.literal("<"),
+                button -> changeSearchPage(-1))
+                .bounds(left + 12, top + 184, 82, 18).build();
+        searchNextButton = Button.builder(Component.literal(">"),
+                button -> changeSearchPage(1))
+                .bounds(left + 238, top + 184, 82, 18).build();
+        searchPreviousButton.active = false;
+        searchNextButton.active = false;
+        addRenderableWidget(searchPreviousButton);
+        addRenderableWidget(searchNextButton);
+        refreshSearchRows();
+    }
+
+    private void buildExplore(int left, int top) {
+        scanChunkInput = new EditBox(font, left + 12, top + 110, 92, 20,
+                Component.translatable("bodyguard_companion.gui.explore.count"));
+        scanChunkInput.setMaxLength(5);
+        scanChunkInput.setValue(scanChunkDraft);
+        scanChunkInput.setHint(Component.literal("1-10000"));
+        scanChunkInput.active = isOwner();
+        addRenderableWidget(scanChunkInput);
+
+        Button start = Button.builder(Component.translatable("bodyguard_companion.gui.explore.start"), button -> {
+            scanChunkDraft = scanChunkInput.getValue().strip();
+            send("explore_start", scanChunkDraft);
+        }).bounds(left + 112, top + 110, 208, 20).build();
+        start.active = isOwner();
+        addRenderableWidget(start);
+
+        Button pause = Button.builder(Component.translatable("bodyguard_companion.gui.explore.pause"),
+                button -> send("explore_pause", ""))
+                .bounds(left + 12, top + 140, 96, 20).build();
+        pause.active = isOwner() && companion.getExplorationState() == 1;
+        addRenderableWidget(pause);
+
+        Button resume = Button.builder(Component.translatable("bodyguard_companion.gui.explore.resume"),
+                button -> send("explore_resume", ""))
+                .bounds(left + 116, top + 140, 96, 20).build();
+        resume.active = isOwner() && companion.getExplorationState() == 2;
+        addRenderableWidget(resume);
+
+        Button stop = Button.builder(Component.translatable("bodyguard_companion.gui.explore.stop"),
+                button -> send("explore_stop", ""))
+                .bounds(left + 220, top + 140, 100, 20).build();
+        stop.active = isOwner() && (companion.getExplorationState() == 1
+                || companion.getExplorationState() == 2);
+        addRenderableWidget(stop);
+    }
+
+    private void ensureSearchCatalog() {
+        if (cachedSearchCategory == searchCategory) return;
+        List<SearchEntry> entries = new ArrayList<>();
+        if (searchCategory == SearchCategory.ITEMS) {
+            for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+                Item item = BuiltInRegistries.ITEM.get(id);
+                if (!isSearchableResourceItem(id, item)) continue;
+                String display = Component.translatable(item.getDescriptionId()).getString();
+                entries.add(new SearchEntry(id.toString(), display + " [" + id + "]"));
+            }
+        } else if (minecraft != null && minecraft.level != null
+                && searchCategory == SearchCategory.BIOMES) {
+            var registry = minecraft.level.registryAccess().registryOrThrow(Registries.BIOME);
+            for (ResourceLocation id : registry.keySet()) {
+                entries.add(new SearchEntry(id.toString(), prettyRegistryName(id)));
+            }
+        } else if (minecraft != null && minecraft.level != null
+                && searchCategory == SearchCategory.PLACES) {
+            var registry = minecraft.level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            registry.getTagNames().map(TagKey::location).distinct().sorted()
+                    .forEach(id -> entries.add(new SearchEntry(id.toString(), "#" + prettyRegistryName(id))));
+        }
+        entries.sort(Comparator.comparing(SearchEntry::label, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(SearchEntry::id));
+        searchCatalogCache = List.copyOf(entries);
+        cachedSearchCategory = searchCategory;
+        filterSearchCatalog();
+    }
+
+    private boolean isSearchableResourceItem(ResourceLocation id, Item item) {
+        if (item == null) return false;
+        String path = id.getPath().toLowerCase(Locale.ROOT);
+        List<String> excluded = List.of("sword", "bow", "crossbow", "trident", "weapon",
+                "gun", "rifle", "pistol", "shotgun", "knife", "dagger", "ammo", "bullet",
+                "grenade", "explosive", "tnt", "bomb", "launcher", "firearm", "potion",
+                "drug", "cannabis", "marijuana", "cigarette", "tobacco", "vape",
+                "beer", "wine", "vodka", "whiskey", "firework");
+        if (excluded.stream().anyMatch(path::contains)) return false;
+        return item instanceof BlockItem || item.isEdible()
+                || path.contains("ingot") || path.contains("gem") || path.contains("ore")
+                || path.contains("raw_") || path.contains("crystal") || path.contains("seed")
+                || path.contains("wheat") || path.contains("leather") || path.contains("string")
+                || path.contains("coal") || path.contains("redstone") || path.contains("lapis")
+                || path.contains("diamond") || path.contains("emerald") || path.contains("quartz");
+    }
+
+    private String prettyRegistryName(ResourceLocation id) {
+        return id.getPath().replace('_', ' ') + " [" + id.getNamespace() + "]";
+    }
+
+    private void filterSearchCatalog() {
+        String query = searchQueryDraft == null ? "" : searchQueryDraft.strip().toLowerCase(Locale.ROOT);
+        filteredSearchEntries = query.isBlank() ? searchCatalogCache
+                : searchCatalogCache.stream()
+                        .filter(entry -> entry.id().toLowerCase(Locale.ROOT).contains(query)
+                                || entry.label().toLowerCase(Locale.ROOT).contains(query))
+                        .toList();
+        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
+        searchPage = Math.max(0, Math.min(searchPage, pages - 1));
+    }
+
+    private void refreshSearchRows() {
+        ensureSearchCatalog();
+        filterSearchCatalog();
+        int startIndex = searchPage * 3;
+        for (int row = 0; row < searchResultButtons.size(); row++) {
+            Button button = searchResultButtons.get(row);
+            int index = startIndex + row;
+            if (index < filteredSearchEntries.size()) {
+                SearchEntry entry = filteredSearchEntries.get(index);
+                button.setMessage(Component.literal(font.plainSubstrByWidth(entry.label(), 300)));
+                button.visible = true;
+                button.active = isOwner();
+            } else {
+                button.visible = false;
+                button.active = false;
+            }
+        }
+        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
+        if (searchPreviousButton != null) searchPreviousButton.active = isOwner() && searchPage > 0;
+        if (searchNextButton != null) searchNextButton.active = isOwner() && searchPage + 1 < pages;
+    }
+
+    private void changeSearchPage(int amount) {
+        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
+        searchPage = Math.max(0, Math.min(pages - 1, searchPage + amount));
+        refreshSearchRows();
+    }
+
+    private void selectSearchEntry(int row) {
+        int index = searchPage * 3 + row;
+        if (index < 0 || index >= filteredSearchEntries.size()) return;
+        SearchEntry entry = filteredSearchEntries.get(index);
+        switch (searchCategory) {
+            case ITEMS -> send("collect_item", entry.id());
+            case BIOMES -> send("find_biome", entry.id());
+            case PLACES -> send("find_structure", entry.id());
+        }
+        searchStatus = Component.literal(entry.label());
     }
 
     private void buildOwnership(int left, int top) {
@@ -652,16 +822,28 @@ public final class CompanionScreen extends Screen {
                         transferTargetDraft), left + 12, top + 186, 0xFFFFCC66, false);
             }
         } else if (tab == Tab.SEARCH) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.biome.label"),
-                    left + 12, top + 100, 0xFFFFFF, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.structure.label"),
-                    left + 12, top + 140, 0xFFFFFF, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.search.item.label"),
-                    left + 12, top + 180, 0xFFFFFF, false);
+            int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
+            Component page = Component.translatable("bodyguard_companion.gui.search.page",
+                    searchPage + 1, pages, filteredSearchEntries.size());
+            graphics.drawCenteredString(font, page, left + 184, top + 218, 0xFFFFFF);
             if (!searchStatus.getString().isBlank()) {
-                graphics.drawString(font, font.split(searchStatus, 336).get(0),
-                        left + 12, top + 214, 0xFFB8DCCF, false);
+                graphics.drawString(font, font.split(searchStatus, 300).get(0),
+                        left + 12, top + 92, 0xFFB8DCCF, false);
             }
+        } else if (tab == Tab.EXPLORE) {
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.explore.hint"),
+                    left + 12, top + 92, 0xD0D8E0, false);
+            int state = companion.getExplorationState();
+            Component status = Component.translatable(switch (state) {
+                case 1 -> "bodyguard_companion.gui.explore.status.active";
+                case 2 -> "bodyguard_companion.gui.explore.status.paused";
+                case 3 -> "bodyguard_companion.gui.explore.status.complete";
+                default -> "bodyguard_companion.gui.explore.status.idle";
+            });
+            graphics.drawString(font, status, left + 12, top + 190, 0xFFFFFF, false);
+            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.explore.progress",
+                    companion.getExplorationProgress(), companion.getExplorationTotal()),
+                    left + 12, top + 208, 0xFFB8DCCF, false);
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
@@ -686,6 +868,16 @@ public final class CompanionScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (tab == Tab.SEARCH && mouseX >= searchDrawerLeft && mouseX <= searchDrawerLeft + 308
+                && mouseY >= searchDrawerTop && mouseY <= searchDrawerBottom) {
+            changeSearchPage(delta > 0.0D ? -1 : 1);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, delta);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // Match the configured inventory key (E by default), just like vanilla
         // inventory screens. Keep the key available to a focused EditBox so
@@ -707,9 +899,9 @@ public final class CompanionScreen extends Screen {
         playerInput = null;
         ownerInput = null;
         localSkinInput = null;
-        biomeSearchInput = null;
-        structureSearchInput = null;
-        itemSearchInput = null;
+        searchQueryInput = null;
+        scanChunkInput = null;
+        searchResultButtons.clear();
         super.removed();
     }
 

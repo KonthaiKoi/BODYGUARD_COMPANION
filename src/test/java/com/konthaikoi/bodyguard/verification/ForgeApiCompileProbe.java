@@ -1,6 +1,8 @@
 package com.konthaikoi.bodyguard.verification;
 
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -11,6 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -58,6 +62,14 @@ final class ForgeApiCompileProbe {
         // Loaded-chunk query used by safe-spawn/reconciliation code.
         boolean alreadyLoaded = level.hasChunkAt(BlockPos.ZERO);
         serverLevel.getChunkSource().getChunk(0, 0, ChunkStatus.FULL, true);
+        TicketType<UUID> explorationTicket = TicketType.create(
+                "bodyguard_companion_explore_probe", Comparator.naturalOrder());
+        ChunkPos explorationChunk = new ChunkPos(0, 0);
+        UUID explorationOwner = UUID.randomUUID();
+        serverLevel.getChunkSource().addRegionTicket(
+                explorationTicket, explorationChunk, 0, explorationOwner, true);
+        serverLevel.getChunkSource().removeRegionTicket(
+                explorationTicket, explorationChunk, 0, explorationOwner, true);
         ResourceKey<Level> overworldKey = ResourceKey.create(
                 net.minecraft.core.registries.Registries.DIMENSION,
                 new ResourceLocation("minecraft", "overworld"));

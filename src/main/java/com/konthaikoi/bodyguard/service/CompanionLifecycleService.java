@@ -896,7 +896,8 @@ public final class CompanionLifecycleService {
                 case "open_inventory", "sort_inventory", "mode", "stop", "work", "queue_work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "find_biome", "find_structure", "collect_item",
                         "skin_player", "follow_player", "food_policy", "follow_distance", "work_radius",
-                        "transfer_owner", "invite_member", "member_role", "revoke_member", "talk" -> true;
+                        "transfer_owner", "invite_member", "member_role", "revoke_member", "talk",
+                        "explore_start", "explore_pause", "explore_resume", "explore_stop" -> true;
                 default -> false;
             };
         }
@@ -904,7 +905,9 @@ public final class CompanionLifecycleService {
             return switch (action) {
                 case "open_inventory", "sort_inventory", "mode", "stop", "work", "queue_work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "collect_item", "skin_player", "follow_player",
-                        "food_policy", "follow_distance", "work_radius", "talk" -> true;
+                        "food_policy", "follow_distance", "work_radius", "talk",
+                        "find_biome", "find_structure",
+                        "explore_start", "explore_pause", "explore_resume", "explore_stop" -> true;
                 default -> false;
             };
         }

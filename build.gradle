@@ -281,6 +281,22 @@ tasks.register('verifyProductionJournal', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.CompanionJournalHarness'
 }
 
+tasks.register('verifyChunkSpiral', JavaExec) {
+    group = 'verification'
+    description = 'Verifies that the 10,000-chunk route is unique and cardinally adjacent.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.ChunkSpiralHarness'
+}
+
+tasks.register('verifyCompanionExploration', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded chunk tickets, saved progress and the unified search drawer.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionExplorationHarness'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyProductionJournal')
     dependsOn tasks.named('verifyProductionSnapshotStore')
@@ -305,4 +321,6 @@ tasks.named('check') {
     dependsOn tasks.named('verifyCompanionProfileMutations')
     dependsOn tasks.named('verifyCompanionInvitationPersistence')
     dependsOn tasks.named('verifyCompanionDeathEscrow')
+    dependsOn tasks.named('verifyChunkSpiral')
+    dependsOn tasks.named('verifyCompanionExploration')
 }

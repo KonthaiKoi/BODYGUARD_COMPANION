@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.entity.ai;
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
+import com.konthaikoi.bodyguard.service.CompanionExplorationService;
 import java.util.EnumSet;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,7 @@ public final class OwnerFollowGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (CompanionExplorationService.isActive(companion)) return false;
         owner = findOwner();
         if (owner == null) return false;
         double distance = companion.distanceToSqr(owner);
@@ -46,6 +48,7 @@ public final class OwnerFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        if (CompanionExplorationService.isActive(companion)) return false;
         Player resolvedTarget = findOwner();
         if (resolvedTarget == null || owner == null
                 || !resolvedTarget.getUUID().equals(owner.getUUID())

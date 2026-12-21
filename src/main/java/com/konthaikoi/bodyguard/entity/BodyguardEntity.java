@@ -12,6 +12,7 @@ import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionExploreGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionBuildPlatformGoal;
@@ -76,6 +77,12 @@ public class BodyguardEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> DATA_PICKUP_ITEM_ID =
             SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> DATA_EXPLORE_PROGRESS =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_EXPLORE_TOTAL =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_EXPLORE_STATE =
+            SynchedEntityData.defineId(BodyguardEntity.class, EntityDataSerializers.INT);
 
     private UUID companionId;
     private long entityGeneration;
@@ -95,6 +102,7 @@ public class BodyguardEntity extends PathfinderMob {
         // an already-running task immediately when the owner or Companion is attacked.
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2D, true));
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
+        this.goalSelector.addGoal(2, new CompanionExploreGoal(this));
         this.goalSelector.addGoal(2, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(3, new CompanionWorkGoal(this));
         this.goalSelector.addGoal(3, new CompanionBuildPlatformGoal(this));
@@ -189,6 +197,9 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.define(DATA_PICKUP_ITEM_ID, "");
         this.entityData.define(DATA_FOOD_POLICY, CompanionFoodPolicy.AUTOMATIC.name());
         this.entityData.define(DATA_AUTHORIZED_MEMBERS, "");
+        this.entityData.define(DATA_EXPLORE_PROGRESS, 0);
+        this.entityData.define(DATA_EXPLORE_TOTAL, 0);
+        this.entityData.define(DATA_EXPLORE_STATE, 0);
     }
 
     public void setCompanionIdentity(UUID companionId, UUID ownerId, long generation) {
@@ -317,6 +328,15 @@ public class BodyguardEntity extends PathfinderMob {
         this.entityData.set(DATA_FOOD_POLICY, this.foodPolicy.name());
     }
     public String getPickupItemId() { return this.entityData.get(DATA_PICKUP_ITEM_ID); }
+    public int getExplorationProgress() { return this.entityData.get(DATA_EXPLORE_PROGRESS); }
+    public int getExplorationTotal() { return this.entityData.get(DATA_EXPLORE_TOTAL); }
+    /** 0=idle, 1=active, 2=paused, 3=complete. */
+    public int getExplorationState() { return this.entityData.get(DATA_EXPLORE_STATE); }
+    public void setExplorationState(int progress, int total, int state) {
+        this.entityData.set(DATA_EXPLORE_PROGRESS, Math.max(0, Math.min(10_000, progress)));
+        this.entityData.set(DATA_EXPLORE_TOTAL, Math.max(0, Math.min(10_000, total)));
+        this.entityData.set(DATA_EXPLORE_STATE, Math.max(0, Math.min(3, state)));
+    }
 
     public void setPickupItemId(String itemId) {
         String value = itemId == null ? "" : itemId.strip();

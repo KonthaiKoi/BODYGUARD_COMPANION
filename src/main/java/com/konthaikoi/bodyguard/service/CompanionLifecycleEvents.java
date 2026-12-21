@@ -52,6 +52,7 @@ public final class CompanionLifecycleEvents {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        CompanionExplorationService.onServerStopping(event.getServer());
         CompanionLifecycleService.onServerStopping(event.getServer());
     }
 
@@ -73,6 +74,7 @@ public final class CompanionLifecycleEvents {
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionLifecycleService.onFollowTargetUnavailable(player);
+            CompanionExplorationService.stopForOwner(player);
             CompanionLifecycleService.parkForOwner(player);
         }
     }
@@ -82,6 +84,7 @@ public final class CompanionLifecycleEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionLifecycleService.onFollowTargetUnavailable(player);
             CompanionLifecycleService.ensureActiveForOwner(player);
+            CompanionExplorationService.stopForOwner(player);
         }
     }
 
@@ -89,6 +92,7 @@ public final class CompanionLifecycleEvents {
     public static void onCompanionDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof BodyguardEntity companion
                 && companion.level() instanceof ServerLevel level) {
+            CompanionExplorationService.stopForEntity(companion);
             CompanionLifecycleService.recordCompanionDeath(companion, level);
         }
     }
@@ -97,6 +101,7 @@ public final class CompanionLifecycleEvents {
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getEntity() instanceof BodyguardEntity companion
                 && event.getLevel() instanceof ServerLevel level) {
+            CompanionExplorationService.onEntityLeaveLevel(companion);
             CompanionLifecycleService.recordCompanionLocation(companion, level);
         }
     }
@@ -106,6 +111,7 @@ public final class CompanionLifecycleEvents {
         if (event.getEntity() instanceof BodyguardEntity companion
                 && event.getLevel() instanceof ServerLevel level) {
             CompanionLifecycleService.reconcileEntityOnJoin(companion, level);
+            CompanionExplorationService.syncEntity(companion);
         }
     }
 }
