@@ -56,13 +56,16 @@ public final class CompanionWorkStatusHarness {
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
         require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to platform builder");
         require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "normal work goal yields to wall builder");
-        require(workGoal, "|| order == CompanionWorkOrder.BUILD_PLATFORM) return false;", "active work goal stops when construction is selected");
+        require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "work goal yields to platform construction");
+        require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "work goal yields to wall construction");
         require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
         require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
         require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(service, "queueWorkOrderForCompanion", "server-authoritative queue insertion");
         require(service, "advanceWorkOrderForCompanion", "server-authoritative queue advancement");
+        require(workGoal, "CompanionLifecycleService.advanceWorkOrderForCompanion(companion)",
+                "work tasks advance to the next queued order when no target remains");
         require(screen, "queueMode ? \"queue_work\" : \"work\"", "GUI queue mode switches task requests");
         require(packet, "case \"queue_work\"", "bounded queue packet action");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");

@@ -3,6 +3,7 @@ package com.konthaikoi.bodyguard.entity.ai;
 import com.konthaikoi.bodyguard.data.CompanionWorkOrder;
 import com.konthaikoi.bodyguard.data.CompanionWorkStatus;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,8 +101,10 @@ public final class CompanionWorkGoal extends Goal {
         if (order == CompanionWorkOrder.WOODCUTTING) {
             TreeWorkPlan plan = findTreePlan();
             if (plan == null) {
-                companion.setWorkStatus(CompanionWorkStatus.NO_TARGET);
-                CompanionLifecycleService.advanceWorkOrderForCompanion(companion);
+                boolean hasSupplies = hasRequiredSupplies(order);
+                companion.setWorkStatus(hasSupplies
+                        ? CompanionWorkStatus.NO_TARGET : CompanionWorkStatus.WAITING_FOR_SUPPLIES);
+                if (hasSupplies) CompanionLifecycleService.advanceWorkOrderForCompanion(companion);
                 return false;
             }
             target = plan.anchor();
