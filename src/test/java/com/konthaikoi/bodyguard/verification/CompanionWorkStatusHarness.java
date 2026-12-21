@@ -162,7 +162,7 @@ public final class CompanionWorkStatusHarness {
         require(profile, "tag.putInt(\"WorkRadius\", workRadius)", "persistent work radius");
         require(profile, "QueuedWorkOrders", "persistent work-order queue");
         require(profile, "MAX_QUEUED_WORK_ORDERS", "bounded queue capacity");
-        require(codec, "private static final int VERSION = 10", "versioned work radius, food policy and queue snapshot");
+        require(codec, "private static final int VERSION = 11", "versioned work radius, food policy, queue and corpse snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
         require(packet, "case \"stop\" -> {",
