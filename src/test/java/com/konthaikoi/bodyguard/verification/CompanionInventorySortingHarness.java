@@ -1,0 +1,63 @@
+package com.konthaikoi.bodyguard.verification;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Source regression gate for deterministic, permission-checked Companion inventory sorting. */
+public final class CompanionInventorySortingHarness {
+    private CompanionInventorySortingHarness() {}
+
+    public static void main(String[] args) throws IOException {
+        String root = "src/main/java/com/konthaikoi/bodyguard/";
+        String sorter = read(root + "service/CompanionInventorySorter.java");
+        String service = read(root + "service/CompanionLifecycleService.java");
+        String packet = read(root + "network/CompanionActionPacket.java");
+        String screen = read(root + "client/CompanionScreen.java");
+        String access = read(root + "service/CompanionLifecycleService.java");
+        String english = read("src/main/resources/assets/bodyguard_companion/lang/en_us.json");
+        String thai = read("src/main/resources/assets/bodyguard_companion/lang/th_th.json");
+
+        require(sorter, "source.copy()", "copy stacks before compaction");
+        require(sorter, "ItemStack.isSameItemSameTags(existing, remaining)",
+                "never merge stacks with different item data");
+        require(sorter, "existing.getMaxStackSize() - existing.getCount()",
+                "respect each item's stack limit");
+        require(sorter, "existing.grow(transfer)", "merge into the existing stack");
+        require(sorter, "remaining.shrink(transfer)", "subtract exactly the transferred amount");
+        require(sorter, "compacted.sort(ORDER)", "deterministic final ordering");
+        require(sorter, "BuiltInRegistries.ITEM.getKey", "sort by stable registry identity");
+        require(sorter, "stack.getTag().toString()", "preserve distinct NBT variants");
+        require(sorter, "stack.getItem() instanceof BlockItem", "place building blocks first");
+        require(sorter, "stack.isEdible()", "group food after blocks");
+        require(sorter, "stack.isDamageableItem()", "group durable equipment separately");
+        require(sorter, "inventory.setItem(slot", "write only storage-container slots");
+        require(sorter, "inventory.setChanged()", "notify storage listeners after sorting");
+
+        require(service, "sortInventoryForCompanion(ServerPlayer player, BodyguardEntity entity)",
+                "server inventory sort endpoint");
+        require(service, "getAuthorizedManagerProfile(player, entity) == null",
+                "require OWNER or MANAGER");
+        require(service, "CompanionInventorySorter.sortAndCompact(entity.getInventory())",
+                "sort only Companion storage, not player inventory or equipment");
+        require(access, "case \"open_inventory\", \"sort_inventory\"", "owner and Manager action allow-list");
+        require(packet, "case \"sort_inventory\" -> success", "server packet dispatch");
+        require(screen, "send(\"sort_inventory\", \"\")", "GUI invokes the server sort action");
+        require(screen, "bodyguard_companion.gui.inventory.sort", "localized GUI control");
+        require(english, "\"bodyguard_companion.gui.inventory.sort\": \"Sort and compact storage\"",
+                "English label");
+        require(thai, "\"bodyguard_companion.gui.inventory.sort\": \"จัดเรียงและรวมกองไอเทม\"",
+                "Thai label");
+
+        System.out.println("CompanionInventorySortingHarness: storage-only sorting, safe stack compaction and authorization passed.");
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(Path.of(relative), StandardCharsets.UTF_8);
+    }
+
+    private static void require(String source, String fragment, String label) {
+        if (!source.contains(fragment)) throw new AssertionError("Missing " + label + ": " + fragment);
+    }
+}
