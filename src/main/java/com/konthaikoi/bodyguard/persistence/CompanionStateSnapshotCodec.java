@@ -19,7 +19,7 @@ public final class CompanionStateSnapshotCodec {
     private static final int MAGIC = 0x42474352; // BGCR
     private static final int VERSION = 1;
     private static final int MAX_RECORDS = 4096;
-    private static final int MAX_RECORD_BYTES = 930 * 1024;
+    private static final int MAX_RECORD_BYTES = 16 * 1024 * 1024;
     private static final int MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
 
     private CompanionStateSnapshotCodec() {}
