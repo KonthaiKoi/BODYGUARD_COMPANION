@@ -29,6 +29,10 @@ public final class CompanionDeathEscrowHarness {
         require(entity, "public CompoundTag saveLoadout()", "serialize all Companion storage");
         require(entity, "public void clearCompanionLoadout()", "clear runtime loadout after escrow commit");
         require(profile, "loadout = snapshot.loadout()", "restore escrow from journal replay");
+        require(profile, "public void markDead()", "death is permanent and has no timer");
+        forbid(profile, "reviveAtGameTime", "revive timer field or accessor");
+        forbid(profile, "ReviveAtGameTime", "persisted revive timer");
+        require(profile, 'tag.putInt("SchemaVersion", 12)', "profile schema records timer removal");
         require(codec, "MAX_LOADOUT_BYTES = 900 * 1024", "bound the maximum serialized loadout size");
         require(codec, "NbtIo.read(loadoutInput, new NbtAccounter(MAX_LOADOUT_BYTES))",
                 "decode NBT using a bounded NBT accounter");
