@@ -24,6 +24,7 @@ public final class FollowTargetFallbackHarness {
         String whistleModel = Files.readString(Path.of(
                 "src/main/resources/assets/bodyguard_companion/models/item/recall_whistle.json"),
                 StandardCharsets.UTF_8);
+        String whistleItem = read(root + "item/RecallWhistleItem.java");
 
         require(service, "owner == target", "reject following oneself");
         require(service, "owner.getServer() != target.getServer()", "reject follow targets from another server");
@@ -83,6 +84,9 @@ public final class FollowTargetFallbackHarness {
         require(whistleRecipe, "minecraft:string", "survival whistle recipe string ingredient");
         require(whistleRecipe, "bodyguard_companion:recall_whistle", "survival whistle recipe output");
         require(whistleModel, "minecraft:item/goat_horn", "whistle item model texture");
+        require(whistleItem, "SoundEvents.GOAT_HORN_PLAY", "audible whistle feedback");
+        require(whistleItem, "owner.getCooldowns().addCooldown(this, 10)",
+                "short whistle cooldown prevents repeated chunk-load requests");
 
         System.out.println("FollowTargetFallbackHarness: disconnect, dimension fallback and shared recall gates passed.");
     }
