@@ -95,6 +95,10 @@ public final class FollowTargetFallbackHarness {
                 "stuck recovery uses the mode's correct distance threshold");
         require(follow, "stuckRecallCooldown = 40",
                 "avoid retrying safe recall every tick when no landing spot is available");
+        require(follow, "LONG_RECALL_RETRY_TICKS = 20",
+                "rate-limit repeated long-distance safe-spawn searches");
+        require(follow, "longRecallCooldown <= 0",
+                "retry long-range recovery only after its cooldown");
         require(screen, "Tooltip.create(", "follow-spacing help tooltip");
         require(screen, ".tooltip(followDistanceTooltip)", "show spacing help on both adjustment controls");
         require(en, "This does not limit whistle recall.", "English spacing-vs-recall clarification");
