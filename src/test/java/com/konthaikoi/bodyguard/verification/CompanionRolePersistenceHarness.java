@@ -22,7 +22,7 @@ public final class CompanionRolePersistenceHarness {
         require(profile, "authorizedMembers.remove(ownerId)", "remove newly promoted owner from member list");
         require(profile, "tag.put(\"AuthorizedMembers\", memberTags)", "NBT member persistence");
         require(profile, "profile.authorizedMembers.size() < MAX_AUTHORIZED_MEMBERS", "bounded NBT restore");
-        require(codec, "private static final int VERSION = 10", "versioned role and queued work-order schema");
+        require(codec, "private static final int VERSION = 11", "versioned role, queued work-order and permanent corpse schema");
         require(codec, "snapshot.authorizedMembers().size()", "journal member count");
         require(codec, "if (version >= 8)", "old journal compatibility");
         require(codec, "memberCount > CompanionProfile.MAX_AUTHORIZED_MEMBERS", "bounded journal decoder");
