@@ -54,6 +54,12 @@ public final class FollowTargetFallbackHarness {
                 "resolve unloaded Companion from its saved location");
         require(service, "active = findActiveEntityForRecall(server, profile)",
                 "restore the existing entity UUID before creating a new generation");
+        require(service, "bodyguard_companion.error.entity_missing",
+                "refuse to create a duplicate when an ACTIVE entity cannot be recovered");
+        require(service, "no replacement was spawned.",
+                "warn operators without silently creating another entity");
+        require(en, "no replacement was spawned", "English no-duplicate recovery notification");
+        require(th, "จะไม่สร้างตัวใหม่ทับ", "Thai no-duplicate recovery notification");
         require(service, "persistLoadedCompanionLocations(server)",
                 "persist loaded Companion positions before server shutdown");
         require(service, "private static void persistLoadedCompanionLocations(MinecraftServer server)",
