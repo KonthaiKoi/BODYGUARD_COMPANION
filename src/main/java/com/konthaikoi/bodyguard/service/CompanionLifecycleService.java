@@ -378,24 +378,17 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setDisplayNameForOwner(ServerPlayer owner, String displayName) {
-        if (!CompanionProfile.isValidDisplayName(displayName)) return false;
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
-        try {
-            profile.setDisplayName(displayName);
-        } catch (IllegalArgumentException invalid) {
-            return false;
-        }
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) {
-            entity.setCustomName(net.minecraft.network.chat.Component.literal(profile.getDisplayName()));
-            entity.setCustomNameVisible(true);
-        }
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        return true;
+        if (owner == null || owner.getServer() == null || !CompanionProfile.isValidDisplayName(displayName)) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        try { candidate.setDisplayName(displayName); }
+        catch (IllegalArgumentException invalid) { return false; }
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     public static boolean resetDisplayNameForOwner(ServerPlayer owner) {
@@ -403,16 +396,16 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setSkinSourceForOwner(ServerPlayer owner, UUID skinSourceId) {
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
-        profile.setSkinSourceId(skinSourceId);
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) entity.setSkinSourceId(skinSourceId);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        return true;
+        if (owner == null || owner.getServer() == null) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setSkinSourceId(skinSourceId);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     public static boolean resetSkinForOwner(ServerPlayer owner) {
@@ -434,35 +427,32 @@ public final class CompanionLifecycleService {
         MinecraftServer server = owner.getServer();
         CompanionJournal journal = JOURNALS.get(server);
         if (journal == null || journal.isReadOnly()) return false;
-
         CompanionSavedData data = CompanionSavedData.get(server.overworld());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        profile.setFollowTargetId(target.getUUID());
-        profile.setWorkOrder(CompanionWorkOrder.NONE);
-        profile.setMode(CompanionMode.FOLLOW_PLAYER);
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(server, profile.getActiveEntityId());
-        if (entity != null) bindRuntimeState(entity, profile);
-        writeSnapshotIfSafe(server, journal, data);
-        return true;
+        CompanionProfile previous = findProfileByOwner(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setFollowTargetId(target.getUUID());
+        candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.setMode(CompanionMode.FOLLOW_PLAYER);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     public static boolean setModeForOwner(ServerPlayer owner, CompanionMode mode) {
-        CompanionProfile profile = findProfileByEveryday(CompanionSavedData.get(owner.serverLevel()), owner.getUUID());
-        if (profile == null || profile.getLifecycleState() == CompanionLifecycleState.ERROR) return false;
-        CompanionRole role = profile.getRole(owner.getUUID());
+        if (owner == null || owner.getServer() == null || mode == null) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByEveryday(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionRole role = previous.getRole(owner.getUUID());
         if (role == CompanionRole.MEMBER && mode != CompanionMode.FOLLOW_OWNER
                 && mode != CompanionMode.STAY_GUARD) return false;
-        profile.setMode(mode);
-        if (mode != CompanionMode.STAY_GUARD) profile.setWorkOrder(CompanionWorkOrder.NONE);
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        data.putProfile(profile);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) bindRuntimeState(entity, profile);
-        return true;
+        if (mode == CompanionMode.FOLLOW_PLAYER && role != CompanionRole.OWNER) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setMode(mode);
+        if (mode != CompanionMode.STAY_GUARD) candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     /** Changes the Companion's autonomous food-consumption policy transactionally. */
@@ -496,35 +486,30 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setFollowDistanceForOwner(ServerPlayer owner, int distance) {
-        if (distance < 3 || distance > 12) return false;
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        profile.setFollowDistance(distance);
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) entity.setFollowDistance(distance);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        return true;
+        if (owner == null || owner.getServer() == null || distance < 3 || distance > 12) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setFollowDistance(distance);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     public static boolean setWorkRadiusForOwner(ServerPlayer owner, int radius) {
-        if (owner == null || radius < 4 || radius > 16) return false;
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        try {
-            profile.setWorkRadius(radius);
-        } catch (IllegalArgumentException invalid) {
-            return false;
-        }
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) entity.setWorkRadius(radius);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        return true;
+        if (owner == null || owner.getServer() == null || radius < 4 || radius > 16) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        try { candidate.setWorkRadius(radius); }
+        catch (IllegalArgumentException invalid) { return false; }
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     /** Returns one equipped item to the owner's inventory (or drops it if full). */
@@ -545,18 +530,17 @@ public final class CompanionLifecycleService {
 
     /** Sets a persistent gathering order for the owner's active Companion. */
     public static boolean setWorkOrderForOwner(ServerPlayer owner, CompanionWorkOrder order) {
-        if (owner == null || order == null) return false;
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        profile.setWorkOrder(order);
-        profile.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
-        data.putProfile(profile);
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) bindRuntimeState(entity, profile);
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
-        return true;
+        if (owner == null || owner.getServer() == null || order == null) return false;
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(order);
+        candidate.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     /** Assigns a bounded pickup task for a specific registered item type. */
@@ -567,20 +551,17 @@ public final class CompanionLifecycleService {
                 || owner.serverLevel().registryAccess().registryOrThrow(Registries.ITEM)
                         .getOptional(itemId).isEmpty()) return false;
 
-        CompanionSavedData data = CompanionSavedData.get(owner.serverLevel());
-        CompanionProfile profile = findProfileByManager(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-
-        profile.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
-        profile.setPickupItemId(itemId.toString());
-        profile.setMode(CompanionMode.STAY_GUARD);
-        data.putProfile(profile);
-
-        BodyguardEntity entity = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
-        if (entity != null) bindRuntimeState(entity, profile);
-
-        CompanionJournal journal = JOURNALS.get(owner.getServer());
-        if (journal != null) writeSnapshotIfSafe(owner.getServer(), journal, data);
+        MinecraftServer server = owner.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = findProfileByManager(data, owner.getUUID());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
+        candidate.setPickupItemId(itemId.toString());
+        candidate.setMode(CompanionMode.STAY_GUARD);
+        if (!commitProfileMutation(server, data, journal, candidate)) return false;
 
         owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.command.work.collect_item", itemId));
@@ -746,7 +727,7 @@ public final class CompanionLifecycleService {
                 || previous.getRole(memberId) == null || memberId.equals(owner.getUUID())) return false;
         CompanionProfile candidate = previous.copy();
         if (!candidate.setAuthorizedMember(memberId, role)) return false;
-        return commitAccessProfileMutation(server, data, journal, candidate);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     public static boolean revokeMemberForOwner(ServerPlayer owner, UUID memberId) {
@@ -764,10 +745,10 @@ public final class CompanionLifecycleService {
                 invite.companionId().equals(candidate.getCompanionId())
                         && invite.inviteeId().equals(memberId))
                 .forEach(invite -> data.removeInvitation(invite.inviteId()));
-        return commitAccessProfileMutation(server, data, journal, candidate);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
-    private static boolean commitAccessProfileMutation(MinecraftServer server, CompanionSavedData data,
+    private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
                                                         CompanionJournal journal, CompanionProfile candidate) {
         UUID operationId = UUID.randomUUID();
         try {
@@ -782,7 +763,7 @@ public final class CompanionLifecycleService {
         } catch (IOException failure) {
             candidate.markError();
             data.putProfile(candidate);
-            LOGGER.error("Could not commit Companion access change; profile was locked for recovery.", failure);
+            LOGGER.error("Could not commit Companion profile mutation; profile was locked for recovery.", failure);
             return false;
         }
     }

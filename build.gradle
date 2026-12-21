@@ -177,6 +177,14 @@ tasks.register('verifyCompanionInvitationPersistence', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.CompanionInvitationPersistenceHarness'
 }
 
+tasks.register('verifyCompanionProfileMutations', JavaExec) {
+    group = 'verification'
+    description = 'Checks persistent Companion settings are committed through the durable lifecycle journal.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionProfileMutationHarness'
+}
+
 tasks.register('verifyCompanionAccessControl', JavaExec) {
     group = 'verification'
     description = 'Checks invitation persistence, role authorization, owner-only member administration and inventory access.'
@@ -285,6 +293,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyCompanionFeeding')
     dependsOn tasks.named('verifyCompanionRolePersistence')
     dependsOn tasks.named('verifyCompanionAccessControl')
+    dependsOn tasks.named('verifyCompanionProfileMutations')
     dependsOn tasks.named('verifyCompanionInvitationPersistence')
     dependsOn tasks.named('verifyCompanionDeathEscrow')
 }
