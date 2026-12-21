@@ -39,6 +39,10 @@ public final class CompanionWorkStatusHarness {
         require(buildGoal, "MinecraftForge.EVENT_BUS.post(event)", "placement protection dispatch");
         require(buildGoal, "snapshot.restore(true, false)", "rollback a cancelled placement");
         require(buildGoal, "stack.shrink(1)", "consume only after successful placement");
+        require(buildGoal, "failedPathAttempts >= 6", "stop endless retries when no build path exists");
+        require(buildGoal, "retryCooldown = 40", "delay retries for temporarily unreachable construction sites");
+        require(buildGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "stop after a placement site becomes unsafe");
+
         forbid(buildGoal, "destroyBlock(", "construction never destroys blocks");
         forbid(buildGoal, "removeBlock(", "construction never removes blocks");
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
