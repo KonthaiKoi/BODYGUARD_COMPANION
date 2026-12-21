@@ -99,7 +99,8 @@ public final class OwnerFollowGoal extends Goal {
     }
 
     private boolean tryRecoverWhenStuck(double distanceSqr) {
-        if (distanceSqr <= stopDistanceSqr()) {
+        double stopThresholdSqr = isFollowingMode() ? stopDistanceSqr() : RECALL_DISTANCE_SQR;
+        if (distanceSqr <= stopThresholdSqr) {
             resetProgressTracking();
             return false;
         }
