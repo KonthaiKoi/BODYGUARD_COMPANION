@@ -5,7 +5,7 @@ import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.Mob;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import java.util.Comparator;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -30,8 +30,8 @@ public final class CompanionLifecycleEvents {
      * PASSIVE mode. A visible Companion must be near both the mob and owner.
      */
     @SubscribeEvent
-    public static void onHostileMobTargetsOwner(LivingChangeTargetEvent event) {
-        if (!(event.getEntity() instanceof Monster hostile)
+    public static void onMobTargetsOwner(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof Mob hostile)
                 || !(event.getNewTarget() instanceof ServerPlayer owner)
                 || hostile.level().isClientSide || hostile.level() != owner.level()) return;
 
