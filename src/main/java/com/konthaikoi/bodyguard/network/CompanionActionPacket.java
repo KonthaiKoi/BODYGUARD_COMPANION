@@ -111,8 +111,8 @@ public final class CompanionActionPacket {
                 case "skin_reset" -> success = CompanionLifecycleService.setSkinSourceForCompanion(player, companion, null);
                 case "skin_owner" -> success =
                         CompanionLifecycleService.setSkinSourceForCompanion(player, companion, player.getUUID());
-                case "find_biome" -> success = CompanionSearchService.findBiome(player, packet.value);
-                case "find_structure" -> success = CompanionSearchService.findStructure(player, packet.value);
+                case "find_biome" -> success = CompanionSearchService.findBiome(player, companion, packet.value);
+                case "find_structure" -> success = CompanionSearchService.findStructure(player, companion, packet.value);
                 case "collect_item" -> success = packet.value.isBlank()
                         ? CompanionLifecycleService.setWorkOrderForCompanion(player, companion, CompanionWorkOrder.COLLECT_ITEMS)
                         : CompanionLifecycleService.setPickupItemForCompanion(player, companion, packet.value);
