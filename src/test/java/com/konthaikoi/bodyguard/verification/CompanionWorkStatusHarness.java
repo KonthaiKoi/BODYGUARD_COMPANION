@@ -159,8 +159,10 @@ public final class CompanionWorkStatusHarness {
         require(codec, "private static final int VERSION = 10", "versioned work radius, food policy and queue snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
-        require(packet, "case \"stop\" -> success = CompanionLifecycleService.stopWorkOrderForCompanion",
+        require(packet, "case \"stop\" -> {",
                 "dedicated emergency stop packet");
+        require(packet, "boolean stoppedExplore = CompanionExplorationService.stop(player, companion)",
+                "emergency stop also cancels chunk exploration");
         require(service, "stopWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity)",
                 "server-side stop implementation");
         require(service, "case \"open_inventory\", \"sort_inventory\", \"mode\", \"stop\", \"work\", \"queue_work\"",
