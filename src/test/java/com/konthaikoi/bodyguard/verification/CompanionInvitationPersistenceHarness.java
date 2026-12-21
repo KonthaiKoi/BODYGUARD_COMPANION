@@ -1,9 +1,11 @@
 package com.konthaikoi.bodyguard.verification;
 
 import com.konthaikoi.bodyguard.data.CompanionRole;
+import com.konthaikoi.bodyguard.data.CompanionProfile;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 
 /** Runtime NBT round-trip test for bounded role and ownership invitations. */
 public final class CompanionInvitationPersistenceHarness {
@@ -11,6 +13,10 @@ public final class CompanionInvitationPersistenceHarness {
 
     public static void main(String[] args) {
         CompanionSavedData data = new CompanionSavedData();
+        UUID profileId = UUID.randomUUID();
+        CompanionProfile stableProfile = new CompanionProfile(profileId, UUID.randomUUID());
+        stableProfile.setDisplayName("Stable Companion");
+        data.putProfile(stableProfile);
         UUID inviteId = UUID.randomUUID();
         UUID companionId = UUID.randomUUID();
         UUID ownerId = UUID.randomUUID();
@@ -25,7 +31,15 @@ public final class CompanionInvitationPersistenceHarness {
         check(data.addInvitation(transferInvite), "ownership transfer invitation should be stored");
 
         CompoundTag encoded = data.save(new CompoundTag());
+        ListTag profileTags = encoded.getList("Profiles", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        profileTags.add(new CompoundTag()); // Missing CompanionId must be ignored.
+        CompoundTag duplicateProfile = stableProfile.save();
+        duplicateProfile.putString("DisplayName", "Corrupt duplicate");
+        profileTags.add(duplicateProfile);
         CompanionSavedData decoded = CompanionSavedData.load(encoded);
+        check(decoded.getProfiles().size() == 1, "malformed profile IDs must not create a zero-UUID profile");
+        check("Stable Companion".equals(decoded.getProfile(profileId).getDisplayName()),
+                "duplicate profile IDs must not overwrite the first valid record");
         check(roleInvite.equals(decoded.getInvitation(inviteId)),
                 "role invitations must survive SavedData serialization");
         check(transferInvite.equals(decoded.getInvitation(transferId)),
