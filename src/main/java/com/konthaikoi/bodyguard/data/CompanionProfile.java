@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 
 /** Persistent server-side identity, behavior and lifecycle metadata for one Companion. */
 public final class CompanionProfile {
@@ -265,10 +266,11 @@ public final class CompanionProfile {
         }
         profile.followTargetId = tag.hasUUID("FollowTargetId")
                 ? tag.getUUID("FollowTargetId") : null;
-        profile.dimension = tag.contains("Dimension") ? tag.getString("Dimension") : "minecraft:overworld";
-        profile.lastX = tag.getDouble("LastX");
-        profile.lastY = tag.getDouble("LastY");
-        profile.lastZ = tag.getDouble("LastZ");
+        String savedDimension = tag.contains("Dimension") ? tag.getString("Dimension") : "minecraft:overworld";
+        if (ResourceLocation.tryParse(savedDimension) != null) profile.dimension = savedDimension;
+        // Reject NaN/infinite coordinates from damaged NBT before they reach spawn/navigation logic.
+        profile.setLastLocation(profile.dimension, tag.getDouble("LastX"),
+                tag.getDouble("LastY"), tag.getDouble("LastZ"));
         try {
             profile.lifecycleState = CompanionLifecycleState.valueOf(tag.getString("LifecycleState"));
         } catch (IllegalArgumentException ignored) {
