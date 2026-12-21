@@ -71,8 +71,15 @@ public final class CompanionExplorationService {
             syncEntity(companion);
             return false;
         }
+        net.minecraft.resources.ResourceLocation selectedId =
+                net.minecraft.resources.ResourceLocation.tryParse(companion.getPickupItemId());
+        net.minecraft.world.item.Item selectedItem = selectedId == null
+                ? net.minecraft.world.item.Items.AIR
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(selectedId);
+        net.minecraft.network.chat.Component selectedName =
+                net.minecraft.network.chat.Component.translatable(selectedItem.getDescriptionId());
         owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                "bodyguard_companion.explore.item_search_started", itemId,
+                "bodyguard_companion.explore.item_search_started", selectedName,
                 CompanionExplorationSavedData.MAX_SCAN_CHUNKS));
         return true;
     }
