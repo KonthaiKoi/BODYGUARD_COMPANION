@@ -64,6 +64,8 @@ public final class CompanionActionPacket {
                             buffer -> buffer.writeVarInt(companion.getId()));
                     success = true;
                 }
+                case "sort_inventory" -> success =
+                        CompanionLifecycleService.sortInventoryForCompanion(player, companion);
                 case "mode" -> {
                     try {
                         CompanionMode mode = CompanionMode.valueOf(packet.value.toUpperCase(Locale.ROOT));
