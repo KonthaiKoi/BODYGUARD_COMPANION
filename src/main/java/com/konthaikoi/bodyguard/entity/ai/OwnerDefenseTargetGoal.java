@@ -6,18 +6,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.Mob;
 
 /**
- * Selects an enemy only when it is already attacking this Companion's owner
- * or the Companion itself. Neutral/passive creatures, unrelated fights, and
- * players are never selected.
+ * Selects an entity only when it is already targeting this Companion's owner
+ * or the Companion itself. This covers modded Mob subclasses without initiating
+ * fights against idle neutral creatures or unrelated entities.
  */
-public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Monster> {
+public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Mob> {
     private final BodyguardEntity companion;
 
     public OwnerDefenseTargetGoal(BodyguardEntity companion) {
-        super(companion, Monster.class, 10, true, false,
+        super(companion, Mob.class, 10, true, false,
                 target -> isThreateningOwnerOrCompanion(companion, target));
         this.companion = companion;
     }
@@ -41,7 +41,7 @@ public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Mo
 
     private static boolean isThreateningOwnerOrCompanion(
             BodyguardEntity companion, LivingEntity target) {
-        if (!(target instanceof Monster monster)
+        if (!(target instanceof Mob mob)
                 || !(companion.level() instanceof ServerLevel level)
                 || companion.getOwnerId() == null
                 || !companion.isAlive()) {
@@ -52,7 +52,7 @@ public final class OwnerDefenseTargetGoal extends NearestAttackableTargetGoal<Mo
 
         // Do not initiate fights merely because a hostile mob is nearby.
         // It must already have selected the owner or this Companion as its target.
-        LivingEntity currentTarget = monster.getTarget();
+        LivingEntity currentTarget = mob.getTarget();
         return currentTarget == owner || currentTarget == companion;
     }
 }
