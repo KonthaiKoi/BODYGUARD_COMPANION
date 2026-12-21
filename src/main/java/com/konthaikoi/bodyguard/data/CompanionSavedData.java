@@ -111,8 +111,15 @@ public final class CompanionSavedData extends SavedData {
         CompanionSavedData data = new CompanionSavedData();
         ListTag list = tag.getList("Profiles", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            CompanionProfile profile = CompanionProfile.load(list.getCompound(i));
-            data.profiles.put(profile.getCompanionId(), profile);
+            CompoundTag profileTag = list.getCompound(i);
+            // A missing identity must not collapse unrelated records onto the zero UUID.
+            if (!profileTag.hasUUID("CompanionId")) continue;
+            try {
+                CompanionProfile profile = CompanionProfile.load(profileTag);
+                data.profiles.putIfAbsent(profile.getCompanionId(), profile);
+            } catch (IllegalArgumentException ignored) {
+                // One corrupt profile must not prevent the rest of the world data from loading.
+            }
         }
         ListTag pending = tag.getList("Invitations", Tag.TAG_COMPOUND);
         for (int i = 0; i < pending.size() && data.invitations.size() < MAX_PENDING_INVITATIONS; i++) {
