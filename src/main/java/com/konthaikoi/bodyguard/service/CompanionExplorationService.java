@@ -57,6 +57,35 @@ public final class CompanionExplorationService {
     }
 
     /**
+     * Starts a saved route to a search result. Long distances are traversed one
+     * adjacent chunk at a time, so only the current and next chunk need tickets.
+     */
+    public static boolean startTarget(ServerPlayer owner, BodyguardEntity companion,
+                                      net.minecraft.core.BlockPos target) {
+        if (!isAuthorized(owner, companion) || target == null
+                || !owner.serverLevel().getWorldBorder().isWithinBounds(target)) return false;
+        ServerLevel level = owner.serverLevel();
+        ChunkPos origin = companion.chunkPosition();
+        ChunkPos destination = new ChunkPos(target);
+        long distance = Math.abs((long) destination.x - origin.x)
+                + Math.abs((long) destination.z - origin.z);
+        int estimatedChunks = (int) Math.max(1L,
+                Math.min(CompanionExplorationSavedData.MAX_SCAN_CHUNKS, distance + 1L));
+        releaseAllTickets(companion);
+        boolean started = CompanionExplorationSavedData.get(level).beginTargetPlan(
+                companion.getCompanionId(), owner.getUUID(), companion.getEntityGeneration(),
+                level.dimension().location().toString(), origin.x, origin.z, estimatedChunks,
+                target.getX(), target.getY(), target.getZ());
+        if (!started) return false;
+        companion.getNavigation().stop();
+        syncEntity(companion);
+        owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.search.target.travel_started",
+                target.getX(), target.getY(), target.getZ()));
+        return true;
+    }
+
+    /**
      * Selects a requested dropped-item type and starts a bounded 10,000-chunk
      * spiral search. Only the current and next route chunks are ticketed.
      */
@@ -177,10 +206,17 @@ public final class CompanionExplorationService {
             companion.setExplorationState(0, 0, 0);
             return;
         }
+        int progress = plan.progressChunks();
+        if (plan.targetMode()) {
+            long remaining = Math.abs((long) plan.targetChunkX() - companion.chunkPosition().x)
+                    + Math.abs((long) plan.targetChunkZ() - companion.chunkPosition().z);
+            progress = (int) Math.max(0L,
+                    Math.min(plan.totalChunks() - 1L, plan.totalChunks() - 1L - remaining));
+        }
         int state = plan.paused() ? 2
                 : plan.active() ? 1
                 : plan.progressChunks() >= plan.totalChunks() ? 3 : 0;
-        companion.setExplorationState(plan.progressChunks(), plan.totalChunks(), state);
+        companion.setExplorationState(progress, plan.totalChunks(), state);
     }
 
     /** At most two chunks are ticketed: the current bodyguard chunk and next route target. */
@@ -283,6 +319,36 @@ public final class CompanionExplorationService {
                         plan.progressChunks(), plan.skippedChunks()));
             }
         }
+    }
+
+    /** Marks a destination route complete and releases every temporary chunk ticket. */
+    public static void completeTarget(BodyguardEntity companion) {
+        if (companion == null || !(companion.level() instanceof ServerLevel level)) return;
+        CompanionExplorationSavedData data = CompanionExplorationSavedData.get(level);
+        Plan before = data.getPlan(companion.getCompanionId());
+        if (before == null || !before.targetMode() || !data.completeTarget(companion.getCompanionId())) return;
+        companion.getNavigation().stop();
+        syncEntity(companion);
+        releaseAllTickets(companion);
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(before.ownerId());
+        if (owner != null) owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.search.target.arrived",
+                before.targetBlockX(), before.targetBlockY(), before.targetBlockZ()));
+    }
+
+    /** Stops a destination route cleanly when its path cannot be completed. */
+    public static void failTarget(BodyguardEntity companion) {
+        if (companion == null || !(companion.level() instanceof ServerLevel level)) return;
+        Plan before = getPlan(companion);
+        if (before == null || !before.targetMode()) return;
+        CompanionExplorationSavedData.get(level).stopPlan(companion.getCompanionId());
+        companion.getNavigation().stop();
+        syncEntity(companion);
+        releaseAllTickets(companion);
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(before.ownerId());
+        if (owner != null) owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.search.target.failed",
+                before.targetBlockX(), before.targetBlockY(), before.targetBlockZ()));
     }
 
     public static void onEntityLeaveLevel(BodyguardEntity companion) {
