@@ -196,7 +196,8 @@ public final class CompanionActionPacket {
                     player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
                 }
             } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
-                    && !"collect_item".equals(packet.action) && !searchAction) {
+                    && !"collect_item".equals(packet.action) && !"sort_inventory".equals(packet.action)
+                    && !searchAction) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
         });
