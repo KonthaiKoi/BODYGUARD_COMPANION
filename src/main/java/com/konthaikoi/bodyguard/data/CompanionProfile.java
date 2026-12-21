@@ -22,7 +22,6 @@ public final class CompanionProfile {
     private UUID ownerId;
     private long entityGeneration;
     private UUID activeEntityId;
-    private long reviveAtGameTime;
     private CompanionMode mode = CompanionMode.FOLLOW_OWNER;
     private UUID followTargetId;
     private CompanionLifecycleState lifecycleState = CompanionLifecycleState.PARKED;
@@ -46,7 +45,6 @@ public final class CompanionProfile {
         this.companionId = companionId;
         this.ownerId = ownerId;
         this.entityGeneration = 0L;
-        this.reviveAtGameTime = -1L;
         if (ownerId == null) this.lifecycleState = CompanionLifecycleState.ERROR;
     }
 
@@ -54,7 +52,6 @@ public final class CompanionProfile {
     public UUID getOwnerId() { return ownerId; }
     public long getEntityGeneration() { return entityGeneration; }
     public UUID getActiveEntityId() { return activeEntityId; }
-    public long getReviveAtGameTime() { return reviveAtGameTime; }
     public CompanionMode getMode() { return mode; }
     public void setMode(CompanionMode mode) { this.mode = mode == null ? CompanionMode.FOLLOW_OWNER : mode; }
     public UUID getFollowTargetId() { return followTargetId; }
@@ -167,7 +164,6 @@ public final class CompanionProfile {
             throw new IllegalArgumentException("Owner, entity identity and dimension are required");
         this.entityGeneration++;
         this.activeEntityId = entityId;
-        this.reviveAtGameTime = -1L;
         this.lifecycleState = CompanionLifecycleState.CREATING;
         setLastLocation(dimension, x, y, z);
         return this.entityGeneration;
@@ -196,9 +192,9 @@ public final class CompanionProfile {
         }
     }
 
-    public void markDead(long reviveAtGameTime) {
+    /** Marks this generation permanently dead; replacement requires a separate explicit hiring action. */
+    public void markDead() {
         this.activeEntityId = null;
-        this.reviveAtGameTime = reviveAtGameTime;
         this.lifecycleState = CompanionLifecycleState.DEAD;
     }
 
@@ -248,12 +244,11 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 11);
+        tag.putInt("SchemaVersion", 12);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
         if (activeEntityId != null) tag.putUUID("ActiveEntityId", activeEntityId);
-        tag.putLong("ReviveAtGameTime", reviveAtGameTime);
         tag.putString("Mode", mode.name());
         if (followTargetId != null) tag.putUUID("FollowTargetId", followTargetId);
         tag.putString("LifecycleState", lifecycleState.name());
@@ -290,7 +285,6 @@ public final class CompanionProfile {
         profile.entityGeneration = Math.max(0L, tag.getLong("EntityGeneration"));
         profile.activeEntityId = tag.hasUUID("ActiveEntityId")
                 ? tag.getUUID("ActiveEntityId") : null;
-        profile.reviveAtGameTime = tag.getLong("ReviveAtGameTime");
         try {
             profile.mode = CompanionMode.valueOf(tag.getString("Mode"));
         } catch (IllegalArgumentException ignored) {
