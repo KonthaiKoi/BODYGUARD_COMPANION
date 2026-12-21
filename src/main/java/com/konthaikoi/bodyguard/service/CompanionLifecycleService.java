@@ -1136,11 +1136,77 @@ public final class CompanionLifecycleService {
                 CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
     }
 
+    private static ResourceLocation resolveItemId(ServerPlayer player, String rawInput) {
+        String input = rawInput == null ? "" : rawInput.strip().toLowerCase(Locale.ROOT);
+        if (input.isBlank()) return null;
+        var registry = player.serverLevel().registryAccess().registryOrThrow(Registries.ITEM);
+        ResourceLocation exact = ResourceLocation.tryParse(input);
+        if (exact != null && registry.getOptional(exact).isPresent()) return exact;
+
+        String query = input.startsWith("minecraft:") ? input.substring("minecraft:".length())
+                : input.contains(":") ? input.substring(input.indexOf(':') + 1) : input;
+        query = normalizeSearchName(query);
+        ResourceLocation best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        int secondDistance = Integer.MAX_VALUE;
+        for (ResourceLocation candidate : registry.keySet()) {
+            String path = normalizeSearchName(candidate.getPath());
+            if (path.equals(query)) return candidate;
+            if (path.contains(query) || query.contains(path)) {
+                int distance = Math.abs(path.length() - query.length());
+                if (distance < bestDistance) {
+                    secondDistance = bestDistance;
+                    bestDistance = distance;
+                    best = candidate;
+                } else if (distance < secondDistance) secondDistance = distance;
+                continue;
+            }
+            int distance = editDistance(query, path);
+            if (distance < bestDistance) {
+                secondDistance = bestDistance;
+                bestDistance = distance;
+                best = candidate;
+            } else if (distance < secondDistance) secondDistance = distance;
+        }
+        int allowedDistance = Math.max(2, Math.min(4, query.length() / 3));
+        if (best == null || bestDistance > allowedDistance
+                || (bestDistance == secondDistance && bestDistance > 0)) return null;
+        return best;
+    }
+
+    private static String normalizeSearchName(String value) {
+        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static int editDistance(String left, String right) {
+        int[] previous = new int[right.length() + 1];
+        for (int j = 0; j <= right.length(); j++) previous[j] = j;
+        for (int i = 1; i <= left.length(); i++) {
+            int[] current = new int[right.length() + 1];
+            current[0] = i;
+            for (int j = 1; j <= right.length(); j++) {
+                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + cost);
+            }
+            previous = current;
+        }
+        return previous[right.length()];
+    }
+
     public static boolean setPickupItemForCompanion(ServerPlayer player, BodyguardEntity entity, String rawItemId) {
         if (player == null || player.getServer() == null || rawItemId == null) return false;
-        ResourceLocation itemId = ResourceLocation.tryParse(rawItemId.strip());
-        if (itemId == null || player.serverLevel().registryAccess().registryOrThrow(Registries.ITEM)
-                .getOptional(itemId).isEmpty()) return false;
+        ResourceLocation itemId = resolveItemId(player, rawItemId);
+        if (itemId == null) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.search.item.not_found", rawItemId.strip()));
+            return false;
+        }
+        ResourceLocation requestedId = ResourceLocation.tryParse(rawItemId.strip());
+        if (requestedId == null || !requestedId.equals(itemId)) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.search.item.matched", rawItemId.strip(), itemId));
+        }
         CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
         if (previous == null) return false;
         CompanionProfile candidate = previous.copy();
