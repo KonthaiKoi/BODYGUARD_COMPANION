@@ -27,6 +27,7 @@ public final class LifecycleSnapshotCodecHarness {
         deadProfileStaysDeadAfterSaveLoad(); count++;
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
+        maximumFollowDistancePersistsAcrossNbtAndJournal(); count++;
         workRadiusPersistsAcrossNbtAndJournal(); count++;
         invalidWorkRadiusRejected(); count++;
         legacyVersionFiveSnapshotDefaultsWorkRadius(); count++;
@@ -265,6 +266,22 @@ public final class LifecycleSnapshotCodecHarness {
         } catch (IllegalArgumentException expected) {
             check(profile.getFollowDistance() == 5, "invalid setting must not mutate the profile");
         }
+    }
+
+    private static void maximumFollowDistancePersistsAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        profile.setFollowDistance(128);
+
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getFollowDistance() == 128,
+                "maximum follow distance must survive the owner-profile NBT round-trip");
+
+        var journalSnapshot = LifecycleSnapshotCodec.decode(
+                LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(journalSnapshot.followDistance() == 128,
+                "maximum follow distance must survive the lifecycle journal round-trip");
     }
     private static void workOrderPersistsAcrossNbtAndJournal() throws Exception {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
