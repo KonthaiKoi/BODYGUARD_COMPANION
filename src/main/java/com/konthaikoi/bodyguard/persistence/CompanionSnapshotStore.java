@@ -26,7 +26,7 @@ public final class CompanionSnapshotStore {
     private static final int VERSION = 1;
     private static final int HEADER_BYTES = 20;
     private static final int TRAILER_BYTES = 4;
-    private static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
+    private static final int MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
 
     public record Snapshot(long coveredSequence, byte[] payload) {
         public Snapshot {
