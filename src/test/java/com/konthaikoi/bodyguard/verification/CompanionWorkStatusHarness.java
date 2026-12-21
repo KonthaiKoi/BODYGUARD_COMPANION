@@ -19,6 +19,8 @@ public final class CompanionWorkStatusHarness {
         String entity = read("com/konthaikoi/bodyguard/entity/BodyguardEntity.java");
         String workGoal = read("com/konthaikoi/bodyguard/entity/ai/CompanionWorkGoal.java");
         String pickupGoal = read("com/konthaikoi/bodyguard/entity/ai/CompanionPickupGoal.java");
+        String buildGoal = read("com/konthaikoi/bodyguard/entity/ai/CompanionBuildPlatformGoal.java");
+        String workOrder = read("com/konthaikoi/bodyguard/data/CompanionWorkOrder.java");
         String screen = read("com/konthaikoi/bodyguard/client/CompanionScreen.java");
         List<String> statuses = List.of("idle", "searching", "moving", "working",
                 "waiting_for_supplies", "no_target", "blocked_by_rules", "unreachable", "inventory_full");
@@ -26,6 +28,23 @@ public final class CompanionWorkStatusHarness {
         require(enumSource, "translationKey()", "status translation key");
         require(entity, "DATA_WORK_STATUS", "entity status synchronization");
         require(entity, "setWorkStatus(CompanionWorkStatus status)", "server status setter");
+        require(workOrder, "BUILD_PLATFORM", "platform construction order");
+        require(buildGoal, "BlockTags.PLANKS", "approved plank materials");
+        require(buildGoal, "BlockTags.BASE_STONE_OVERWORLD", "approved stone materials");
+        require(buildGoal, "BlockTags.WOOL", "approved wool materials");
+        require(buildGoal, "BlockTags.LOGS", "approved log materials");
+        require(buildGoal, "GameRules.RULE_MOBGRIEFING", "building respects mob-griefing rule");
+        require(buildGoal, "new BlockEvent.EntityPlaceEvent", "Forge placement protection event");
+        require(buildGoal, "MinecraftForge.EVENT_BUS.post(event)", "placement protection dispatch");
+        require(buildGoal, "snapshot.restore(true, false)", "rollback a cancelled placement");
+        require(buildGoal, "stack.shrink(1)", "consume only after successful placement");
+        forbid(buildGoal, "destroyBlock(", "construction never destroys blocks");
+        forbid(buildGoal, "removeBlock(", "construction never removes blocks");
+        require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
+        require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to builder");
+        require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
+        require(screen, 'addWorkButton(left + 12, top + 88, "build_platform")', "platform task GUI action");
+        require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
         require(workGoal, "isMiningCandidate(order, state)", "nearby mining candidate validation");
