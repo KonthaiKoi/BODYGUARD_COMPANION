@@ -505,7 +505,7 @@ public final class CompanionScreen extends Screen {
                 Item item = BuiltInRegistries.ITEM.get(id);
                 if (!isSearchableResourceItem(id, item)) continue;
                 String display = Component.translatable(item.getDescriptionId()).getString();
-                entries.add(new SearchEntry(id.toString(), display + " [" + id + "]"));
+                entries.add(new SearchEntry(id.toString(), display));
             }
         } else if (minecraft != null && minecraft.level != null
                 && searchCategory == SearchCategory.BIOMES) {
@@ -544,7 +544,8 @@ public final class CompanionScreen extends Screen {
     }
 
     private String prettyRegistryName(ResourceLocation id) {
-        return id.getPath().replace('_', ' ') + " [" + id.getNamespace() + "]";
+        // Keep registry namespaces and technical IDs out of the player-facing drawer.
+        return id.getPath().replace('_', ' ');
     }
 
     private void filterSearchCatalog() {
