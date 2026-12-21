@@ -9,6 +9,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import java.util.Comparator;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -89,6 +90,14 @@ public final class CompanionLifecycleEvents {
         if (event.getEntity() instanceof BodyguardEntity companion
                 && companion.level() instanceof ServerLevel level) {
             CompanionLifecycleService.recordCompanionDeath(companion, level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
+        if (event.getEntity() instanceof BodyguardEntity companion
+                && event.getLevel() instanceof ServerLevel level) {
+            CompanionLifecycleService.recordCompanionLocation(companion, level);
         }
     }
 
