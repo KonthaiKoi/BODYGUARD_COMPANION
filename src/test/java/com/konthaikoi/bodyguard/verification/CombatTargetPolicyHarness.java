@@ -21,8 +21,8 @@ public final class CombatTargetPolicyHarness {
         require(policy, "candidate instanceof Enemy", "hostile mobs are proactively intercepted");
         require(policy, "candidate.getType().is(BodyguardEntityTags.HOSTILE)",
                 "datapack-tagged modded hostiles are proactively intercepted");
-        require(entityTags, '"hostile"', "stable modded hostile entity tag");
-        require(hostileTag, '"minecraft:warden"', "vanilla hostile defaults in 1.20.1 tag");
+        require(entityTags, "hostile", "stable modded hostile entity tag");
+        require(hostileTag, "minecraft:warden", "vanilla hostile defaults in 1.20.1 tag");
         require(equipment, "getAttributeModifiers(EquipmentSlot.MAINHAND)",
                 "modded main-hand equipment compatibility");
         require(equipment, "Attributes.ATTACK_DAMAGE", "modded combat item attribute compatibility");
