@@ -53,6 +53,7 @@
   "bodyguard_companion.login.ready": "บอดี้การ์ดของคุณพร้อมแล้ว",
   "bodyguard_companion.login.failed": "ไม่สามารถเรียกบอดี้การ์ดกลับมาได้ ตรวจสอบสถานะเซิร์ฟเวอร์หรือแจ้งผู้ดูแล",
   "bodyguard_companion.error.recovery_required": "บอดี้การ์ดต้องได้รับการกู้คืน โปรดแจ้งผู้ดูแลเซิร์ฟเวอร์ให้ตรวจสอบบันทึก",
+  "bodyguard_companion.error.entity_missing": "ไม่พบตัวบอดี้การ์ดเดิม ระบบเก็บข้อมูลตัวละครไว้แล้วและจะไม่สร้างตัวใหม่ทับ",
   "bodyguard_companion.error.no_safe_spawn": "ไม่พบพื้นที่ปลอดภัยใกล้ตัวในชังก์ที่โหลดอยู่",
   "bodyguard_companion.gui.title": "จัดการบอดี้การ์ด",
   "bodyguard_companion.gui.tab.overview": "ภาพรวม",
