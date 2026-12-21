@@ -109,17 +109,25 @@ public final class LifecycleSnapshotCodecHarness {
         UUID corpseId = profile.getCorpseId();
         CompoundTag items = new CompoundTag();
         items.putString("TestPayload", "kept-after-rehire");
+        UUID originalOwnerId = profile.getOwnerId();
         CompoundTag corpse = new CompoundTag();
         corpse.putUUID("CorpseId", corpseId);
+        corpse.putUUID("CompanionId", profile.getCompanionId());
+        corpse.putUUID("OwnerId", originalOwnerId);
         corpse.putLong("DeathGeneration", profile.getEntityGeneration());
         corpse.putString("State", "AVAILABLE");
         corpse.put("Items", items);
         profile.putCorpseRecord(corpseId, corpse);
         profile.setLoadout(new CompoundTag());
+        // A later ownership transfer must not take away recovery rights to
+        // a corpse created while the former owner still owned the Companion.
+        profile.setOwnerId(UUID.randomUUID());
         CompanionProfile loaded = CompanionProfile.load(profile.save());
         check("kept-after-rehire".equals(loaded.getCorpseRecord(corpseId)
                 .getCompound("Items").getString("TestPayload")),
                 "corpse snapshot must survive profile NBT independently of the active loadout");
+        check(originalOwnerId.equals(loaded.getCorpseRecord(corpseId).getUUID("OwnerId")),
+                "corpse recovery ownership must remain with the original owner after profile transfer");
         var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
         check("kept-after-rehire".equals(decoded.corpseRecords().getCompound(corpseId.toString())
                 .getCompound("Items").getString("TestPayload")),
