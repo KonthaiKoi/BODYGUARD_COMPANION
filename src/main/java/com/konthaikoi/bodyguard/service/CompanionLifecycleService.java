@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.chunk.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -1248,11 +1248,6 @@ public final class CompanionLifecycleService {
         return commitProfileMutation(server, data, journal, candidate);
     }
 
-
-    public static boolean commitCorpseLoadout(ServerPlayer player, UUID corpseId, UUID companionId,
-                                              long generation, BlockPos handlePos, CompoundTag items) {
-        return commitCorpseItems(player, corpseId, companionId, generation, handlePos, items);
-    }
 
     private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
                                                         CompanionJournal journal, CompanionProfile candidate) {
