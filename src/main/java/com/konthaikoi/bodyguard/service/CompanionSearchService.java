@@ -16,7 +16,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 
 /**
  * Bounded, server-side worldgen lookup for owner-requested exploration targets.
- * It reports coordinates only; it never forces chunks to load or teleports entities.
+ * GUI requests start a persistent walking route; searches never teleport entities.
  */
 public final class CompanionSearchService {
     private static final int BIOME_SEARCH_RADIUS = 6400;
@@ -78,16 +78,17 @@ public final class CompanionSearchService {
     }
 
     public static boolean findBiome(ServerPlayer owner, String rawId) {
-        return owner != null && findBiomeAt(owner, owner.blockPosition(), rawId);
+        return owner != null && findBiomeAt(owner, owner.blockPosition(), rawId, null);
     }
 
     public static boolean findBiome(ServerPlayer owner, BodyguardEntity companion, String rawId) {
         if (owner == null || companion == null || !(companion.level() instanceof ServerLevel)
                 || owner.serverLevel() != companion.level()) return false;
-        return findBiomeAt(owner, companion.blockPosition(), rawId);
+        return findBiomeAt(owner, companion.blockPosition(), rawId, companion);
     }
 
-    private static boolean findBiomeAt(ServerPlayer owner, BlockPos origin, String rawId) {
+    private static boolean findBiomeAt(ServerPlayer owner, BlockPos origin, String rawId,
+                                       BodyguardEntity companion) {
         if (owner == null || origin == null) return false;
         ServerLevel level = owner.serverLevel();
         var biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
@@ -118,7 +119,16 @@ public final class CompanionSearchService {
         CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.search.biome.found", id,
                 pos.getX(), pos.getY(), pos.getZ()));
-        return true;
+        return startTravelIfRequested(owner, companion, pos);
+    }
+
+    private static boolean startTravelIfRequested(ServerPlayer owner,
+                                                   BodyguardEntity companion, BlockPos target) {
+        if (companion == null) return true; // Preserve the legacy command's lookup-only behavior.
+        if (CompanionExplorationService.startTarget(owner, companion, target)) return true;
+        CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.search.target.travel_rejected"));
+        return false;
     }
 
     private static ResourceLocation resolveStructureId(ServerLevel level, String input) {
@@ -160,16 +170,17 @@ public final class CompanionSearchService {
     }
 
     public static boolean findStructure(ServerPlayer owner, String rawTag) {
-        return owner != null && findStructureAt(owner, owner.blockPosition(), rawTag);
+        return owner != null && findStructureAt(owner, owner.blockPosition(), rawTag, null);
     }
 
     public static boolean findStructure(ServerPlayer owner, BodyguardEntity companion, String rawTag) {
         if (owner == null || companion == null || !(companion.level() instanceof ServerLevel)
                 || owner.serverLevel() != companion.level()) return false;
-        return findStructureAt(owner, companion.blockPosition(), rawTag);
+        return findStructureAt(owner, companion.blockPosition(), rawTag, companion);
     }
 
-    private static boolean findStructureAt(ServerPlayer owner, BlockPos origin, String rawTag) {
+    private static boolean findStructureAt(ServerPlayer owner, BlockPos origin, String rawTag,
+                                           BodyguardEntity companion) {
         if (owner == null || origin == null) return false;
         String input = rawTag == null ? "" : rawTag.strip().replaceFirst("^#", "");
         ServerLevel level = owner.serverLevel();
@@ -197,6 +208,6 @@ public final class CompanionSearchService {
         CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.search.structure.found", id,
                 pos.getX(), pos.getY(), pos.getZ()));
-        return true;
+        return startTravelIfRequested(owner, companion, pos);
     }
 }
