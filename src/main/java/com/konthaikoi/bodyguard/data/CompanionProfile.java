@@ -1,6 +1,7 @@
 package com.konthaikoi.bodyguard.data;
 
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ public final class CompanionProfile {
     private final Map<UUID, CompanionRole> authorizedMembers = new LinkedHashMap<>();
     private final List<CompanionWorkOrder> queuedWorkOrders = new ArrayList<>();
     private CompoundTag loadout = new CompoundTag();
+    private CompoundTag corpseRecords = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
         if (companionId == null) throw new IllegalArgumentException("companionId is required");
@@ -95,6 +97,31 @@ public final class CompanionProfile {
     }
     public CompoundTag getLoadout() { return loadout.copy(); }
     public void setLoadout(CompoundTag loadout) { this.loadout = loadout == null ? new CompoundTag() : loadout.copy(); }
+    public UUID getCorpseId() {
+        return UUID.nameUUIDFromBytes((companionId.toString() + ":" + entityGeneration)
+                .getBytes(StandardCharsets.UTF_8));
+    }
+    public CompoundTag getCorpseRecord(UUID corpseId) {
+        return corpseId == null || !corpseRecords.contains(corpseId.toString(), 10)
+                ? null : corpseRecords.getCompound(corpseId.toString()).copy();
+    }
+    public CompoundTag getCorpseRecords() { return corpseRecords.copy(); }
+    public void putCorpseRecord(UUID corpseId, CompoundTag record) {
+        if (corpseId == null || record == null) throw new IllegalArgumentException("Corpse identity and record are required");
+        corpseRecords.put(corpseId.toString(), record.copy());
+    }
+    public void setCorpseRecordItems(UUID corpseId, CompoundTag items) {
+        CompoundTag record = getCorpseRecord(corpseId);
+        if (record == null || items == null) throw new IllegalArgumentException("Unknown corpse record");
+        record.put("Items", items.copy());
+        boolean empty = items.getList("CompanionInventory", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty();
+        for (String key : List.of("Equipment_MAINHAND", "Equipment_OFFHAND", "Equipment_HEAD",
+                "Equipment_CHEST", "Equipment_LEGS", "Equipment_FEET")) {
+            if (items.contains(key, 10)) empty = false;
+        }
+        record.putString("State", empty ? "EMPTY" : "AVAILABLE");
+        corpseRecords.put(corpseId.toString(), record);
+    }
     public void setWorkOrder(CompanionWorkOrder order) {
         this.workOrder = order == null ? CompanionWorkOrder.NONE : order;
         if (this.workOrder != CompanionWorkOrder.COLLECT_ITEMS) pickupItemId = "";
@@ -204,7 +231,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout, queuedWorkOrders);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout, queuedWorkOrders, corpseRecords);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -232,6 +259,7 @@ public final class CompanionProfile {
         authorizedMembers.clear();
         authorizedMembers.putAll(snapshot.authorizedMembers());
         loadout = snapshot.loadout();
+        corpseRecords = snapshot.corpseRecords();
         setQueuedWorkOrders(snapshot.queuedWorkOrders());
         if (restoreBehavior) {
             mode = snapshot.mode();
@@ -244,7 +272,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 12);
+        tag.putInt("SchemaVersion", 13);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -272,6 +300,7 @@ public final class CompanionProfile {
         });
         tag.put("AuthorizedMembers", memberTags);
         tag.put("Loadout", loadout.copy());
+        tag.put("CorpseRecords", corpseRecords.copy());
         net.minecraft.nbt.ListTag queued = new net.minecraft.nbt.ListTag();
         for (CompanionWorkOrder order : queuedWorkOrders) queued.add(StringTag.valueOf(order.name()));
         tag.put("QueuedWorkOrders", queued);
@@ -326,6 +355,7 @@ public final class CompanionProfile {
             profile.pickupItemId = savedPickupItemId;
         }
         profile.loadout = tag.contains("Loadout", 10) ? tag.getCompound("Loadout").copy() : new CompoundTag();
+        profile.corpseRecords = tag.contains("CorpseRecords", 10) ? tag.getCompound("CorpseRecords").copy() : new CompoundTag();
         net.minecraft.nbt.ListTag queued = tag.getList("QueuedWorkOrders", net.minecraft.nbt.Tag.TAG_STRING);
         for (int i = 0; i < queued.size() && profile.queuedWorkOrders.size() < MAX_QUEUED_WORK_ORDERS; i++) {
             profile.enqueueWorkOrder(CompanionWorkOrder.fromId(queued.getString(i)));
