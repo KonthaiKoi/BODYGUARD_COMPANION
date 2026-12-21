@@ -53,6 +53,7 @@
   "bodyguard_companion.login.ready": "Your Bodyguard Companion is ready.",
   "bodyguard_companion.login.failed": "Your Companion could not be restored. Check server status or ask an operator.",
   "bodyguard_companion.error.recovery_required": "Your Companion needs recovery. Ask a server operator to inspect the server log.",
+  "bodyguard_companion.error.entity_missing": "Your existing bodyguard could not be located. Its record has been preserved; no replacement was spawned.",
   "bodyguard_companion.error.no_safe_spawn": "No safe loaded place was found nearby for your Companion.",
   "bodyguard_companion.gui.title": "Bodyguard Management",
   "bodyguard_companion.gui.tab.overview": "Overview",
