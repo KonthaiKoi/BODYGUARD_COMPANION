@@ -30,7 +30,12 @@ public final class CompanionWorkStatusHarness {
         require(entity, "DATA_WORK_STATUS", "entity status synchronization");
         require(entity, "setWorkStatus(CompanionWorkStatus status)", "server status setter");
         require(workOrder, "BUILD_PLATFORM", "platform construction order");
+        require(workOrder, "BUILD_WALL", "short wall construction order");
         require(buildGoal, "BlockTags.PLANKS", "approved plank materials");
+        require(buildGoal, "CompanionWorkOrder.BUILD_WALL", "wall order shape selection");
+        require(buildGoal, "int height = wall ? 2 : 1", "bounded two-layer wall shape");
+        require(buildGoal, "boolean queuedSupport = wall && y == 1 && targets.contains(support)",
+                "upper wall row requires a queued lower-row support");
         require(buildGoal, "BlockTags.BASE_STONE_OVERWORLD", "approved stone materials");
         require(buildGoal, "BlockTags.WOOL", "approved wool materials");
         require(buildGoal, "BlockTags.LOGS", "approved log materials");
@@ -46,10 +51,12 @@ public final class CompanionWorkStatusHarness {
         forbid(buildGoal, "destroyBlock(", "construction never destroys blocks");
         forbid(buildGoal, "removeBlock(", "construction never removes blocks");
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
-        require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to builder");
+        require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to platform builder");
+        require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "normal work goal yields to wall builder");
         require(workGoal, "|| order == CompanionWorkOrder.BUILD_PLATFORM) return false;", "active work goal stops when construction is selected");
         require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
         require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
+        require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
@@ -156,6 +163,7 @@ public final class CompanionWorkStatusHarness {
             require(json, "\"bodyguard_companion.gui.work_radius\"", language + " work radius label");
             require(json, "\"bodyguard_companion.gui.work_radius_smaller\"", language + " smaller radius");
             require(json, "\"bodyguard_companion.gui.work_radius_larger\"", language + " larger radius");
+            require(json, "\"bodyguard_companion.work_order.build_wall\"", language + " wall task localization");
             for (String status : statuses) {
                 if (!"idle".equals(status)) {
                     require(json, "\"bodyguard_companion.dialogue.status." + status + "\"",

@@ -208,6 +208,7 @@
   "bodyguard_companion.access.transfer.declined": "%s ปฏิเสธคำเชิญโอนเจ้าของ",
   "bodyguard_companion.gui.tab.building": "ก่อสร้าง",
   "bodyguard_companion.work_order.build_platform": "สร้างพื้นขนาด 3×3",
+  "bodyguard_companion.work_order.build_wall": "สร้างกำแพงขนาด 3×2",
   "bodyguard_companion.gui.inventory.sort": "จัดเรียงและรวมกองไอเทม",
   "bodyguard_companion.inventory.sorted": "จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง"
 }

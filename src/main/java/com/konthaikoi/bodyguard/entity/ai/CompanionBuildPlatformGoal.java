@@ -23,7 +23,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.event.level.BlockEvent;
 
-/** Builds a safe 3x3 platform from approved blocks in the Companion's own inventory. */
+/** Builds a safe platform or short wall from approved blocks in the Companion's own inventory. */
 public final class CompanionBuildPlatformGoal extends Goal {
     private static final double BUILD_REACH_SQR = 25.0D;
     private static final int BUILD_INTERVAL_TICKS = 10;
@@ -42,7 +42,8 @@ public final class CompanionBuildPlatformGoal extends Goal {
     @Override
     public boolean canUse() {
         if (companion.level().isClientSide) return false;
-        if (companion.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM) {
+        CompanionWorkOrder order = companion.getWorkOrder();
+        if (!isConstructionOrder(order)) {
             retryCooldown = 0;
             return false;
         }
@@ -60,29 +61,37 @@ public final class CompanionBuildPlatformGoal extends Goal {
         Direction facing = companion.getDirection();
         BlockPos origin = companion.blockPosition().relative(facing, 2)
                 .relative(facing.getClockWise(), -1);
-        for (int x = 0; x < 3; x++) {
-            for (int z = 0; z < 3; z++) {
-                BlockPos target = origin.relative(facing.getClockWise(), x).relative(facing, z);
-                BlockPos support = target.below();
-                if (!level.hasChunkAt(target) || !level.hasChunkAt(support)
-                        || !level.getWorldBorder().isWithinBounds(target)) {
-                    companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
-                    targets.clear();
-                    return false;
+        boolean wall = order == CompanionWorkOrder.BUILD_WALL;
+        int height = wall ? 2 : 1;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < 3; x++) {
+                for (int z = 0; z < (wall ? 1 : 3); z++) {
+                    BlockPos target = origin.relative(facing.getClockWise(), x)
+                            .relative(facing, z).above(y);
+                    BlockPos support = target.below();
+                    if (!level.hasChunkAt(target) || !level.hasChunkAt(support)
+                            || !level.getWorldBorder().isWithinBounds(target)) {
+                        companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
+                        targets.clear();
+                        return false;
+                    }
+                    BlockState existing = level.getBlockState(target);
+                    if (!existing.isAir()) {
+                        if (isApprovedMaterial(existing, target, level)) continue;
+                        companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
+                        targets.clear();
+                        return false;
+                    }
+                    // The upper row is allowed to rely on the lower row only
+                    // because every lower-row target is queued before it.
+                    boolean queuedSupport = wall && y == 1 && targets.contains(support);
+                    if (!queuedSupport && !isSafeSupport(level, support, target)) {
+                        companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
+                        targets.clear();
+                        return false;
+                    }
+                    targets.add(target);
                 }
-                BlockState existing = level.getBlockState(target);
-                if (!existing.isAir()) {
-                    if (isApprovedMaterial(existing, target, level)) continue;
-                    companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
-                    targets.clear();
-                    return false;
-                }
-                if (!isSafeSupport(level, support, target)) {
-                    companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
-                    targets.clear();
-                    return false;
-                }
-                targets.add(target);
             }
         }
         if (targets.isEmpty()) {
@@ -101,7 +110,7 @@ public final class CompanionBuildPlatformGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return companion.isAlive()
-                && companion.getWorkOrder() == CompanionWorkOrder.BUILD_PLATFORM
+                && isConstructionOrder(companion.getWorkOrder())
                 && companion.getWorkStatus() != CompanionWorkStatus.BLOCKED_BY_RULES
                 && targetIndex < targets.size();
     }
@@ -191,6 +200,10 @@ public final class CompanionBuildPlatformGoal extends Goal {
         companion.getNavigation().stop();
         targets.clear();
         targetIndex = 0;
+    }
+
+    private boolean isConstructionOrder(CompanionWorkOrder order) {
+        return order == CompanionWorkOrder.BUILD_PLATFORM || order == CompanionWorkOrder.BUILD_WALL;
     }
 
     private int findMaterialSlot(BlockPos target) {

@@ -989,7 +989,8 @@ public final class CompanionLifecycleService {
         if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
                 || !entity.getUUID().equals(previous.getActiveEntityId())
                 || entity.getEntityGeneration() != previous.getEntityGeneration()
-                || previous.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM) return false;
+                || (previous.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM
+                && previous.getWorkOrder() != CompanionWorkOrder.BUILD_WALL)) return false;
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(CompanionWorkOrder.NONE);
         candidate.setMode(CompanionMode.FOLLOW_OWNER);

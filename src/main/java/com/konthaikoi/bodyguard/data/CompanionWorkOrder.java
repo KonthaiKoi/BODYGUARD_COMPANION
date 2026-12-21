@@ -9,7 +9,8 @@ public enum CompanionWorkOrder {
     FARMING,
     PLANTING,
     COLLECT_ITEMS,
-    BUILD_PLATFORM;
+    BUILD_PLATFORM,
+    BUILD_WALL;
 
     public static CompanionWorkOrder fromId(String value) {
         if (value == null) return NONE;

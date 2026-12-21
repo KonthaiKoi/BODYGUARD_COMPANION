@@ -78,7 +78,8 @@ public final class CompanionWorkGoal extends Goal {
             return false;
         }
         // Item collection has its own navigation goal and status reporting.
-        if (order == CompanionWorkOrder.COLLECT_ITEMS || order == CompanionWorkOrder.BUILD_PLATFORM) return false;
+        if (order == CompanionWorkOrder.COLLECT_ITEMS || order == CompanionWorkOrder.BUILD_PLATFORM
+                || order == CompanionWorkOrder.BUILD_WALL) return false;
         if (!companion.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
             companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
             return false;

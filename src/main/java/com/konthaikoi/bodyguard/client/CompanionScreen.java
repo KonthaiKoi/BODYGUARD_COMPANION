@@ -190,6 +190,7 @@ public final class CompanionScreen extends Screen {
 
     private void buildBuilding(int left, int top) {
         addWorkButton(left + 12, top + 88, "build_platform");
+        addWorkButton(left + 170, top + 88, "build_wall");
     }
 
     private void buildWork(int left, int top) {
