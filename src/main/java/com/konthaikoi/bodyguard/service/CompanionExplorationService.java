@@ -214,7 +214,7 @@ public final class CompanionExplorationService {
                     Math.min(plan.totalChunks() - 1L, plan.totalChunks() - 1L - remaining));
         }
         int state = plan.paused() ? 2
-                : plan.active() ? 1
+                : plan.active() ? (plan.targetMode() ? 4 : 1)
                 : plan.progressChunks() >= plan.totalChunks() ? 3 : 0;
         companion.setExplorationState(progress, plan.totalChunks(), state);
     }
