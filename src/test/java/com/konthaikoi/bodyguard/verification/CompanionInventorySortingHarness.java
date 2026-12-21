@@ -42,6 +42,12 @@ public final class CompanionInventorySortingHarness {
         require(service, "CompanionInventorySorter.sortAndCompact(entity.getInventory())",
                 "sort only Companion storage, not player inventory or equipment");
         require(access, "case \"open_inventory\", \"sort_inventory\"", "owner and Manager action allow-list");
+        int memberStart = access.indexOf("if (role == CompanionRole.MEMBER)");
+        int memberEnd = access.indexOf("\n        return false;\n    }", memberStart);
+        if (memberStart < 0 || memberEnd < memberStart
+                || access.substring(memberStart, memberEnd).contains("sort_inventory")) {
+            throw new AssertionError("Member and Viewer roles must not sort or mutate Companion storage.");
+        }
         require(packet, "case \"sort_inventory\" -> success", "server packet dispatch");
         require(screen, "send(\"sort_inventory\", \"\")", "GUI invokes the server sort action");
         require(screen, "bodyguard_companion.gui.inventory.sort", "localized GUI control");
