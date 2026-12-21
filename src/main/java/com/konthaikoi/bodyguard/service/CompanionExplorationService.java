@@ -207,7 +207,7 @@ public final class CompanionExplorationService {
             return;
         }
         int progress = plan.progressChunks();
-        if (plan.targetMode()) {
+        if (plan.targetMode() && plan.active()) {
             long remaining = Math.abs((long) plan.targetChunkX() - companion.chunkPosition().x)
                     + Math.abs((long) plan.targetChunkZ() - companion.chunkPosition().z);
             progress = (int) Math.max(0L,
