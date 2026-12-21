@@ -60,6 +60,7 @@ public final class CorpseBlock extends BaseEntityBlock {
                     buffer.writeUUID(corpse.getCompanionId());
                     buffer.writeLong(corpse.getDeathGeneration());
                     buffer.writeBlockPos(pos);
+                    buffer.writeBoolean(false);
                 });
         return InteractionResult.CONSUME;
     }
