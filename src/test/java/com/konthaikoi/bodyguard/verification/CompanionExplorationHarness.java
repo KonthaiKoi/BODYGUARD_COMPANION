@@ -27,6 +27,10 @@ public final class CompanionExplorationHarness {
         require(saved, "MAX_SCAN_CHUNKS = 10_000", "10,000 chunk limit");
         require(saved, "tag.put(\"Plans\", list)", "exploration SavedData persistence");
         require(saved, "CursorX", "saved spiral cursor");
+        require(saved, "boolean targetMode", "persisted destination-travel mode");
+        require(saved, "beginTargetPlan(", "persistent search destination plans");
+        require(saved, "TargetBlockX", "saved destination coordinates");
+        require(saved, "completeTarget(UUID companionId)", "durable target-arrival state");
         require(spiral, "public static Cursor next(Cursor cursor)", "deterministic spiral");
         require(service, "TicketType.create(\"bodyguard_companion_explore\", Comparator.<UUID>naturalOrder())",
                 "removable region-ticket type");
@@ -43,6 +47,12 @@ public final class CompanionExplorationHarness {
                 "scan only the route chunk after it has loaded");
         require(goal, "CHUNK_LOAD_TIMEOUT_TICKS = 240", "skip chunks that do not load");
         require(goal, "MAX_TICKS_PER_CHUNK = 400", "bound attempts to walk each chunk");
+        require(goal, "nextChunkToward(", "walk long-distance targets one adjacent chunk at a time");
+        require(goal, "findTargetWaypoint(", "safe final waypoint near search coordinates");
+        require(goal, "CompanionExplorationService.completeTarget(companion)",
+                "complete destination route after physically reaching its waypoint");
+        require(goal, "CompanionExplorationService.failTarget(companion)",
+                "release route cleanly when destination cannot be reached");
         forbid(goal, "teleportTo(", "exploration never teleports");
         forbid(service, "getChunkSource().getChunk(", "exploration never force-loads route chunks");
         require(entity, "new CompanionExploreGoal(this)", "exploration AI goal registration");
@@ -83,12 +93,16 @@ public final class CompanionExplorationHarness {
         require(packet, "case \"explore_resume\"", "resume route action");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
         require(th, "bodyguard_companion.gui.tab.explore", "Thai exploration label");
+        require(en, "Bodyguard is walking to the search result", "English destination travel feedback");
+        require(th, "บอดี้การ์ดกำลังเดินทางไปยังจุดที่ค้นพบ", "Thai destination travel feedback");
         require(packet, "CompanionSearchService.findBiome(player, companion, packet.value)",
                 "biome lookup is centered on the bodyguard");
         require(packet, "CompanionSearchService.findStructure(player, companion, packet.value)",
                 "structure lookup is centered on the bodyguard");
         require(search, "companion.blockPosition()",
                 "search around the bodyguard's current chunk instead of the owner");
+        require(search, "CompanionExplorationService.startTarget(owner, companion, target)",
+                "GUI biome and structure results start a bodyguard travel route");
         require(search, "resolveStructureId(ServerLevel level, String input)",
                 "structure tags from live registry");
         System.out.println("CompanionExplorationHarness: saved progress, bounded tickets and unified search gates passed.");
