@@ -82,7 +82,12 @@ public final class CompanionAccessControlHarness {
         require(equipment, "stack.getItem() instanceof AxeItem", "axe utility-tool equipment");
         require(equipment, "stack.getItem() instanceof PickaxeItem", "pickaxe utility-tool equipment");
         require(equipment, "stack.getItem() instanceof HoeItem", "hoe utility-tool equipment");
-        forbid(equipment, "SwordItem", "sword equipment is rejected consistently across GUI and right-click paths");
+        require(equipment, "Attributes.ATTACK_DAMAGE", "standard melee attributes support compatible modded items");
+        require(equipment, "isOffHandEquipable", "block-use shields and compatible offhand gear");
+        require(menu, "CompanionEquipmentHandler.isMainHandEquipable(stack)",
+                "GUI allows supported melee and utility equipment");
+        require(menu, "CompanionEquipmentHandler.isOffHandEquipable(stack)",
+                "GUI allows supported offhand equipment");
 
         require(menu, "CompanionLifecycleService.canAccessInventory(serverPlayer, companion)",
                 "inventory menu remains valid only for authorized members");
