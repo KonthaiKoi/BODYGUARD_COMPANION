@@ -586,23 +586,15 @@ public final class CompanionLifecycleService {
     /** Recovery path for a durable corpse whose world interaction handle is not currently usable. */
     public static boolean canOpenCorpseFallback(ServerPlayer player, UUID corpseId,
                                                  UUID companionId, long generation) {
-        if (player == null || player.getServer() == null || !player.isAlive() || player.isSpectator()) return false;
+        if (player == null || player.getServer() == null
+                || !player.isAlive() || player.isSpectator()) return false;
         CompanionProfile profile = findCorpseOwnerProfile(player, corpseId);
         if (profile == null || !profile.getCompanionId().equals(companionId)) return false;
         CompoundTag record = profile.getCorpseRecord(corpseId);
-        if (!isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation)) return false;
-        ResourceLocation dimensionId = ResourceLocation.tryParse(record.getString("Dimension"));
-        if (dimensionId == null) return true;
-        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, dimensionId);
-        ServerLevel deathLevel = player.getServer().getLevel(key);
-        if (deathLevel == null) return true;
-        int[] packed = record.getIntArray("HandlePosition");
-        if (packed.length != 3) return true;
-        BlockPos handlePos = new BlockPos(packed[0], packed[1], packed[2]);
-        if (!deathLevel.hasChunkAt(handlePos)) return true;
-        BlockEntity blockEntity = deathLevel.getBlockEntity(handlePos);
-        return !(blockEntity instanceof CorpseBlockEntity corpse
-                && corpse.matches(corpseId, companionId, generation));
+        // This command is an owner-only recovery path for claim-protected or
+        // otherwise inaccessible corpses. Record identity and owner are still
+        // checked, and the same journal transaction guards both access paths.
+        return isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation);
     }
 
     public static List<String> getRecoverableCorpseFallbacks(ServerPlayer player) {
