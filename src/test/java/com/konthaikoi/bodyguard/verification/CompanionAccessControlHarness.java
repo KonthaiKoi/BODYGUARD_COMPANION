@@ -83,6 +83,10 @@ public final class CompanionAccessControlHarness {
         require(equipment, "stack.getItem() instanceof PickaxeItem", "pickaxe utility-tool equipment");
         require(equipment, "stack.getItem() instanceof HoeItem", "hoe utility-tool equipment");
         require(equipment, "Attributes.ATTACK_DAMAGE", "standard melee attributes support compatible modded items");
+        require(equipment, "BodyguardItemTags.MAIN_HAND_EQUIPMENT",
+                "datapack can allowlist unusual modded main-hand items");
+        require(equipment, "BodyguardItemTags.OFF_HAND_EQUIPMENT",
+                "datapack can allowlist unusual modded offhand items");
         require(equipment, "isOffHandEquipable", "block-use shields and compatible offhand gear");
         require(menu, "CompanionEquipmentHandler.isMainHandEquipable(stack)",
                 "GUI allows supported melee and utility equipment");
