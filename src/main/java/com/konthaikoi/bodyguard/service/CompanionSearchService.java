@@ -147,6 +147,11 @@ public final class CompanionSearchService {
             return false;
         }
 
+        if (!normalizeSearchName(id.getPath()).equals(normalizeSearchName(input))) {
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.search.structure.matched", input, id.getPath()));
+        }
+
         ServerLevel level = owner.serverLevel();
         TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, id);
         BlockPos pos = level.findNearestMapStructure(
