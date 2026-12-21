@@ -61,6 +61,7 @@ public final class CompanionWorkStatusHarness {
         require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
         require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
+        require(service, "candidate.clearQueuedWorkOrders();\n        candidate.setWorkOrder(order);", "direct GUI work assignment replaces stale queued plan");
         require(service, "queueWorkOrderForCompanion", "server-authoritative queue insertion");
         require(service, "advanceWorkOrderForCompanion", "server-authoritative queue advancement");
         require(workGoal, "CompanionLifecycleService.advanceWorkOrderForCompanion(companion)",

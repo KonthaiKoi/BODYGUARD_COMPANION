@@ -943,8 +943,10 @@ public final class CompanionLifecycleService {
         CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
         if (previous == null) return false;
         CompanionProfile candidate = previous.copy();
+        // Direct selection replaces the active plan and any stale queued steps.
+        // Queue mode is handled separately by queueWorkOrderForCompanion().
+        candidate.clearQueuedWorkOrders();
         candidate.setWorkOrder(order);
-        if (order == CompanionWorkOrder.NONE) candidate.clearQueuedWorkOrders();
         candidate.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
         CompanionJournal journal = JOURNALS.get(player.getServer());
         if (journal == null || journal.isReadOnly()) return false;
