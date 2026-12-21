@@ -591,7 +591,7 @@ public final class CompanionScreen extends Screen {
         if (index < 0 || index >= filteredSearchEntries.size()) return;
         SearchEntry entry = filteredSearchEntries.get(index);
         switch (searchCategory) {
-            case ITEMS -> send("collect_item", entry.id());
+            case ITEMS -> send("search_item", entry.id());
             case BIOMES -> send("find_biome", entry.id());
             case PLACES -> send("find_structure", entry.id());
         }
