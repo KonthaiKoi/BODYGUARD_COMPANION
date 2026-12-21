@@ -42,6 +42,7 @@ public final class CompanionWorkStatusHarness {
         forbid(buildGoal, "removeBlock(", "construction never removes blocks");
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
         require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to builder");
+        require(workGoal, "|| order == CompanionWorkOrder.BUILD_PLATFORM) return false;", "active work goal stops when construction is selected");
         require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
         require(screen, 'addWorkButton(left + 12, top + 88, "build_platform")', "platform task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
