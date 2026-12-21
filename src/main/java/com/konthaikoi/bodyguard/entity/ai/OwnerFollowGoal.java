@@ -105,12 +105,20 @@ public final class OwnerFollowGoal extends Goal {
             return false;
         }
 
-        double progressSqr = companion.distanceToSqr(progressX, progressY, progressZ);
-        if (progressSqr > 0.04D) {
-            resetProgressTracking();
-            return false;
-        }
-        noProgressTicks++;
+        double movementX = companion.getX() - progressX;
+        double movementY = companion.getY() - progressY;
+        double movementZ = companion.getZ() - progressZ;
+        double ownerX = owner.getX() - progressX;
+        double ownerY = owner.getY() - progressY;
+        double ownerZ = owner.getZ() - progressZ;
+        double ownerDistance = Math.sqrt(ownerX * ownerX + ownerY * ownerY + ownerZ * ownerZ);
+        double movementTowardOwner = ownerDistance < 1.0E-6D ? 0.0D
+                : (movementX * ownerX + movementY * ownerY + movementZ * ownerZ) / ownerDistance;
+        progressX = companion.getX();
+        progressY = companion.getY();
+        progressZ = companion.getZ();
+        if (movementTowardOwner > 0.02D) noProgressTicks = 0;
+        else noProgressTicks++;
         if (noProgressTicks < 60 || stuckRecallCooldown > 0
                 || distanceSqr <= STUCK_RECALL_DISTANCE_SQR) return false;
 
