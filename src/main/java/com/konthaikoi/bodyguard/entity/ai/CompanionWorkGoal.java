@@ -708,7 +708,8 @@ public final class CompanionWorkGoal extends Goal {
     private void collectDropsIn(AABB area) {
         boolean overflowed = false;
         for (ItemEntity itemEntity : companion.level().getEntitiesOfClass(ItemEntity.class, area)) {
-            if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()) continue;
+            if (!itemEntity.isAlive() || itemEntity.getItem().isEmpty()
+                    || !companion.acceptsPickupItem(itemEntity.getItem())) continue;
             ItemStack remaining = companion.getInventory().addItem(itemEntity.getItem().copy());
             if (remaining.isEmpty()) {
                 itemEntity.discard();
