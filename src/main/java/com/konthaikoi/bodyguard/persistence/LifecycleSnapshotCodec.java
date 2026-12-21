@@ -36,7 +36,7 @@ public final class LifecycleSnapshotCodec {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
                     || !CompanionProfile.isValidDisplayName(displayName)
-                    || followDistance < 3 || followDistance > 12 || workRadius < 4 || workRadius > 16 || workOrder == null
+                    || followDistance < 3 || followDistance > 128 || workRadius < 4 || workRadius > 16 || workOrder == null
                     || pickupItemId == null || pickupItemId.length() > 256
                     || pickupItemId.chars().anyMatch(Character::isISOControl) || foodPolicy == null
                     || authorizedMembers == null || authorizedMembers.size() > CompanionProfile.MAX_AUTHORIZED_MEMBERS
