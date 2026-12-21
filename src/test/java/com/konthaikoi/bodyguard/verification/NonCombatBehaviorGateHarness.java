@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Source-level regression guard for the shared defensive combat policy. */
+/** Source-level regression guard for defensive combat and neutral-mob safety. */
 public final class NonCombatBehaviorGateHarness {
     private static final Path SOURCE_ROOT = Path.of("src", "main", "java");
     private static final String ROOT = "com/konthaikoi/bodyguard/";
@@ -27,7 +27,9 @@ public final class NonCombatBehaviorGateHarness {
         require(target, "CombatTargetPolicy.evaluateDefensiveTarget", "target acquisition uses central policy");
         require(melee, "CombatTargetPolicy.evaluateDefensiveTarget", "melee continuation uses central policy");
         require(policy, "currentTarget == owner || currentTarget == companion",
-                "only existing attacks on owner or Companion");
+                "already-hostile neutral mobs can be defended against");
+        require(policy, "candidate instanceof Enemy", "hostile mobs are proactively intercepted");
+        require(policy, "DEFENSIVE_ACQUISITION_RADIUS = 24.0D", "hostile acquisition is bounded");
         require(policy, "candidate instanceof Mob hostile", "only Mob targets are considered");
         require(policy, "hostile.isAlliedTo(companion)", "allied mobs are excluded");
         require(policy, "companion.getMode() == CompanionMode.PASSIVE", "PASSIVE mode combat shutdown");
@@ -41,7 +43,7 @@ public final class NonCombatBehaviorGateHarness {
         require(lifecycle, "event.setNewTarget(defender)", "approved defender becomes the mob target");
         forbid(policy, "Player.class", "player targeting");
         forbid(policy, "setTarget(", "rewriting unrelated creature targets");
-        System.out.println("NonCombatBehaviorGateHarness: shared target policy excludes passive, allied, unrelated and player targets.");
+        System.out.println("NonCombatBehaviorGateHarness: shared target policy protects owners while excluding passive, allied, unrelated and player targets.");
     }
 
     private static String read(String relative) throws IOException {
