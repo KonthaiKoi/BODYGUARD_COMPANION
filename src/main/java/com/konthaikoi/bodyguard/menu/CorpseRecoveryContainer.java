@@ -3,14 +3,13 @@ package com.konthaikoi.bodyguard.menu;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import java.util.UUID;
 
-/** Server-backed view of the journaled corpse inventory. The container never owns a second persistent copy. */
+/** Server-backed view of one durable CorpseRecord's item payload. */
 public final class CorpseRecoveryContainer extends SimpleContainer {
     public static final int SIZE = 36;
     private static final int MAIN_HAND = 27;
@@ -21,28 +20,34 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
     private static final int FEET = 32;
 
     private final ServerPlayer owner;
+    private final UUID corpseId;
     private final UUID companionId;
     private final long generation;
+    private final BlockPos handlePos;
     private boolean loading = true;
     private boolean writeFailed;
-    private CompoundTag sourceLoadout = new CompoundTag();
+    private CompoundTag sourceItems = new CompoundTag();
 
-    public CorpseRecoveryContainer(ServerPlayer owner, UUID companionId, long generation) {
+    public CorpseRecoveryContainer(ServerPlayer owner, UUID corpseId, UUID companionId,
+                                   long generation, BlockPos handlePos) {
         super(SIZE);
         this.owner = owner;
+        this.corpseId = corpseId;
         this.companionId = companionId;
         this.generation = generation;
-        this.sourceLoadout = CompanionLifecycleService.getCorpseLoadout(owner, companionId, generation);
+        this.handlePos = handlePos;
+        this.sourceItems = CompanionLifecycleService.getCorpseItems(
+                owner, corpseId, companionId, generation);
         loadFromRecord();
         loading = false;
     }
 
     private void loadFromRecord() {
-        ListTag items = sourceLoadout.getList("CompanionInventory", 10);
+        ListTag items = sourceItems.getList("CompanionInventory", 10);
         for (int i = 0; i < items.size(); i++) {
             CompoundTag itemTag = items.getCompound(i);
             int slot = itemTag.getByte("Slot") & 255;
-            if (slot >= 0 && slot < 27) setItem(slot, ItemStack.of(itemTag));
+            if (slot < 27) setItem(slot, ItemStack.of(itemTag));
         }
         loadEquipment("Equipment_MAINHAND", MAIN_HAND);
         loadEquipment("Equipment_OFFHAND", OFF_HAND);
@@ -53,11 +58,11 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
     }
 
     private void loadEquipment(String key, int slot) {
-        if (sourceLoadout.contains(key, 10)) setItem(slot, ItemStack.of(sourceLoadout.getCompound(key)));
+        if (sourceItems.contains(key, 10)) setItem(slot, ItemStack.of(sourceItems.getCompound(key)));
     }
 
-    private CompoundTag toLoadout() {
-        CompoundTag result = sourceLoadout.copy();
+    private CompoundTag toItems() {
+        CompoundTag result = sourceItems.copy();
         ListTag stored = new ListTag();
         for (int slot = 0; slot < 27; slot++) {
             ItemStack stack = getItem(slot);
@@ -87,8 +92,8 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
     public void setChanged() {
         super.setChanged();
         if (loading || writeFailed || owner == null) return;
-        if (!CompanionLifecycleService.commitCorpseLoadout(
-                owner, companionId, generation, toLoadout())) {
+        if (!CompanionLifecycleService.commitCorpseItems(
+                owner, corpseId, companionId, generation, handlePos, toItems())) {
             writeFailed = true;
             owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.corpse.save_failed"), true);
