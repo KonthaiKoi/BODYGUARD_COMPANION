@@ -122,6 +122,15 @@ public final class CompanionExplorationHarness {
                 "GUI biome and structure results start a bodyguard travel route");
         require(search, "resolveStructureId(ServerLevel level, String input)",
                 "structure tags from live registry");
+        require(search, "STRUCTURE_SEARCH_RADIUS_CHUNKS = 16",
+                "conservative structure search radius to protect server tick time");
+        require(search, "STRUCTURE_SEARCH_COOLDOWN_NANOS",
+                "structure search cooldown against repeated GUI requests");
+        require(search, "allowStructureSearch(owner)",
+                "throttled structure search entry point");
+        require(search, "bodyguard_companion.search.structure.cooldown",
+                "localized feedback when structure search is throttled");
+
         System.out.println("CompanionExplorationHarness: saved progress, bounded tickets and unified search gates passed.");
     }
 
