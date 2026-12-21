@@ -862,7 +862,7 @@ public final class CompanionLifecycleService {
         if (role == null || action == null) return false;
         if (role == CompanionRole.OWNER) {
             return switch (action) {
-                case "open_inventory", "sort_inventory", "mode", "stop", "work", "unequip", "rename", "rename_reset",
+                case "open_inventory", "sort_inventory", "mode", "stop", "work", "queue_work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "find_biome", "find_structure", "collect_item",
                         "skin_player", "follow_player", "food_policy", "follow_distance", "work_radius",
                         "transfer_owner", "invite_member", "member_role", "revoke_member", "talk" -> true;
@@ -871,7 +871,7 @@ public final class CompanionLifecycleService {
         }
         if (role == CompanionRole.MANAGER) {
             return switch (action) {
-                case "open_inventory", "sort_inventory", "mode", "stop", "work", "unequip", "rename", "rename_reset",
+                case "open_inventory", "sort_inventory", "mode", "stop", "work", "queue_work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "collect_item", "skin_player", "follow_player",
                         "food_policy", "follow_distance", "work_radius", "talk" -> true;
                 default -> false;
@@ -921,7 +921,10 @@ public final class CompanionLifecycleService {
         }
         CompanionProfile candidate = previous.copy();
         candidate.setMode(mode);
-        if (mode != CompanionMode.STAY_GUARD) candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        if (mode != CompanionMode.STAY_GUARD) {
+            candidate.setWorkOrder(CompanionWorkOrder.NONE);
+            candidate.clearQueuedWorkOrders();
+        }
         CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
         CompanionJournal journal = JOURNALS.get(player.getServer());
         if (journal == null || journal.isReadOnly()) return false;
@@ -935,6 +938,7 @@ public final class CompanionLifecycleService {
         if (previous == null) return false;
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(order);
+        if (order == CompanionWorkOrder.NONE) candidate.clearQueuedWorkOrders();
         candidate.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
         CompanionJournal journal = JOURNALS.get(player.getServer());
         if (journal == null || journal.isReadOnly()) return false;
@@ -955,9 +959,51 @@ public final class CompanionLifecycleService {
         if (journal == null || journal.isReadOnly()) return false;
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.clearQueuedWorkOrders();
         candidate.setMode(CompanionMode.STAY_GUARD);
         return commitProfileMutation(player.getServer(),
                 CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    /** Adds a validated work order to the bounded persistent queue. */
+    public static boolean queueWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity,
+                                                       CompanionWorkOrder order) {
+        if (player == null || player.getServer() == null || order == null
+                || order == CompanionWorkOrder.NONE) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionProfile candidate = previous.copy();
+        if (candidate.getWorkOrder() == CompanionWorkOrder.NONE) {
+            candidate.setWorkOrder(order);
+            candidate.setMode(CompanionMode.STAY_GUARD);
+        } else if (!candidate.enqueueWorkOrder(order)) {
+            return false;
+        }
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    /** Advances to the next queued order for the exact active entity generation. */
+    public static boolean advanceWorkOrderForCompanion(BodyguardEntity entity) {
+        if (entity == null || entity.level().isClientSide || entity.getCompanionId() == null) return false;
+        MinecraftServer server = entity.level().getServer();
+        if (server == null) return false;
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = data.getProfile(entity.getCompanionId());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(previous.getActiveEntityId())
+                || entity.getEntityGeneration() != previous.getEntityGeneration()
+                || previous.getQueuedWorkOrders().isEmpty()) return false;
+        CompanionProfile candidate = previous.copy();
+        CompanionWorkOrder next = candidate.pollQueuedWorkOrder();
+        if (next == null) return false;
+        candidate.setWorkOrder(next);
+        candidate.setMode(CompanionMode.STAY_GUARD);
+        return commitProfileMutation(server, data, journal, candidate);
     }
 
     /**
@@ -992,8 +1038,9 @@ public final class CompanionLifecycleService {
                 || (previous.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM
                 && previous.getWorkOrder() != CompanionWorkOrder.BUILD_WALL)) return false;
         CompanionProfile candidate = previous.copy();
-        candidate.setWorkOrder(CompanionWorkOrder.NONE);
-        candidate.setMode(CompanionMode.FOLLOW_OWNER);
+        CompanionWorkOrder next = candidate.pollQueuedWorkOrder();
+        candidate.setWorkOrder(next == null ? CompanionWorkOrder.NONE : next);
+        candidate.setMode(next == null ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
         return commitProfileMutation(server, data, journal, candidate);
     }
 
