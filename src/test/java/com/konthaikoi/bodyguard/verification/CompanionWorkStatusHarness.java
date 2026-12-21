@@ -170,6 +170,11 @@ public final class CompanionWorkStatusHarness {
         require(screen, "bodyguard_companion.gui.stop", "persistent global GUI stop control");
         require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");
         require(workGoal, "MAX_PATH_CANDIDATES = 24", "bounded navigation path checks per work scan");
+        require(workGoal, "FAILED_TARGET_RETRY_TICKS = 600L", "retry blocked work targets after a temporary cooldown");
+        require(workGoal, "private void pruneExpiredFailedTargets()", "expire temporary work-target failures");
+        require(workGoal, "failedTargets.entrySet().removeIf(entry -> now - entry.getValue() >= FAILED_TARGET_RETRY_TICKS)", "prune stale unreachable target entries");
+        require(workGoal, "failedTargets.put(target.immutable(), companion.level().getGameTime())", "timestamp failed block targets");
+        require(workGoal, "lastFailedTreeRootAt = companion.level().getGameTime()", "timestamp failed tree targets for retry");
         require(workGoal, "candidates.sort(Comparator.comparingDouble", "nearest work targets prioritized before pathfinding");
         require(workGoal, "if (!planting && pathChecks++ >= MAX_PATH_CANDIDATES) break;",
                 "expensive pathfinding limited to a bounded candidate shortlist");
