@@ -87,6 +87,7 @@ public final class CompanionAccessControlHarness {
         require(menu, "CompanionLifecycleService.canAccessInventory(serverPlayer, companion)",
                 "inventory menu remains valid only for authorized members");
         require(entity, "getAuthorizedMembers()", "synced member list for owner GUI");
+        require(screen, "inventory.active = isOwner()", "only Owner and Managers see mutable inventory access");
         require(screen, "private void buildAccess(int left, int top)", "owner access management tab");
         require(screen, "send(\"invite_member\"", "GUI invite creation");
         require(screen, "send(\"member_role\"", "GUI role update");
