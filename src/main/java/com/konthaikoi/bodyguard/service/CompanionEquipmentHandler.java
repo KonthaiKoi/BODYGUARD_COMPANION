@@ -10,6 +10,7 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.UseAnim;
 import net.minecraftforge.common.ToolActions;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -31,7 +32,8 @@ public final class CompanionEquipmentHandler {
                 || player.distanceToSqr(companion) > 64.0D) return;
 
         EquipmentSlot slot = held.getItem() instanceof ArmorItem armor
-                ? armor.getEquipmentSlot() : EquipmentSlot.MAINHAND;
+                ? armor.getEquipmentSlot()
+                : isOffHandEquipable(held) ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
         ItemStack replacement = held.copy();
         replacement.setCount(1);
         ItemStack previous = companion.getItemBySlot(slot);
@@ -52,12 +54,15 @@ public final class CompanionEquipmentHandler {
      * dependency on those mods.
      */
     public static boolean isEquipable(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (stack.getItem() instanceof ArmorItem
-                || stack.getItem() instanceof AxeItem
-                || stack.getItem() instanceof PickaxeItem
-                || stack.getItem() instanceof HoeItem) return true;
-        return stack.canPerformAction(ToolActions.AXE_DIG)
+        return !stack.isEmpty() && (stack.getItem() instanceof ArmorItem
+                || isMainHandEquipable(stack) || isOffHandEquipable(stack));
+    }
+
+    public static boolean isMainHandEquipable(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || stack.getItem() instanceof ArmorItem) return false;
+        return stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
+                || stack.getItem() instanceof HoeItem
+                || stack.canPerformAction(ToolActions.AXE_DIG)
                 || stack.canPerformAction(ToolActions.PICKAXE_DIG)
                 || stack.canPerformAction(ToolActions.SHOVEL_DIG)
                 || stack.canPerformAction(ToolActions.HOE_DIG)
@@ -66,5 +71,9 @@ public final class CompanionEquipmentHandler {
                 // without extending SwordItem; equip by the shared attribute API.
                 || stack.getAttributeModifiers(EquipmentSlot.MAINHAND)
                         .containsKey(Attributes.ATTACK_DAMAGE);
+    }
+
+    public static boolean isOffHandEquipable(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getUseAnimation() == UseAnim.BLOCK;
     }
 }
