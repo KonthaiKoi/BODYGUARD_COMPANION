@@ -252,5 +252,6 @@
   "bodyguard_companion.explore.paused": "Exploration paused.",
   "bodyguard_companion.explore.resumed": "Exploration resumed.",
   "bodyguard_companion.explore.stopped": "Exploration stopped. Progress was saved.",
-  "bodyguard_companion.explore.completed": "Exploration complete: %s chunks visited, %s skipped."
+  "bodyguard_companion.explore.completed": "Exploration complete: %s chunks visited, %s skipped.",
+  "bodyguard_companion.gui.explore.status.travelling": "Walking to search destination"
 }
