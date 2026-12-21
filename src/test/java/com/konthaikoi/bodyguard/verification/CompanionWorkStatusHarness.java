@@ -75,6 +75,11 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "plantingStateForSeed(seed, pos)", "planting state resolution for vanilla and modded seeds");
         require(workGoal, "BlockTags.CROPS", "vanilla crop block tag for compatible modded crops");
         require(workGoal, "hasReachedMatureCropAge(state)", "generic modded crop maturity detection");
+        require(workGoal, "state.is(Blocks.MELON)", "harvest melons from attached farm stems");
+        require(workGoal, "state.is(Blocks.PUMPKIN)", "harvest pumpkins from attached farm stems");
+        require(workGoal, "hasAttachedStemFacing(pos, Blocks.ATTACHED_MELON_STEM)", "verify melon fruit is connected to its attached stem");
+        require(workGoal, "hasAttachedStemFacing(pos, Blocks.ATTACHED_PUMPKIN_STEM)", "verify pumpkin fruit is connected to its attached stem");
+        require(workGoal, "stem.getValue(AttachedStemBlock.FACING) == direction.getOpposite()", "only harvest fruit in the direction indicated by its stem");
         require(workGoal, "private ItemStack seedForCrop(BlockState state, BlockPos pos)",
                 "matching modded seed selection for replanting harvested crops");
         require(workGoal, "ItemStack.isSameItemSameTags(stack, template)",

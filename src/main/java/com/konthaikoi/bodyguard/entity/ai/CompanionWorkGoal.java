@@ -23,6 +23,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -823,6 +824,8 @@ public final class CompanionWorkGoal extends Goal {
         // integer growth property is inspected instead of assuming a vanilla class.
         if (state.is(BlockTags.CROPS) && hasReachedMatureCropAge(state)) return true;
         if (state.is(Blocks.NETHER_WART)) return state.getValue(NetherWartBlock.AGE) >= 3;
+        if (state.is(Blocks.MELON)) return hasAttachedStemFacing(pos, Blocks.ATTACHED_MELON_STEM);
+        if (state.is(Blocks.PUMPKIN)) return hasAttachedStemFacing(pos, Blocks.ATTACHED_PUMPKIN_STEM);
 
         // Harvest upper segments of renewable plants while preserving the base.
         boolean stackedPlant = state.is(Blocks.SUGAR_CANE)
@@ -830,6 +833,20 @@ public final class CompanionWorkGoal extends Goal {
         return stackedPlant
                 && companion.level().getBlockState(pos.below()).is(state.getBlock())
                 && !companion.level().getBlockState(pos.above()).is(state.getBlock());
+    }
+
+    /**
+     * Only harvest a melon or pumpkin when its attached stem points directly
+     * at that fruit. This avoids treating decorative gourds as farm produce.
+     */
+    private boolean hasAttachedStemFacing(BlockPos fruitPos, Block expectedStem) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos stemPos = fruitPos.relative(direction);
+            BlockState stem = companion.level().getBlockState(stemPos);
+            if (stem.is(expectedStem)
+                    && stem.getValue(AttachedStemBlock.FACING) == direction.getOpposite()) return true;
+        }
+        return false;
     }
 
     private boolean hasReachedMatureCropAge(BlockState state) {
