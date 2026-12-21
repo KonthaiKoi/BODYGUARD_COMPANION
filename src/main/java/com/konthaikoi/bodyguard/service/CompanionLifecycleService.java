@@ -26,6 +26,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -38,6 +39,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 
@@ -1113,7 +1115,7 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setFollowDistanceForCompanion(ServerPlayer player, BodyguardEntity entity, int distance) {
-        if (player == null || player.getServer() == null || distance < 3 || distance > 32) return false;
+        if (player == null || player.getServer() == null || distance < 3 || distance > 128) return false;
         CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
         if (previous == null) return false;
         CompanionProfile candidate = previous.copy();
@@ -1405,13 +1407,78 @@ public final class CompanionLifecycleService {
      * Uses the same full-volume, loaded-chunk-only resolver for follow recovery.
      * A failed search restores the Companion's original position.
      */
+    /**
+     * Persists the last known position before a live Companion leaves its level.
+     * This lets a whistle resolve the correct entity chunk after it unloads.
+     */
+    public static void recordCompanionLocation(BodyguardEntity entity, ServerLevel level) {
+        if (entity == null || level == null || level.isClientSide || entity.getCompanionId() == null
+                || level.getServer() == null) return;
+        MinecraftServer server = level.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = data.getProfile(entity.getCompanionId());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(previous.getActiveEntityId())
+                || entity.getEntityGeneration() != previous.getEntityGeneration()
+                || !entity.getCompanionId().equals(previous.getCompanionId())) return;
+
+        String dimension = level.dimension().location().toString();
+        if (dimension.equals(previous.getDimension())
+                && Math.abs(previous.getLastX() - entity.getX()) < 0.01D
+                && Math.abs(previous.getLastY() - entity.getY()) < 0.01D
+                && Math.abs(previous.getLastZ() - entity.getZ()) < 0.01D) return;
+
+        CompanionProfile candidate = previous.copy();
+        candidate.setLastLocation(dimension, entity.getX(), entity.getY(), entity.getZ());
+        candidate.setLoadout(entity.saveLoadout());
+        UUID operationId = UUID.randomUUID();
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            data.putProfile(candidate);
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            data.putProfile(candidate);
+            writeSnapshotIfSafe(server, journal, data);
+        } catch (IOException failure) {
+            candidate.markError();
+            data.putProfile(candidate);
+            LOGGER.error("Could not durably record the Companion's last location; recovery was locked.", failure);
+        }
+    }
+
+    private static BodyguardEntity findActiveEntityForRecall(MinecraftServer server, CompanionProfile profile) {
+        if (server == null || profile == null || profile.getActiveEntityId() == null) return null;
+        BodyguardEntity loaded = findLoadedEntity(server, profile.getActiveEntityId());
+        if (loaded != null) return loaded;
+
+        ResourceLocation dimensionId = ResourceLocation.tryParse(profile.getDimension());
+        if (dimensionId == null) return null;
+        ServerLevel entityLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
+        if (entityLevel == null) return null;
+        BlockPos lastPosition = BlockPos.containing(profile.getLastX(), profile.getLastY(), profile.getLastZ());
+        if (!entityLevel.getWorldBorder().isWithinBounds(lastPosition)) return null;
+
+        // Load the last confirmed FULL chunk, then verify identity before returning.
+        entityLevel.getChunkSource().getChunk(
+                lastPosition.getX() >> 4, lastPosition.getZ() >> 4, ChunkStatus.FULL, true);
+        Entity entity = entityLevel.getEntity(profile.getActiveEntityId());
+        if (!(entity instanceof BodyguardEntity companion)
+                || !companion.isAlive()
+                || !profile.getCompanionId().equals(companion.getCompanionId())
+                || !profile.getOwnerId().equals(companion.getOwnerId())
+                || companion.getEntityGeneration() != profile.getEntityGeneration()) return null;
+        return companion;
+    }
+
     /** Recall an already active companion without creating a replacement generation. */
     public static boolean recallForOwner(ServerPlayer owner) {
         if (owner == null || owner.getServer() == null || !owner.isAlive() || owner.isSpectator()) return false;
         CompanionSavedData data = CompanionSavedData.get(owner.getServer().overworld());
         CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
         if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        BodyguardEntity companion = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (!owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) return false;
+        BodyguardEntity companion = findActiveEntityForRecall(owner.getServer(), profile);
         if (companion == null || !companion.isAlive() || !owner.getUUID().equals(companion.getOwnerId())) return false;
         return trySafeRecall(owner, companion);
     }
