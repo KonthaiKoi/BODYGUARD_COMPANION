@@ -1112,7 +1112,7 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setFollowDistanceForCompanion(ServerPlayer player, BodyguardEntity entity, int distance) {
-        if (player == null || player.getServer() == null || distance < 3 || distance > 12) return false;
+        if (player == null || player.getServer() == null || distance < 3 || distance > 32) return false;
         CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
         if (previous == null) return false;
         CompanionProfile candidate = previous.copy();
@@ -1338,6 +1338,17 @@ public final class CompanionLifecycleService {
      * Uses the same full-volume, loaded-chunk-only resolver for follow recovery.
      * A failed search restores the Companion's original position.
      */
+    /** Recall an already active companion without creating a replacement generation. */
+    public static boolean recallForOwner(ServerPlayer owner) {
+        if (owner == null || owner.getServer() == null || !owner.isAlive() || owner.isSpectator()) return false;
+        CompanionSavedData data = CompanionSavedData.get(owner.getServer().overworld());
+        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
+        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
+        BodyguardEntity companion = findLoadedEntity(owner.getServer(), profile.getActiveEntityId());
+        if (companion == null || !companion.isAlive() || !owner.getUUID().equals(companion.getOwnerId())) return false;
+        return trySafeRecall(owner, companion);
+    }
+
     public static boolean trySafeRecall(ServerPlayer destination, BodyguardEntity companion) {
         if (destination == null || companion == null || destination.getServer() == null
                 || !destination.isAlive() || destination.isSpectator()
