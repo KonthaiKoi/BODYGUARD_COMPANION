@@ -953,7 +953,9 @@ public final class CompanionLifecycleService {
             return false;
         }
         if (getAuthorizedManagerProfile(player, entity) == null) return false;
-        CompanionInventorySorter.sortAndCompact(entity.getInventory());
+        int freedSlots = CompanionInventorySorter.sortAndCompact(entity.getInventory());
+        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.inventory.sorted", freedSlots));
         return true;
     }
 
