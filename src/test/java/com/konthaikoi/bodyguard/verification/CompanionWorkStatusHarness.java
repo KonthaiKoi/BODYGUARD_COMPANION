@@ -44,7 +44,7 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to builder");
         require(workGoal, "|| order == CompanionWorkOrder.BUILD_PLATFORM) return false;", "active work goal stops when construction is selected");
         require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
-        require(screen, 'addWorkButton(left + 12, top + 88, "build_platform")', "platform task GUI action");
+        require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
