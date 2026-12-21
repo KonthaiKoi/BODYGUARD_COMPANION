@@ -491,7 +491,7 @@ public final class CompanionLifecycleService {
     }
 
     public static boolean setFollowDistanceForOwner(ServerPlayer owner, int distance) {
-        if (owner == null || owner.getServer() == null || distance < 3 || distance > 12) return false;
+        if (owner == null || owner.getServer() == null || distance < 3 || distance > 128) return false;
         MinecraftServer server = owner.getServer();
         CompanionJournal journal = JOURNALS.get(server);
         if (journal == null || journal.isReadOnly()) return false;
