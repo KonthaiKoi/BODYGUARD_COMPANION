@@ -227,7 +227,7 @@ public final class CompanionScreen extends Screen {
         Button inventory = Button.builder(Component.translatable("bodyguard_companion.gui.inventory.open"),
                 button -> send("open_inventory", ""))
                 .bounds(left + 12, top + 164, 308, 20).build();
-        inventory.active = canUseEveryday();
+        inventory.active = isOwner();
         addRenderableWidget(inventory);
 
         Button sort = Button.builder(Component.translatable("bodyguard_companion.gui.inventory.sort"),
