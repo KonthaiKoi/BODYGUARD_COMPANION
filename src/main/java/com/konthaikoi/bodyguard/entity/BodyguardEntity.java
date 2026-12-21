@@ -224,7 +224,7 @@ public class BodyguardEntity extends PathfinderMob {
     public long getEntityGeneration() { return entityGeneration; }
     public int getFollowDistance() { return this.entityData.get(DATA_FOLLOW_DISTANCE); }
     public void setFollowDistance(int distance) {
-        this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(32, distance)));
+        this.entityData.set(DATA_FOLLOW_DISTANCE, Math.max(3, Math.min(128, distance)));
     }
     public int getWorkRadius() { return this.entityData.get(DATA_WORK_RADIUS); }
     public int getQueuedWorkCount() { return this.entityData.get(DATA_QUEUED_WORK_COUNT); }
