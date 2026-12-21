@@ -268,5 +268,8 @@
   "bodyguard_companion.corpse.no_access": "มีเพียงเจ้าของเท่านั้นที่กู้คืนไอเทมจากร่างนี้ได้",
   "bodyguard_companion.corpse.save_failed": "ระบบกู้คืนใช้งานชั่วคราวไม่ได้ ไอเทมที่ยังไม่ได้รับจะยังคงอยู่ในร่าง",
   "bodyguard_companion.corpse.inventory_full": "กระเป๋าของคุณไม่มีพื้นที่ว่างสำหรับไอเทมเหล่านี้",
-  "bodyguard_companion.corpse.claim_pending": "ช่องนี้กำลังตรวจสอบรายการกู้คืน โปรดลองอีกครั้งหลังเข้าเซิร์ฟเวอร์ใหม่"
+  "bodyguard_companion.corpse.claim_pending": "ช่องนี้กำลังตรวจสอบรายการกู้คืน โปรดลองอีกครั้งหลังเข้าเซิร์ฟเวอร์ใหม่",
+  "bodyguard_companion.corpse.fallback.none": "ไม่มีระเบียนร่างที่ต้องกู้คืนผ่านหน้าสำรอง",
+  "bodyguard_companion.corpse.fallback.header": "ระเบียนร่างต่อไปนี้สามารถกู้คืนผ่านหน้าสำรองได้:",
+  "bodyguard_companion.corpse.fallback.failed": "ไม่พบระเบียนร่างนี้ หรือคุณไม่ใช่เจ้าของ"
 }
