@@ -88,7 +88,6 @@ public final class CompanionWorkStatusHarness {
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
         String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
         String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
-        String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
         String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
         require(entity, "foodUseCooldown", "self-care cooldown");
