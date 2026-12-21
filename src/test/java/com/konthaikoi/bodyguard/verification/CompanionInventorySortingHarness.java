@@ -41,9 +41,9 @@ public final class CompanionInventorySortingHarness {
                 "require OWNER or MANAGER");
         require(service, "CompanionInventorySorter.sortAndCompact(entity.getInventory())",
                 "sort only Companion storage, not player inventory or equipment");
-        int ownerSort = access.indexOf("case \\"open_inventory\\", \\"sort_inventory\\"");
+        int ownerSort = access.indexOf("case \"open_inventory\", \"sort_inventory\"");
         int managerStart = access.indexOf("if (role == CompanionRole.MANAGER)");
-        int managerSort = access.indexOf("case \\"open_inventory\\", \\"sort_inventory\\"", managerStart);
+        int managerSort = access.indexOf("case \"open_inventory\", \"sort_inventory\"", managerStart);
         if (ownerSort < 0 || managerStart < 0 || managerSort < managerStart) {
             throw new AssertionError("Both Owner and Manager roles must be allowed to sort Companion storage.");
         }
