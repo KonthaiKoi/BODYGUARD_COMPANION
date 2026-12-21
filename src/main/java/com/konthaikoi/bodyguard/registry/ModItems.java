@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.registry;
 
 import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.item.HiringContractItem;
+import com.konthaikoi.bodyguard.item.RecallWhistleItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -19,6 +20,8 @@ public final class ModItems {
             () -> new HiringContractItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> BODYGUARD_REMAINS = ITEMS.register("bodyguard_remains",
             () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> RECALL_WHISTLE = ITEMS.register("recall_whistle",
+            () -> new RecallWhistleItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BodyguardCompanion.MOD_ID);
@@ -29,6 +32,7 @@ public final class ModItems {
                     .displayItems((parameters, output) -> {
                         output.accept(HIRING_CONTRACT.get());
                         output.accept(BODYGUARD_REMAINS.get());
+                        output.accept(RECALL_WHISTLE.get());
                     })
                     .build());
 
