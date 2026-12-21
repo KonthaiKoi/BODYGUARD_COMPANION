@@ -117,6 +117,8 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "double radius = companion.getWorkRadius()", "pickup task respects configured work radius");
         require(pickupGoal, "Math.max(2.0D, radius / 3.0D)", "pickup vertical scan range scales with configured work radius");
         require(pickupGoal, "hasMatchingDropWithoutSpace()", "pickup storage diagnosis");
+        require(workGoal, "companion.acceptsPickupItem(itemEntity.getItem())",
+                "work-generated drops obey the same item filter as ordinary pickup");
         require(pickupGoal, "unreachableItems.put(target.getUUID(), companion.level().getGameTime())", "timestamp blocked item entities");
         require(pickupGoal, "UNREACHABLE_RETRY_TICKS = 600L", "retry blocked drops after a temporary cooldown");
         require(pickupGoal, "pruneExpiredUnreachableItems();", "prune pickup retry cache during scans");
