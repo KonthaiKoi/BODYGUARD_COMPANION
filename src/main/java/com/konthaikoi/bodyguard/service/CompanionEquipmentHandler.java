@@ -4,6 +4,7 @@ import com.konthaikoi.bodyguard.BodyguardCompanion;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
@@ -60,6 +61,10 @@ public final class CompanionEquipmentHandler {
                 || stack.canPerformAction(ToolActions.PICKAXE_DIG)
                 || stack.canPerformAction(ToolActions.SHOVEL_DIG)
                 || stack.canPerformAction(ToolActions.HOE_DIG)
-                || stack.canPerformAction(ToolActions.SHEARS_DIG);
+                || stack.canPerformAction(ToolActions.SHEARS_DIG)
+                // Vanilla and modded melee equipment can register attack damage
+                // without extending SwordItem; equip by the shared attribute API.
+                || stack.getAttributeModifiers(EquipmentSlot.MAINHAND)
+                        .containsKey(Attributes.ATTACK_DAMAGE);
     }
 }
