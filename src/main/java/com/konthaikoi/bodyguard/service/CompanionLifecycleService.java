@@ -1477,9 +1477,10 @@ public final class CompanionLifecycleService {
         CompanionSavedData data = CompanionSavedData.get(owner.getServer().overworld());
         CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
         if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        if (!owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) return false;
         BodyguardEntity companion = findActiveEntityForRecall(owner.getServer(), profile);
-        if (companion == null || !companion.isAlive() || !owner.getUUID().equals(companion.getOwnerId())) return false;
+        if (companion == null || !companion.isAlive()
+                || !owner.getUUID().equals(companion.getOwnerId())
+                || companion.level() != owner.serverLevel()) return false;
         return trySafeRecall(owner, companion);
     }
 
