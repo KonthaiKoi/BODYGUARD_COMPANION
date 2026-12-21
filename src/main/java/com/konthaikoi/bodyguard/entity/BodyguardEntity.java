@@ -330,12 +330,12 @@ public class BodyguardEntity extends PathfinderMob {
     public String getPickupItemId() { return this.entityData.get(DATA_PICKUP_ITEM_ID); }
     public int getExplorationProgress() { return this.entityData.get(DATA_EXPLORE_PROGRESS); }
     public int getExplorationTotal() { return this.entityData.get(DATA_EXPLORE_TOTAL); }
-    /** 0=idle, 1=active, 2=paused, 3=complete. */
+    /** 0=idle, 1=exploring, 2=paused, 3=complete, 4=travelling to a search target. */
     public int getExplorationState() { return this.entityData.get(DATA_EXPLORE_STATE); }
     public void setExplorationState(int progress, int total, int state) {
         this.entityData.set(DATA_EXPLORE_PROGRESS, Math.max(0, Math.min(10_000, progress)));
         this.entityData.set(DATA_EXPLORE_TOTAL, Math.max(0, Math.min(10_000, total)));
-        this.entityData.set(DATA_EXPLORE_STATE, Math.max(0, Math.min(3, state)));
+        this.entityData.set(DATA_EXPLORE_STATE, Math.max(0, Math.min(4, state)));
     }
 
     public void setPickupItemId(String itemId) {
