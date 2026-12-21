@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.service;
 
 import com.mojang.datafixers.util.Pair;
 import com.konthaikoi.bodyguard.network.CompanionNetwork;
+import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -76,8 +77,9 @@ public final class CompanionSearchService {
         return previous[right.length()];
     }
 
-    public static boolean findBiome(ServerPlayer owner, String rawId) {
-        ServerLevel level = owner.serverLevel();
+    public static boolean findBiome(ServerPlayer owner, BodyguardEntity companion, String rawId) {
+        if (owner == null || companion == null || !(companion.level() instanceof ServerLevel level)
+                || owner.serverLevel() != level) return false;
         var biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
         ResourceLocation id = resolveBiomeId(biomeRegistry.keySet(), rawId);
         if (id == null) {
@@ -94,7 +96,7 @@ public final class CompanionSearchService {
         ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, id);
 
         Pair<BlockPos, Holder<Biome>> result = level.findClosestBiome3d(
-                holder -> holder.is(biomeKey), owner.blockPosition(),
+                holder -> holder.is(biomeKey), companion.blockPosition(),
                 BIOME_SEARCH_RADIUS, BIOME_HORIZONTAL_STEP, BIOME_VERTICAL_STEP);
         if (result == null) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
@@ -147,9 +149,10 @@ public final class CompanionSearchService {
         return best;
     }
 
-    public static boolean findStructure(ServerPlayer owner, String rawTag) {
+    public static boolean findStructure(ServerPlayer owner, BodyguardEntity companion, String rawTag) {
+        if (owner == null || companion == null || !(companion.level() instanceof ServerLevel level)
+                || owner.serverLevel() != level) return false;
         String input = rawTag == null ? "" : rawTag.strip().replaceFirst("^#", "");
-        ServerLevel level = owner.serverLevel();
         ResourceLocation id = resolveStructureId(level, input);
         if (id == null) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
@@ -164,7 +167,7 @@ public final class CompanionSearchService {
 
         TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, id);
         BlockPos pos = level.findNearestMapStructure(
-                tag, owner.blockPosition(), STRUCTURE_SEARCH_RADIUS_CHUNKS, false);
+                tag, companion.blockPosition(), STRUCTURE_SEARCH_RADIUS_CHUNKS, false);
         if (pos == null) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
                     "bodyguard_companion.search.structure.not_found", id));
