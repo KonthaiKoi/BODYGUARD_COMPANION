@@ -9,6 +9,8 @@ import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.block.CorpseBlockEntity;
+import com.konthaikoi.bodyguard.registry.ModBlocks;
 import com.konthaikoi.bodyguard.persistence.CompanionJournal;
 import com.konthaikoi.bodyguard.persistence.CompanionSnapshotStore;
 import com.konthaikoi.bodyguard.persistence.CompanionStateSnapshotCodec;
@@ -24,6 +26,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.chunk.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
@@ -309,7 +314,220 @@ public final class CompanionLifecycleService {
      * Retires a killed Companion permanently. The owner must explicitly hire a
      * replacement; login and dimension changes cannot revive a DEAD profile.
      */
-    public static void recordCompanionDeath(BodyguardEntity entity, ServerLevel level) {
+    public static boolean recordCompanionDeath(BodyguardEntity entity, ServerLevel level) {
+        if (level.isClientSide || entity.getCompanionId() == null || level.getServer() == null) return false;
+        MinecraftServer server = level.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+
+        CompanionSavedData data = CompanionSavedData.get(level);
+        CompanionProfile previous = data.getProfile(entity.getCompanionId());
+        if (previous == null
+                || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(previous.getActiveEntityId())
+                || previous.getEntityGeneration() != entity.getEntityGeneration()) return false;
+
+        CompanionProfile candidate = previous.copy();
+        BlockPos deathPos = entity.blockPosition();
+        String deathDimension = level.dimension().location().toString();
+        candidate.setLastLocation(deathDimension, entity.getX(), entity.getY(), entity.getZ());
+
+        UUID corpseId = candidate.getCorpseId();
+        CompoundTag corpseRecord = new CompoundTag();
+        corpseRecord.putUUID("CorpseId", corpseId);
+        corpseRecord.putUUID("CompanionId", candidate.getCompanionId());
+        corpseRecord.putUUID("OwnerId", candidate.getOwnerId());
+        corpseRecord.putLong("DeathGeneration", candidate.getEntityGeneration());
+        corpseRecord.putString("Dimension", deathDimension);
+        corpseRecord.putIntArray("DeathPosition", new int[] {
+                deathPos.getX(), deathPos.getY(), deathPos.getZ()
+        });
+        BlockPos handlePos = findCorpseHandlePosition(level, deathPos);
+        corpseRecord.putIntArray("HandlePosition", new int[] {
+                (handlePos == null ? deathPos : handlePos).getX(),
+                (handlePos == null ? deathPos : handlePos).getY(),
+                (handlePos == null ? deathPos : handlePos).getZ()
+        });
+        corpseRecord.putBoolean("HandlePending", handlePos == null);
+        corpseRecord.putString("State", "AVAILABLE");
+        corpseRecord.putLong("CreatedAtGameTime", level.getGameTime());
+        corpseRecord.put("Items", entity.saveLoadout());
+        candidate.putCorpseRecord(corpseId, corpseRecord);
+        candidate.setLoadout(new CompoundTag());
+        candidate.markDead();
+
+        UUID operationId = UUID.randomUUID();
+        boolean prepared = false;
+        try {
+            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            prepared = true;
+            data.putProfile(candidate);
+            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
+            data.putProfile(candidate);
+        } catch (IOException failure) {
+            // A death with no durable COMMIT is cancelled by the event handler.
+            // Keep the prior active profile and the live entity loadout intact.
+            if (prepared) data.putProfile(previous);
+            LOGGER.error("Companion death could not be durably committed; death was blocked.", failure);
+            return false;
+        }
+
+        entity.clearCompanionLoadout();
+        if (!placeCorpseHandle(level, candidate, corpseId, corpseRecord)) {
+            LOGGER.warn("Permanent corpse record {} was committed, but its physical handle could not be placed yet.",
+                    corpseId);
+        }
+        level.sendParticles(ParticleTypes.CLOUD, entity.getX(), entity.getY() + 0.35D,
+                entity.getZ(), 20, 0.45D, 0.25D, 0.45D, 0.015D);
+        level.sendParticles(ParticleTypes.SOUL, entity.getX(), entity.getY() + 0.45D,
+                entity.getZ(), 12, 0.35D, 0.25D, 0.35D, 0.02D);
+        writeSnapshotIfSafe(server, journal, data);
+        ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
+        if (owner != null) {
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.death.location", deathDimension,
+                    deathPos.getX(), deathPos.getY(), deathPos.getZ()));
+            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.death.awaiting_rehire"));
+        }
+        return true;
+    }
+
+    private static BlockPos findCorpseHandlePosition(ServerLevel level, BlockPos deathPos) {
+        for (BlockPos candidate : List.of(deathPos, deathPos.above(), deathPos.above(2))) {
+            if (!level.hasChunkAt(candidate)) continue;
+            var state = level.getBlockState(candidate);
+            if (state.isAir() || state.canBeReplaced()) return candidate.immutable();
+        }
+        return null;
+    }
+
+    private static boolean placeCorpseHandle(ServerLevel level, CompanionProfile profile,
+                                              UUID corpseId, CompoundTag corpseRecord) {
+        int[] packed = corpseRecord.getIntArray("HandlePosition");
+        BlockPos pos = packed.length == 3 ? new BlockPos(packed[0], packed[1], packed[2])
+                : BlockPos.containing(profile.getLastX(), profile.getLastY(), profile.getLastZ());
+        if (!level.hasChunkAt(pos)) return false;
+        BlockEntity existing = level.getBlockEntity(pos);
+        if (existing instanceof CorpseBlockEntity corpse
+                && corpse.matches(corpseId, profile.getCompanionId(), profile.getEntityGeneration())) return true;
+        var state = level.getBlockState(pos);
+        if (!state.isAir() && !state.canBeReplaced()) return false;
+        if (!level.setBlock(pos, ModBlocks.BODYGUARD_CORPSE.get().defaultBlockState(), 3)) return false;
+        BlockEntity placed = level.getBlockEntity(pos);
+        if (!(placed instanceof CorpseBlockEntity corpse)) return false;
+        corpse.setCorpseIdentity(corpseId, profile.getCompanionId(), profile.getEntityGeneration());
+        corpseRecord.putBoolean("HandlePending", false);
+        return true;
+    }
+
+    /** Re-materializes corpse handles only when their original chunks are already loading. */
+    public static void ensureCorpseHandlesForChunk(ServerLevel level, ChunkPos chunkPos) {
+        if (level == null || level.isClientSide || chunkPos == null || level.getServer() == null) return;
+        MinecraftServer server = level.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+        CompanionSavedData data = CompanionSavedData.get(level);
+        for (CompanionProfile profile : new ArrayList<>(data.getProfiles())) {
+            CompoundTag records = profile.getCorpseRecords();
+            for (String key : records.getAllKeys()) {
+                UUID corpseId;
+                try { corpseId = UUID.fromString(key); }
+                catch (IllegalArgumentException invalid) { continue; }
+                CompoundTag record = records.getCompound(key);
+                if (!"AVAILABLE".equals(record.getString("State"))
+                        || !level.dimension().location().toString().equals(record.getString("Dimension"))) continue;
+                int[] target = record.getIntArray("HandlePosition");
+                int[] death = record.getIntArray("DeathPosition");
+                int[] lookup = target.length == 3 ? target : death;
+                if (lookup.length != 3 || (lookup[0] >> 4) != chunkPos.x || (lookup[2] >> 4) != chunkPos.z) continue;
+                BlockPos pos = new BlockPos(lookup[0], lookup[1], lookup[2]);
+                BlockEntity existing = level.getBlockEntity(pos);
+                if (existing instanceof CorpseBlockEntity corpse
+                        && corpse.matches(corpseId, profile.getCompanionId(), record.getLong("DeathGeneration"))) continue;
+                if (record.getBoolean("HandlePending")) {
+                    BlockPos available = findCorpseHandlePosition(level,
+                            death.length == 3 ? new BlockPos(death[0], death[1], death[2]) : pos);
+                    if (available != null) {
+                        record.putIntArray("HandlePosition", new int[] {
+                                available.getX(), available.getY(), available.getZ()
+                        });
+                        record.putBoolean("HandlePending", false);
+                        CompanionProfile candidate = profile.copy();
+                        candidate.putCorpseRecord(corpseId, record);
+                        if (!commitProfileMutation(server, data, journal, candidate)) continue;
+                        profile = candidate;
+                        pos = available;
+                    } else {
+                        continue;
+                    }
+                }
+                placeCorpseHandle(level, profile, corpseId, record);
+            }
+        }
+    }
+
+    public static boolean canOpenCorpseAt(ServerPlayer player, UUID corpseId, UUID companionId,
+                                          long generation, BlockPos pos) {
+        if (player == null || player.getServer() == null || corpseId == null
+                || companionId == null || pos == null || !player.isAlive() || player.isSpectator()) return false;
+        CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
+        if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return false;
+        CompoundTag record = profile.getCorpseRecord(corpseId);
+        if (record == null || !"AVAILABLE".equals(record.getString("State"))
+                || !companionId.equals(record.getUUID("CompanionId"))
+                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
+                || record.getLong("DeathGeneration") != generation
+                || !player.serverLevel().dimension().location().toString().equals(record.getString("Dimension")))
+            return false;
+        int[] packed = record.getIntArray("HandlePosition");
+        if (packed.length != 3 || !pos.equals(new BlockPos(packed[0], packed[1], packed[2]))) return false;
+        BlockEntity blockEntity = player.serverLevel().getBlockEntity(pos);
+        return blockEntity instanceof CorpseBlockEntity corpse
+                && corpse.matches(corpseId, companionId, generation);
+    }
+
+    public static CompoundTag getCorpseItems(ServerPlayer player, UUID corpseId, UUID companionId,
+                                             long generation) {
+        if (player == null || corpseId == null || companionId == null) return new CompoundTag();
+        CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
+        if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return new CompoundTag();
+        CompoundTag record = profile.getCorpseRecord(corpseId);
+        if (record == null || !"AVAILABLE".equals(record.getString("State"))
+                || record.getLong("DeathGeneration") != generation
+                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))) return new CompoundTag();
+        return record.getCompound("Items").copy();
+    }
+
+    public static boolean commitCorpseItems(ServerPlayer player, UUID corpseId, UUID companionId,
+                                            long generation, BlockPos handlePos, CompoundTag items) {
+        if (player == null || player.getServer() == null || corpseId == null || companionId == null
+                || items == null || handlePos == null) return false;
+        MinecraftServer server = player.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = data.getProfile(companionId);
+        if (previous == null || !player.getUUID().equals(previous.getOwnerId())) return false;
+        CompoundTag record = previous.getCorpseRecord(corpseId);
+        if (record == null || !"AVAILABLE".equals(record.getString("State"))
+                || record.getLong("DeathGeneration") != generation) return false;
+        int[] handle = record.getIntArray("HandlePosition");
+        if (handle.length != 3 || !handlePos.equals(new BlockPos(handle[0], handle[1], handle[2]))) return false;
+
+        CompanionProfile candidate = previous.copy();
+        candidate.setCorpseRecordItems(corpseId, items);
+        if (!commitProfileMutation(server, data, journal, candidate)) return false;
+        CompoundTag updated = candidate.getCorpseRecord(corpseId);
+        if (updated != null && "EMPTY".equals(updated.getString("State"))) {
+            if (player.serverLevel().getBlockEntity(handlePos) instanceof CorpseBlockEntity corpse
+                    && corpse.matches(corpseId, companionId, generation)) {
+                player.serverLevel().destroyBlock(handlePos, false);
+            }
+        }
+        return true;
+    }
+
         if (level.isClientSide || entity.getCompanionId() == null) return;
         MinecraftServer server = level.getServer();
         CompanionJournal journal = JOURNALS.get(server);
@@ -775,7 +993,13 @@ public final class CompanionLifecycleService {
         return commitProfileMutation(server, data, journal, candidate);
     }
 
-    private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
+
+    public static boolean commitCorpseLoadout(ServerPlayer player, UUID corpseId, UUID companionId,
+                                              long generation, BlockPos handlePos, CompoundTag items) {
+        return commitCorpseItems(player, corpseId, companionId, generation, handlePos, items);
+    }
+
+        private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
                                                         CompanionJournal journal, CompanionProfile candidate) {
         UUID operationId = UUID.randomUUID();
         try {
