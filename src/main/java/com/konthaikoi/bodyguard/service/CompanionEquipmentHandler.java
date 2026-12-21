@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /** Allows an owner or Manager to equip a utility tool or armor piece by right-clicking the Companion with it. */
@@ -18,6 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class CompanionEquipmentHandler {
     private CompanionEquipmentHandler() {}
 
+    @SubscribeEvent
     public static void onEquip(PlayerInteractEvent.EntityInteract event) {
         if (event.getLevel().isClientSide || !(event.getTarget() instanceof BodyguardEntity companion)
                 || !(event.getEntity() instanceof ServerPlayer player)) return;
