@@ -57,6 +57,14 @@ public final class CompanionExplorationHarness {
         forbid(service, "getChunkSource().getChunk(", "exploration never force-loads route chunks");
         require(entity, "new CompanionExploreGoal(this)", "exploration AI goal registration");
         require(entity, "getExplorationProgress()", "synchronized progress");
+        require(entity, "Math.min(4, state)", "synchronized destination-travel state");
+        require(service, "plan.targetMode() ? 4 : 1", "separate travelling status");
+        require(screen, "case 4 -> \"bodyguard_companion.gui.explore.status.travelling\"",
+                "visible destination travel status");
+        require(screen, "companion.getExplorationState() == 4",
+                "pause and stop controls support destination travel");
+        require(en, "Walking to search destination", "English destination status");
+        require(th, "กำลังเดินทางไปยังตำแหน่งที่ค้นพบ", "Thai destination status");
         require(follow, "CompanionExplorationService.isActive(companion)", "follow yields during exploration");
         require(screen, "mouseScrolled(double mouseX, double mouseY, double delta)",
                 "mouse-wheel search drawer scrolling");
