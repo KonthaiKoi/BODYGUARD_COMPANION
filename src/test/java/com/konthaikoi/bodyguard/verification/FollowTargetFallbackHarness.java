@@ -89,8 +89,8 @@ public final class FollowTargetFallbackHarness {
                 "monitor actual following progress even when navigation reports an active path");
         require(follow, "noProgressTicks < 60",
                 "allow a short navigation grace period before attempting recovery");
-        require(follow, "companion.distanceToSqr(progressX, progressY, progressZ)",
-                "measure real movement rather than relying only on path completion");
+        require(follow, "movementTowardOwner > 0.02D",
+                "measure progress toward the owner rather than movement jitter");
         require(follow, "isFollowingMode() ? stopDistanceSqr() : RECALL_DISTANCE_SQR",
                 "stuck recovery uses the mode's correct distance threshold");
         require(follow, "stuckRecallCooldown = 40",
