@@ -27,6 +27,8 @@ public final class LifecycleSnapshotCodec {
     private static final int VERSION = 11;
     private static final int MAX_DIMENSION_LENGTH = 256;
     private static final int MAX_LOADOUT_BYTES = 900 * 1024;
+    private static final int MAX_CORPSE_RECORDS_BYTES = 14 * 1024 * 1024;
+    private static final int MAX_TOTAL_PAYLOAD_BYTES = MAX_LOADOUT_BYTES + MAX_CORPSE_RECORDS_BYTES + 16 * 1024;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
@@ -230,8 +232,8 @@ public final class LifecycleSnapshotCodec {
                 NbtIo.write(snapshot.corpseRecords(), corpseOutput);
             }
             byte[] corpsePayload = corpseBytes.toByteArray();
-            if (loadoutPayload.length + corpsePayload.length > MAX_LOADOUT_BYTES)
-                throw new IOException("Combined Companion loadout and corpse records exceed the lifecycle payload limit");
+            if (corpsePayload.length > MAX_CORPSE_RECORDS_BYTES)
+                throw new IOException("Permanent corpse records exceed the bounded corpse-storage limit");
             output.writeInt(corpsePayload.length);
             output.write(corpsePayload);
         }
@@ -239,7 +241,7 @@ public final class LifecycleSnapshotCodec {
     }
 
     public static Snapshot decode(byte[] bytes) throws IOException {
-        if (bytes == null || bytes.length < 64 || bytes.length > MAX_LOADOUT_BYTES + 8192)
+        if (bytes == null || bytes.length < 64 || bytes.length > MAX_TOTAL_PAYLOAD_BYTES)
             throw new IOException("Lifecycle payload size outside limits");
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (input.readInt() != MAGIC) throw new IOException("Lifecycle payload magic mismatch");
@@ -339,14 +341,13 @@ public final class LifecycleSnapshotCodec {
             }
             if (version >= 11) {
                 int corpseLength = input.readInt();
-                if (corpseLength < 0 || corpseLength > MAX_LOADOUT_BYTES
-                        || loadoutLengthUsed + corpseLength > MAX_LOADOUT_BYTES
+                if (corpseLength < 0 || corpseLength > MAX_CORPSE_RECORDS_BYTES
                         || corpseLength > input.available())
                     throw new IOException("Lifecycle corpse-record payload length outside limits");
                 byte[] corpsePayload = new byte[corpseLength];
                 input.readFully(corpsePayload);
                 try (DataInputStream corpseInput = new DataInputStream(new ByteArrayInputStream(corpsePayload))) {
-                    corpseRecords = NbtIo.read(corpseInput, new NbtAccounter(MAX_LOADOUT_BYTES));
+                    corpseRecords = NbtIo.read(corpseInput, new NbtAccounter(MAX_CORPSE_RECORDS_BYTES));
                     if (corpseInput.available() != 0)
                         throw new IOException("Trailing bytes in corpse-record payload");
                 }
