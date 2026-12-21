@@ -15,6 +15,9 @@ public final class CombatTargetPolicyHarness {
         String entity = read(root + "entity/BodyguardEntity.java");
         String events = read(root + "service/CompanionLifecycleEvents.java");
         require(policy, "currentTarget == owner || currentTarget == companion", "pre-existing owner/Companion threat gate");
+        require(policy, "candidate instanceof Enemy", "hostile mobs are proactively intercepted");
+        require(policy, "DEFENSIVE_ACQUISITION_RADIUS = 24.0D", "defensive acquisition range is explicit");
+        require(policy, "hostile.distanceToSqr(owner)", "hostile acquisition considers owner proximity");
         require(policy, "hostile.isAlliedTo(companion)", "allied mobs rejected");
         require(policy, "companion.getMode() == CompanionMode.PASSIVE", "passive mode rejected");
         require(policy, "candidate instanceof Mob hostile", "players and non-mobs rejected");
