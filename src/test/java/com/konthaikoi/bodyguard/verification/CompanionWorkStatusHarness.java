@@ -62,6 +62,10 @@ public final class CompanionWorkStatusHarness {
                 "platform task GUI action in the unified work tab");
         require(screen, "addWorkButton(left + 170, top + 154, \"build_wall\")",
                 "wall task GUI action in the unified work tab");
+        require(screen, "getPlayerInfo(playerId)", "online member names in management list");
+        require(screen, "getProfile().getName()", "human-readable member names");
+        require(screen, "Tooltip.create(Component.literal(memberName + \"\\n\" + playerId))",
+                "full member identity available on hover");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(service, "candidate.clearQueuedWorkOrders();", "direct GUI work assignment clears stale queued plan");
         require(service, "candidate.setWorkOrder(order);", "direct GUI work assignment sets selected task");
