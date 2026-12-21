@@ -436,14 +436,22 @@ public final class CompanionLifecycleService {
                 try { corpseId = UUID.fromString(key); }
                 catch (IllegalArgumentException invalid) { continue; }
                 CompoundTag record = records.getCompound(key);
-                if (!"AVAILABLE".equals(record.getString("State"))
-                        || !level.dimension().location().toString().equals(record.getString("Dimension"))) continue;
+                if (!level.dimension().location().toString().equals(record.getString("Dimension"))) continue;
                 int[] target = record.getIntArray("HandlePosition");
                 int[] death = record.getIntArray("DeathPosition");
                 int[] lookup = target.length == 3 ? target : death;
                 if (lookup.length != 3 || (lookup[0] >> 4) != chunkPos.x || (lookup[2] >> 4) != chunkPos.z) continue;
                 BlockPos pos = new BlockPos(lookup[0], lookup[1], lookup[2]);
                 BlockEntity existing = level.getBlockEntity(pos);
+                if ("EMPTY".equals(record.getString("State"))) {
+                    if (existing instanceof CorpseBlockEntity emptyCorpse
+                            && emptyCorpse.matches(corpseId, profile.getCompanionId(), record.getLong("DeathGeneration"))) {
+                        level.destroyBlock(pos, false);
+                    }
+                    continue;
+                }
+                if (!"AVAILABLE".equals(record.getString("State"))
+                        && !"RECOVERING".equals(record.getString("State"))) continue;
                 if (existing instanceof CorpseBlockEntity corpse
                         && corpse.matches(corpseId, profile.getCompanionId(), record.getLong("DeathGeneration"))) continue;
                 if (record.getBoolean("HandlePending")) {
@@ -552,6 +560,7 @@ public final class CompanionLifecycleService {
         claim.putUUID("OperationId", operationId);
         claim.putUUID("PlayerId", player.getUUID());
         claim.putInt("SlotIndex", slotIndex);
+        claim.putLong("Generation", generation);
         claim.put("Stack", transfer.save(new CompoundTag()));
         pending.add(claim);
         record.put("Items", reducedItems);
@@ -575,12 +584,6 @@ public final class CompanionLifecycleService {
 
         insertIntoPlayerInventory(player, transfer);
         if (player.containerMenu != null) player.containerMenu.broadcastChanges();
-        CompoundTag updated = candidate.getCorpseRecord(corpseId);
-        if (updated != null && updated.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()
-                && !hasAnyLoadoutItems(updated.getCompound("Items"))) {
-            // Keep the visible corpse while a claim is pending. It is removed
-            // only after the claimant's save receipt has been reconciled.
-        }
         return true;
     }
 
@@ -722,7 +725,7 @@ public final class CompanionLifecycleService {
                             && corpseId.equals(receipt.getUUID("CorpseId"))
                             && receipt.hasUUID("CompanionId")
                             && current.getCompanionId().equals(receipt.getUUID("CompanionId"))
-                            && receipt.getLong("Generation") == claim.getLong("Generation", current.getEntityGeneration());
+                            && receipt.getLong("Generation") == claim.getLong("Generation");
                     if (grantedAndSaved) {
                         receiptsToRemove.add(opId);
                     } else {
