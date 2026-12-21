@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.menu;
 
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.registry.ModMenus;
+import com.konthaikoi.bodyguard.service.CompanionEquipmentHandler;
 import com.konthaikoi.bodyguard.service.CompanionLifecycleService;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.FriendlyByteBuf;
@@ -12,10 +13,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.SimpleContainer;
 
 /** Inventory menu with live equipment slots backed directly by the Companion entity. */
@@ -118,7 +115,7 @@ public final class CompanionMenu extends AbstractContainerMenu {
     }
 
     private int findEquipmentSlot(ItemStack stack) {
-        if (stack.isEmpty() || isCombatWeapon(stack)) return -1;
+        if (stack.isEmpty()) return -1;
 
         EquipmentSlot[] armorSlots = {
                 EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
@@ -130,17 +127,9 @@ public final class CompanionMenu extends AbstractContainerMenu {
             }
         }
 
-        if (!slots.get(0).hasItem() && stack.getItem() instanceof DiggerItem) return 0;
-        if (!slots.get(0).hasItem()) return 0;
-        if (!slots.get(1).hasItem()) return 1;
+        if (!slots.get(0).hasItem() && CompanionEquipmentHandler.isMainHandEquipable(stack)) return 0;
+        if (!slots.get(1).hasItem() && CompanionEquipmentHandler.isOffHandEquipable(stack)) return 1;
         return -1;
-    }
-
-    private static boolean isCombatWeapon(ItemStack stack) {
-        return stack.getItem() instanceof SwordItem
-                || stack.getItem() instanceof ProjectileWeaponItem
-                || stack.getItem() instanceof TridentItem
-                || stack.getItem() instanceof ShieldItem;
     }
 
     private static final class EquipmentSlotView extends Slot {
@@ -178,10 +167,11 @@ public final class CompanionMenu extends AbstractContainerMenu {
         }
 
         @Override public boolean mayPlace(ItemStack stack) {
-            if (stack.isEmpty() || isCombatWeapon(stack)) return false;
-            if (equipmentSlot == EquipmentSlot.MAINHAND || equipmentSlot == EquipmentSlot.OFFHAND) {
-                return true;
-            }
+            if (stack.isEmpty()) return false;
+            if (equipmentSlot == EquipmentSlot.MAINHAND)
+                return CompanionEquipmentHandler.isMainHandEquipable(stack);
+            if (equipmentSlot == EquipmentSlot.OFFHAND)
+                return CompanionEquipmentHandler.isOffHandEquipable(stack);
             return stack.canEquip(equipmentSlot, entity);
         }
 
