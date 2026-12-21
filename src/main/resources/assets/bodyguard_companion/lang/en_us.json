@@ -230,7 +230,7 @@
   "bodyguard_companion.gui.search.category.biomes": "Biomes",
   "bodyguard_companion.gui.search.category.places": "Places",
   "bodyguard_companion.gui.search.query.placeholder": "Search by name...",
-  "bodyguard_companion.gui.search.page": "Page %s/%s · %s results",
+  "bodyguard_companion.gui.search.range": "Showing %s–%s of %s",
   "bodyguard_companion.gui.explore.count": "Chunks",
   "bodyguard_companion.gui.explore.hint": "Walks a square spiral. Only current and next chunks are ticketed.",
   "bodyguard_companion.gui.explore.start": "Start route",
