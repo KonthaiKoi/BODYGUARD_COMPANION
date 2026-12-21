@@ -871,7 +871,7 @@ public final class CompanionLifecycleService {
         }
         if (role == CompanionRole.MANAGER) {
             return switch (action) {
-                case "open_inventory", "mode", "work", "unequip", "rename", "rename_reset",
+                case "open_inventory", "sort_inventory", "mode", "work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "collect_item", "skin_player", "follow_player",
                         "food_policy", "follow_distance", "work_radius", "talk" -> true;
                 default -> false;
