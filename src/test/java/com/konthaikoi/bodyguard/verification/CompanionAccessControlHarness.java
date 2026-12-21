@@ -93,4 +93,8 @@ public final class CompanionAccessControlHarness {
     private static void require(String source, String fragment, String label) {
         if (!source.contains(fragment)) throw new AssertionError("Missing " + label + ": " + fragment);
     }
+
+    private static void forbid(String source, String fragment, String label) {
+        if (source.contains(fragment)) throw new AssertionError("Unexpected " + label + ": " + fragment);
+    }
 }
