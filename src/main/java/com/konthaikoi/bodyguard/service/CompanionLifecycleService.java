@@ -942,6 +942,25 @@ public final class CompanionLifecycleService {
                 CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
     }
 
+    /** Completes a one-shot build order only for the active Companion generation. */
+    public static boolean completeWorkOrderForCompanion(BodyguardEntity entity) {
+        if (entity == null || entity.level().isClientSide || entity.getCompanionId() == null) return false;
+        MinecraftServer server = entity.level().getServer();
+        if (server == null) return false;
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompanionProfile previous = data.getProfile(entity.getCompanionId());
+        if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                || !entity.getUUID().equals(previous.getActiveEntityId())
+                || entity.getEntityGeneration() != previous.getEntityGeneration()
+                || previous.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.setMode(CompanionMode.FOLLOW_OWNER);
+        return commitProfileMutation(server, data, journal, candidate);
+    }
+
     public static boolean setDisplayNameForCompanion(ServerPlayer player, BodyguardEntity entity, String displayName) {
         if (player == null || player.getServer() == null || !CompanionProfile.isValidDisplayName(displayName)) return false;
         CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
