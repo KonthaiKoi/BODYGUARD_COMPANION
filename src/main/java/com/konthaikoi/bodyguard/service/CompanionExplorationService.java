@@ -62,12 +62,19 @@ public final class CompanionExplorationService {
      */
     public static boolean startItemSearch(ServerPlayer owner, BodyguardEntity companion, String itemId) {
         if (!isAuthorized(owner, companion) || itemId == null || itemId.isBlank()) return false;
-        if (!CompanionLifecycleService.setPickupItemForCompanion(owner, companion, itemId)) return false;
-        boolean started = start(owner, companion, CompanionExplorationSavedData.MAX_SCAN_CHUNKS);
-        if (started) owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+        if (!start(owner, companion, CompanionExplorationSavedData.MAX_SCAN_CHUNKS)) return false;
+        if (!CompanionLifecycleService.setPickupItemForCompanion(owner, companion, itemId)) {
+            // Do not leave a route running if the requested item could not be resolved.
+            CompanionExplorationSavedData.get(owner.serverLevel()).stopPlan(companion.getCompanionId());
+            companion.getNavigation().stop();
+            releaseAllTickets(companion);
+            syncEntity(companion);
+            return false;
+        }
+        owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                 "bodyguard_companion.explore.item_search_started", itemId,
                 CompanionExplorationSavedData.MAX_SCAN_CHUNKS));
-        return started;
+        return true;
     }
 
     public static boolean pause(ServerPlayer owner, BodyguardEntity companion) {
