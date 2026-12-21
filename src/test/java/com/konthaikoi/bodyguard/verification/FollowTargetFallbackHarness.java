@@ -80,8 +80,12 @@ public final class FollowTargetFallbackHarness {
                 "journal the entity's actual loaded position for the next whistle recall");
         require(service, "companion.level() != owner.serverLevel()",
                 "refuse cross-dimension recall without silently replacing the active generation");
-        require(service, "findSafeSpawn(destination.serverLevel(), destination, companion)",
-                "safe recall uses the full safe-spawn resolver");
+        require(service, "companion.moveTo(destination.getX(), destination.getY(), destination.getZ(),",
+                "whistle and stuck-follow recall place the Companion directly at the owner");
+        require(service, "companion.setDeltaMovement(0.0D, 0.0D, 0.0D)",
+                "clear accumulated movement before instant recall");
+        require(service, "profile.getLifecycleState() != CompanionLifecycleState.PARKED",
+                "do not use the whistle to resurrect a DEAD/ERROR profile");
         require(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)",
                 "logout and dimension-change handlers invoke fallback");
         if (count(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)") < 2) {

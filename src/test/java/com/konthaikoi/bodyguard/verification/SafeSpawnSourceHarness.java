@@ -5,44 +5,46 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Source gate for loaded-chunk-only, full-volume Companion spawn validation. */
+/** Source gate for immediate owner-position spawn, login activation and missing-entity recovery. */
 public final class SafeSpawnSourceHarness {
     private SafeSpawnSourceHarness() {}
 
     public static void main(String[] args) throws IOException {
-        String source = Files.readString(Path.of("src", "main", "java", "com", "konthaikoi",
-                "bodyguard", "service", "CompanionLifecycleService.java"), StandardCharsets.UTF_8);
+        String root = "src/main/java/com/konthaikoi/bodyguard/";
+        String service = Files.readString(Path.of(root, "service", "CompanionLifecycleService.java"),
+                StandardCharsets.UTF_8);
+        String events = Files.readString(Path.of(root, "service", "CompanionLifecycleEvents.java"),
+                StandardCharsets.UTF_8);
 
-        require(source, "private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate)",
-                "safe spawn resolver");
-        require(source, "!level.getFluidState(floor).isEmpty()", "reject fluid support blocks");
-        require(source, "level.getWorldBorder().isWithinBounds(candidate.getBoundingBox())",
-                "keep full Companion bounds inside the world border");
-        require(source, "isSpawnVolumeSafe(level, candidate)", "validate the complete entity volume");
-        require(source, "level.noCollision(candidate)", "reject intersecting collision geometry");
-        require(source, "private static boolean isSpawnVolumeSafe(ServerLevel level, BodyguardEntity candidate)",
-                "full-volume safety helper");
-        require(source, "BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)",
-                "enumerate every occupied block");
-        require(source, "if (!level.hasChunkAt(occupied)) return false",
-                "refuse spawn volumes that cross unloaded chunks");
-        require(source, "isHazard(state) || !level.getFluidState(occupied).isEmpty()",
-                "reject hazards and fluids anywhere inside the entity bounds");
-        require(source, "Mth.floor(bounds.maxX - 1.0E-7D)",
-                "avoid scanning a block that only touches the bounding-box maximum");
-        int resolverStart = source.indexOf(
-                "private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate)");
-        int resolverEnd = source.indexOf(
-                "private static boolean isSpawnVolumeSafe(ServerLevel level, BodyguardEntity candidate)",
-                resolverStart);
-        if (resolverStart < 0 || resolverEnd <= resolverStart) {
-            throw new AssertionError("Safe-spawn resolver boundaries are missing.");
-        }
-        String spawnResolver = source.substring(resolverStart, resolverEnd);
-        forbid(spawnResolver, "level.getChunk(", "never force-load a chunk during spawn search");
-        forbid(spawnResolver, "getChunkSource().getChunk", "never request a chunk during spawn search");
+        require(service, "double spawnX = owner.getX();", "spawn at the owner's exact X position");
+        require(service, "double spawnY = owner.getY();", "spawn at the owner's exact Y position");
+        require(service, "double spawnZ = owner.getZ();", "spawn at the owner's exact Z position");
+        require(service, "companion.moveTo(spawnX, spawnY, spawnZ, owner.getYRot(), 0.0F)",
+                "insert the first Companion at the owner position without a terrain scan");
+        require(service, "companion.moveTo(destination.getX(), destination.getY(), destination.getZ(),",
+                "recall directly to the owner's position");
+        require(service, "companion.setDeltaMovement(0.0D, 0.0D, 0.0D)",
+                "clear stale velocity when recalling");
+        require(events, "CompanionLifecycleService.ensureActiveForOwner(player)",
+                "automatically activate the Companion when its owner joins the world");
+        require(service, "public static boolean isRecordedActiveEntityMissing",
+                "verify missing active-entity recovery helper");
+        require(service, "isRecordedActiveEntityMissing(server, profile)",
+                "only recover an ACTIVE profile after checking its recorded chunk");
+        require(service, "ChunkStatus.FULL, true",
+                "resolve only the one recorded entity chunk, not an area around the player");
+        require(service, "recordedChunk != null && entityLevel.getEntity(profile.getActiveEntityId()) == null",
+                "confirm the recorded chunk is loaded and contains no entity with the active UUID");
+        require(service, "return createOrRestore(owner, savedData, profile, null)",
+                "restore the same saved Companion profile when its entity is genuinely absent");
+        require(service, "profile.getLifecycleState() != CompanionLifecycleState.ACTIVE",
+                "do not silently revive DEAD or ERROR profiles through the whistle");
+        forbid(service, "findSafeSpawn(", "remove the repeated nearby spawn search");
+        forbid(service, "isSpawnVolumeSafe(", "remove full-volume block scanning");
+        forbid(service, "level.noCollision(candidate)", "do not reject direct owner-position spawn");
+        forbid(service, "level.getBlockState(feet)", "do not scan nearby floor blocks");
 
-        System.out.println("SafeSpawnSourceHarness: full-volume, world-border, hazard, fluid and loaded-chunk gates passed.");
+        System.out.println("SafeSpawnSourceHarness: direct spawn, login activation, recall and bounded recovery gates passed.");
     }
 
     private static void require(String source, String fragment, String label) {

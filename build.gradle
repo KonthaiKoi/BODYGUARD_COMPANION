@@ -235,7 +235,7 @@ tasks.register('verifyFollowTargetFallback', JavaExec) {
 
 tasks.register('verifySafeSpawnSource', JavaExec) {
     group = 'verification'
-    description = 'Checks the safe spawn resolver uses full-volume and loaded-chunk-only validation.'
+    description = 'Checks automatic first-join spawn, direct owner-position recall and bounded missing-entity recovery.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.konthaikoi.bodyguard.verification.SafeSpawnSourceHarness'

@@ -112,6 +112,11 @@ public final class CompanionLifecycleService {
                 // then be migrated; an unlocated projection is never replaced blindly.
                 active = findActiveEntityForRecall(server, profile);
             }
+            if (active == null && isRecordedActiveEntityMissing(server, profile)) {
+                LOGGER.warn("Active Companion {} for owner {} is absent from its recorded chunk; restoring its saved profile.",
+                        profile.getCompanionId(), profile.getOwnerId());
+                return createOrRestore(owner, savedData, profile, null);
+            }
             if (active == null || !active.isAlive()
                     || active.getEntityGeneration() != profile.getEntityGeneration()
                     || !profile.getCompanionId().equals(active.getCompanionId())
@@ -147,20 +152,17 @@ public final class CompanionLifecycleService {
         BodyguardEntity companion = ModEntityTypes.BODYGUARD.get().create(level);
         if (companion == null) return null;
 
-        BlockPos spawn = findSafeSpawn(level, owner, companion);
-        if (spawn == null) {
-            companion.discard();
-            owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                    "bodyguard_companion.error.no_safe_spawn"));
-            return null;
-        }
+        // Spawn immediately at the owner's current position. Do not scan terrain,
+        // inspect nearby blocks, or wait for a "safe" patch of ground.
+        double spawnX = owner.getX();
+        double spawnY = owner.getY();
+        double spawnZ = owner.getZ();
 
         CompanionProfile candidate = previous == null
                 ? new CompanionProfile(UUID.randomUUID(), owner.getUUID()) : previous.copy();
         if (oldProjection != null) candidate.setLoadout(oldProjection.saveLoadout());
         candidate.beginNewEntityGeneration(companion.getUUID(),
-                level.dimension().location().toString(),
-                spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D);
+                level.dimension().location().toString(), spawnX, spawnY, spawnZ);
         candidate.setLifecycleState(CompanionLifecycleState.CREATING);
         UUID operationId = UUID.randomUUID();
 
@@ -178,8 +180,7 @@ public final class CompanionLifecycleService {
         companion.setMode(candidate.getMode());
         companion.setFollowTargetId(candidate.getFollowTargetId());
         companion.loadLoadout(candidate.getLoadout());
-        companion.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
-                owner.getYRot(), 0.0F);
+        companion.moveTo(spawnX, spawnY, spawnZ, owner.getYRot(), 0.0F);
 
         if (!level.addFreshEntity(companion)) {
             try {
@@ -1523,89 +1524,57 @@ public final class CompanionLifecycleService {
     }
 
     /** Recall an already active companion without creating a replacement generation. */
+    /**
+     * The whistle activates a missing/parked Companion or recalls the current one.
+     * DEAD generations still require a Hiring Contract; ERROR profiles stay locked.
+     */
     public static boolean recallForOwner(ServerPlayer owner) {
         if (owner == null || owner.getServer() == null || !owner.isAlive() || owner.isSpectator()) return false;
-        CompanionSavedData data = CompanionSavedData.get(owner.getServer().overworld());
-        CompanionProfile profile = findProfileByOwner(data, owner.getUUID());
-        if (profile == null || profile.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
-        BodyguardEntity companion = findActiveEntityForRecall(owner.getServer(), profile);
+        CompanionProfile profile = findProfileByOwner(
+                CompanionSavedData.get(owner.getServer().overworld()), owner.getUUID());
+        if (profile != null && profile.getLifecycleState() != CompanionLifecycleState.ACTIVE
+                && profile.getLifecycleState() != CompanionLifecycleState.PARKED) return false;
+
+        BodyguardEntity companion = ensureActiveForOwner(owner);
         if (companion == null || !companion.isAlive()
                 || !owner.getUUID().equals(companion.getOwnerId())
                 || companion.level() != owner.serverLevel()) return false;
         return trySafeRecall(owner, companion);
     }
 
+    /**
+     * Instantly place the Companion at the owner's position. This intentionally
+     * performs no block, floor, collision-volume, or nearby-area scan.
+     */
     public static boolean trySafeRecall(ServerPlayer destination, BodyguardEntity companion) {
         if (destination == null || companion == null || destination.getServer() == null
                 || !destination.isAlive() || destination.isSpectator()
                 || destination.serverLevel() != companion.level()
                 || companion.level().isClientSide) return false;
 
-        double oldX = companion.getX();
-        double oldY = companion.getY();
-        double oldZ = companion.getZ();
-        float oldYaw = companion.getYRot();
-        float oldPitch = companion.getXRot();
-        BlockPos safePosition = findSafeSpawn(destination.serverLevel(), destination, companion);
-        if (safePosition == null) {
-            companion.moveTo(oldX, oldY, oldZ, oldYaw, oldPitch);
-            return false;
-        }
         companion.getNavigation().stop();
+        companion.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        companion.moveTo(destination.getX(), destination.getY(), destination.getZ(),
+                destination.getYRot(), 0.0F);
         return true;
     }
 
-    private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate) {
-        BlockPos origin = owner.blockPosition();
-        for (int radius = 1; radius <= 4; radius++) {
-            int samples = radius * 8;
-            for (int sample = 0; sample < samples; sample++) {
-                double angle = (Math.PI * 2.0D * sample) / samples;
-                int dx = (int) Math.round(Math.cos(angle) * radius);
-                int dz = (int) Math.round(Math.sin(angle) * radius);
-                for (int dy = 1; dy >= -2; dy--) {
-                    BlockPos feet = origin.offset(dx, dy, dz);
-                    BlockPos head = feet.above();
-                    BlockPos floor = feet.below();
-                    if (!level.hasChunkAt(feet) || !level.hasChunkAt(head) || !level.hasChunkAt(floor)) continue;
-                    BlockState floorState = level.getBlockState(floor);
-                    BlockState feetState = level.getBlockState(feet);
-                    BlockState headState = level.getBlockState(head);
-                    if (!floorState.isFaceSturdy(level, floor, Direction.UP)
-                            || !feetState.getCollisionShape(level, feet).isEmpty()
-                            || !headState.getCollisionShape(level, head).isEmpty()
-                            || !level.getFluidState(floor).isEmpty()
-                            || !level.getFluidState(feet).isEmpty()
-                            || !level.getFluidState(head).isEmpty()
-                            || isHazard(floorState) || isHazard(feetState) || isHazard(headState)) continue;
-                    candidate.moveTo(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D,
-                            owner.getYRot(), 0.0F);
-                    if (level.getWorldBorder().isWithinBounds(candidate.getBoundingBox())
-                            && isSpawnVolumeSafe(level, candidate)
-                            && level.noCollision(candidate)) return feet;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static boolean isSpawnVolumeSafe(ServerLevel level, BodyguardEntity candidate) {
-        AABB bounds = candidate.getBoundingBox();
-        int minX = Mth.floor(bounds.minX);
-        int minY = Mth.floor(bounds.minY);
-        int minZ = Mth.floor(bounds.minZ);
-        int maxX = Mth.floor(bounds.maxX - 1.0E-7D);
-        int maxY = Mth.floor(bounds.maxY - 1.0E-7D);
-        int maxZ = Mth.floor(bounds.maxZ - 1.0E-7D);
-
-        // Inspect every block intersected by the full entity volume. Never ask
-        // the world to load a chunk just to find a spawn position.
-        for (BlockPos occupied : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (!level.hasChunkAt(occupied)) return false;
-            BlockState state = level.getBlockState(occupied);
-            if (isHazard(state) || !level.getFluidState(occupied).isEmpty()) return false;
-        }
-        return true;
+    /**
+     * Recovery is permitted only after the exact recorded FULL chunk has loaded
+     * and the active UUID is confirmed absent. If the dimension, border or chunk
+     * cannot be resolved, fail closed rather than risk creating a duplicate.
+     */
+    private static boolean isRecordedActiveEntityMissing(MinecraftServer server, CompanionProfile profile) {
+        if (server == null || profile == null || profile.getActiveEntityId() == null) return false;
+        ResourceLocation dimensionId = ResourceLocation.tryParse(profile.getDimension());
+        if (dimensionId == null) return false;
+        ServerLevel entityLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
+        if (entityLevel == null) return false;
+        BlockPos lastPosition = BlockPos.containing(profile.getLastX(), profile.getLastY(), profile.getLastZ());
+        if (!entityLevel.getWorldBorder().isWithinBounds(lastPosition)) return false;
+        var recordedChunk = entityLevel.getChunkSource().getChunk(
+                lastPosition.getX() >> 4, lastPosition.getZ() >> 4, ChunkStatus.FULL, true);
+        return recordedChunk != null && entityLevel.getEntity(profile.getActiveEntityId()) == null;
     }
 
     private static boolean isHazard(BlockState state) {
