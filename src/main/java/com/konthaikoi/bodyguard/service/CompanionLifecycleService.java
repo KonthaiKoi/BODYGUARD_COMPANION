@@ -11,6 +11,7 @@ import com.konthaikoi.bodyguard.data.CompanionSavedData;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
 import com.konthaikoi.bodyguard.block.CorpseBlockEntity;
 import com.konthaikoi.bodyguard.registry.ModBlocks;
+import com.konthaikoi.bodyguard.menu.CorpseMenu;
 import com.konthaikoi.bodyguard.persistence.CompanionJournal;
 import com.konthaikoi.bodyguard.persistence.CompanionSnapshotStore;
 import com.konthaikoi.bodyguard.persistence.CompanionStateSnapshotCodec;
@@ -39,6 +40,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
@@ -53,6 +56,7 @@ public final class CompanionLifecycleService {
     private static final Map<MinecraftServer, CompanionJournal> JOURNALS = new HashMap<>();
     private static final Map<MinecraftServer, CompanionSnapshotStore> SNAPSHOTS = new HashMap<>();
     private static final String CORPSE_RECEIPTS_KEY = "BodyguardCompanionCorpseReceipts";
+    
 
     private CompanionLifecycleService() {}
 
@@ -538,18 +542,38 @@ public final class CompanionLifecycleService {
         }
     }
 
-    public static boolean canOpenCorpseAt(ServerPlayer player, UUID corpseId, UUID companionId,
-                                          long generation, BlockPos pos) {
-        if (player == null || player.getServer() == null || corpseId == null
-                || companionId == null || pos == null || !player.isAlive() || player.isSpectator()) return false;
-        CompanionProfile profile = CompanionSavedData.get(player.getServer().overworld()).getProfile(companionId);
-        if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return false;
-        CompoundTag record = profile.getCorpseRecord(corpseId);
-        String state = record == null ? "" : record.getString("State");
-        if (!("AVAILABLE".equals(state) || "RECOVERING".equals(state))
+    private static CompanionProfile findCorpseOwnerProfile(ServerPlayer player, UUID corpseId) {
+        if (player == null || player.getServer() == null || corpseId == null) return null;
+        CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
+        for (CompanionProfile profile : data.getProfiles()) {
+            if (!player.getUUID().equals(profile.getOwnerId())) continue;
+            CompoundTag record = profile.getCorpseRecord(corpseId);
+            if (record != null && player.getUUID().equals(record.getUUID("OwnerId"))
+                    && profile.getCompanionId().equals(record.getUUID("CompanionId"))) return profile;
+        }
+        return null;
+    }
+
+    private static boolean isRecoverableCorpseRecord(CompanionProfile profile, CompoundTag record,
+                                                      UUID corpseId, UUID companionId, long generation) {
+        if (profile == null || record == null || corpseId == null || companionId == null
+                || !profile.getCompanionId().equals(companionId)
+                || !corpseId.equals(record.getUUID("CorpseId"))
                 || !companionId.equals(record.getUUID("CompanionId"))
                 || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
-                || record.getLong("DeathGeneration") != generation
+                || record.getLong("DeathGeneration") != generation) return false;
+        String state = record.getString("State");
+        return "AVAILABLE".equals(state) || "RECOVERING".equals(state);
+    }
+
+    public static boolean canOpenCorpseAt(ServerPlayer player, UUID corpseId, UUID companionId,
+                                          long generation, BlockPos pos) {
+        if (player == null || player.getServer() == null || pos == null
+                || !player.isAlive() || player.isSpectator()) return false;
+        CompanionProfile profile = findCorpseOwnerProfile(player, corpseId);
+        if (profile == null || !profile.getCompanionId().equals(companionId)) return false;
+        CompoundTag record = profile.getCorpseRecord(corpseId);
+        if (!isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation)
                 || !player.serverLevel().dimension().location().toString().equals(record.getString("Dimension")))
             return false;
         int[] packed = record.getIntArray("HandlePosition");
@@ -557,6 +581,74 @@ public final class CompanionLifecycleService {
         BlockEntity blockEntity = player.serverLevel().getBlockEntity(pos);
         return blockEntity instanceof CorpseBlockEntity corpse
                 && corpse.matches(corpseId, companionId, generation);
+    }
+
+    /** Recovery path for a durable corpse whose world interaction handle is not currently usable. */
+    public static boolean canOpenCorpseFallback(ServerPlayer player, UUID corpseId,
+                                                 UUID companionId, long generation) {
+        if (player == null || player.getServer() == null || !player.isAlive() || player.isSpectator()) return false;
+        CompanionProfile profile = findCorpseOwnerProfile(player, corpseId);
+        if (profile == null || !profile.getCompanionId().equals(companionId)) return false;
+        CompoundTag record = profile.getCorpseRecord(corpseId);
+        if (!isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation)) return false;
+        ResourceLocation dimensionId = ResourceLocation.tryParse(record.getString("Dimension"));
+        if (dimensionId == null) return true;
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, dimensionId);
+        ServerLevel deathLevel = player.getServer().getLevel(key);
+        if (deathLevel == null) return true;
+        int[] packed = record.getIntArray("HandlePosition");
+        if (packed.length != 3) return true;
+        BlockPos handlePos = new BlockPos(packed[0], packed[1], packed[2]);
+        if (!deathLevel.hasChunkAt(handlePos)) return true;
+        BlockEntity blockEntity = deathLevel.getBlockEntity(handlePos);
+        return !(blockEntity instanceof CorpseBlockEntity corpse
+                && corpse.matches(corpseId, companionId, generation));
+    }
+
+    public static List<String> getRecoverableCorpseFallbacks(ServerPlayer player) {
+        List<String> result = new ArrayList<>();
+        if (player == null || player.getServer() == null) return result;
+        CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
+        for (CompanionProfile profile : data.getProfiles()) {
+            if (!player.getUUID().equals(profile.getOwnerId())) continue;
+            CompoundTag records = profile.getCorpseRecords();
+            for (String rawId : records.getAllKeys()) {
+                UUID corpseId;
+                try { corpseId = UUID.fromString(rawId); }
+                catch (IllegalArgumentException ignored) { continue; }
+                CompoundTag record = records.getCompound(rawId);
+                if (!player.getUUID().equals(record.getUUID("OwnerId"))) continue;
+                String state = record.getString("State");
+                if (!"AVAILABLE".equals(state) && !"RECOVERING".equals(state)) continue;
+                if (!canOpenCorpseFallback(player, corpseId, profile.getCompanionId(),
+                        record.getLong("DeathGeneration"))) continue;
+                int[] pos = record.getIntArray("DeathPosition");
+                String location = pos.length == 3 ? pos[0] + " " + pos[1] + " " + pos[2] : "unknown";
+                result.add(corpseId + " | " + record.getString("Dimension") + " | " + location);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    public static boolean openCorpseRecoveryFallback(ServerPlayer player, UUID corpseId) {
+        CompanionProfile profile = findCorpseOwnerProfile(player, corpseId);
+        if (profile == null) return false;
+        CompoundTag record = profile.getCorpseRecord(corpseId);
+        long generation = record == null ? -1L : record.getLong("DeathGeneration");
+        if (!canOpenCorpseFallback(player, corpseId, profile.getCompanionId(), generation)) return false;
+        BlockPos menuAnchor = player.blockPosition();
+        NetworkHooks.openScreen(player, new SimpleMenuProvider(
+                (id, inventory, user) -> new CorpseMenu(id, inventory, corpseId,
+                        profile.getCompanionId(), generation, menuAnchor, true),
+                net.minecraft.network.chat.Component.translatable("bodyguard_companion.corpse.title")),
+                buffer -> {
+                    buffer.writeUUID(corpseId);
+                    buffer.writeUUID(profile.getCompanionId());
+                    buffer.writeLong(generation);
+                    buffer.writeBlockPos(menuAnchor);
+                    buffer.writeBoolean(true);
+                });
+        return true;
     }
 
     public static CompoundTag getCorpseItems(ServerPlayer player, UUID corpseId, UUID companionId,
@@ -580,10 +672,12 @@ public final class CompanionLifecycleService {
      */
     public static boolean withdrawCorpseStack(ServerPlayer player, UUID corpseId, UUID companionId,
                                               long generation, BlockPos handlePos,
-                                              int slotIndex, int requestedCount) {
+                                              int slotIndex, int requestedCount, boolean fallback) {
+        boolean access = fallback
+                ? canOpenCorpseFallback(player, corpseId, companionId, generation)
+                : canOpenCorpseAt(player, corpseId, companionId, generation, handlePos);
         if (player == null || player.getServer() == null || requestedCount <= 0
-                || slotIndex < 0 || slotIndex >= 33
-                || !canOpenCorpseAt(player, corpseId, companionId, generation, handlePos)) return false;
+                || slotIndex < 0 || slotIndex >= 33 || !access) return false;
         MinecraftServer server = player.getServer();
         CompanionJournal journal = JOURNALS.get(server);
         if (journal == null || journal.isReadOnly()) return false;
