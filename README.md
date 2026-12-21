@@ -4,7 +4,9 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 ## Current playable feature set
 
-Current development version: **0.3.0**. The artifact name follows `bodyguard_companion-<version>.jar`; bump `mod_version` for every new downloadable build.
+Documentation/contract revision: **0.3.1** adds the proposed GUI Hub and Mod Sync architecture. The new Hub shell, radial wheel, filters, loadouts, waypoints and optional adapters are design work, not yet part of the playable feature set. See `docs/GUI_HUB_SPEC.md`.
+
+Current development version: **0.3.1**. The artifact name follows `bodyguard_companion-<version>.jar`; bump `mod_version` for every new downloadable build.
 
 - Creates exactly one owner-bound Companion profile automatically when each eligible player first joins; one player's Companion is never shared as another player's Companion.
 - Keeps the Companion active while its owner is online; parks it on logout and restores it on login.
@@ -78,7 +80,7 @@ The current GUI can change behavior modes, follow an online player, adjust follo
 1. Install Minecraft Java Edition 1.20.1.
 2. Install Minecraft Forge 47.4.5 (Forge 47.x may work, but 47.4.5 is the tested target).
 3. Use Java 17.
-4. Put bodyguard_companion-0.3.0.jar in the mods folder.
+4. Put bodyguard_companion-0.3.1.jar in the mods folder.
 5. For multiplayer, install the mod on the server and on each client that joins it.
 6. Back up important worlds before testing a new mod build.
 
