@@ -207,5 +207,6 @@
   "bodyguard_companion.access.transfer.declined": "%s declined the ownership transfer.",
   "bodyguard_companion.gui.tab.building": "Building",
   "bodyguard_companion.work_order.build_platform": "Build 3×3 platform",
-  "bodyguard_companion.gui.inventory.sort": "Sort and compact storage"
+  "bodyguard_companion.gui.inventory.sort": "Sort and compact storage",
+  "bodyguard_companion.inventory.sorted": "Storage sorted. Freed %s slots."
 }
