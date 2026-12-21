@@ -91,17 +91,24 @@ public final class LocalSkinManager {
     private static ResourceLocation loadTexture(UUID entityId, String name) {
         Path file = resolveSkinFile(name);
         if (file == null || !Files.isRegularFile(file)) return null;
-        try (InputStream input = Files.newInputStream(file)) {
-            NativeImage image = NativeImage.read(input);
-            if (image.getWidth() != 64 || image.getHeight() != 64) {
-                image.close();
-                return null;
+        try {
+            // Apply() validates file size before loading, but getTexture() also
+            // reaches this method after a restart. Keep the limit here so lazy
+            // reloads cannot bypass the PNG size guard.
+            long size = Files.size(file);
+            if (size <= 0 || size > MAX_FILE_BYTES) return null;
+            try (InputStream input = Files.newInputStream(file)) {
+                NativeImage image = NativeImage.read(input);
+                if (image.getWidth() != 64 || image.getHeight() != 64) {
+                    image.close();
+                    return null;
+                }
+                ResourceLocation id = textureId(entityId);
+                releaseTexture(entityId);
+                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+                LOADED_TEXTURES.put(entityId, id);
+                return id;
             }
-            ResourceLocation id = textureId(entityId);
-            releaseTexture(entityId);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
-            LOADED_TEXTURES.put(entityId, id);
-            return id;
         } catch (IOException | RuntimeException failure) {
             return null;
         }

@@ -23,6 +23,7 @@ public final class CompanionWorkStatusHarness {
         String workOrder = read("com/konthaikoi/bodyguard/data/CompanionWorkOrder.java");
         String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
         String screen = read("com/konthaikoi/bodyguard/client/CompanionScreen.java");
+        String localSkin = read("com/konthaikoi/bodyguard/client/LocalSkinManager.java");
         String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
         String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
         List<String> statuses = List.of("idle", "searching", "moving", "working",
@@ -110,6 +111,11 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "hasUnreachableItem()", "report unreachable drops instead of retrying forever");
         require(pickupGoal, "unreachableItems.clear()", "reset unreachable-item cache when collection task is disabled");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
+        require(localSkin, "Files.size(file)", "PNG size validation on every local skin load path");
+        require(localSkin, "size > MAX_FILE_BYTES", "local skin size cap also applies to lazy reloads");
+        require(localSkin, "public static ResourceLocation getTexture(UUID entityId)", "restart-safe local skin lookup");
+        require(screen, "LocalSkinManager.apply(companionKey, localSkinDraft)", "GUI local PNG apply action");
+        require(screen, "LocalSkinManager.openSkinFolder()", "GUI local PNG folder shortcut");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
         String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
