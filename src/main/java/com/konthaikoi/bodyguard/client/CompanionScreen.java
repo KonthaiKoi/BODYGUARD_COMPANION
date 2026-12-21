@@ -31,12 +31,16 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, BUILDING, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, EXPLORE, ACCESS }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, PROFILE, SETTINGS, EXPLORE, MANAGEMENT }
     private enum SearchCategory { ITEMS, BIOMES, PLACES }
+    private enum ExploreView { SEARCH, ROUTE }
+    private enum ManagementView { MEMBERS, TRANSFER }
     private record SearchEntry(String id, String label) {}
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
+    private ExploreView exploreView = ExploreView.SEARCH;
+    private ManagementView managementView = ManagementView.MEMBERS;
     private boolean queueMode;
     private EditBox nameInput;
     private EditBox playerInput;
@@ -126,7 +130,7 @@ public final class CompanionScreen extends Screen {
         searchResultButtons.clear();
         searchPreviousButton = null;
         searchNextButton = null;
-        if (tab != Tab.APPEARANCE) skinStatus = Component.empty();
+        if (tab != Tab.PROFILE) skinStatus = Component.empty();
         int left = width / 2 - 184;
         int top = height / 2 - 130;
         Tab[] tabs = Tab.values();
@@ -150,15 +154,11 @@ public final class CompanionScreen extends Screen {
             case OVERVIEW -> buildOverview(left, contentTop);
             case BEHAVIOR -> buildBehavior(left, contentTop);
             case WORK -> buildWork(left, contentTop);
-            case BUILDING -> buildBuilding(left, contentTop);
             case EQUIPMENT -> buildEquipment(left, contentTop);
-            case IDENTITY -> buildIdentity(left, contentTop);
-            case APPEARANCE -> buildAppearance(left, contentTop);
+            case PROFILE -> buildProfile(left, contentTop);
             case SETTINGS -> buildSettings(left, contentTop);
-            case OWNERSHIP -> buildOwnership(left, contentTop);
-            case SEARCH -> buildSearch(left, contentTop);
-            case EXPLORE -> buildExplore(left, contentTop);
-            case ACCESS -> buildAccess(left, contentTop);
+            case EXPLORE -> buildExplorePage(left, contentTop);
+            case MANAGEMENT -> buildManagementPage(left, contentTop);
         }
 
         Button emergencyStop = Button.builder(Component.translatable("bodyguard_companion.gui.stop"),
@@ -212,20 +212,18 @@ public final class CompanionScreen extends Screen {
         addRenderableWidget(button);
     }
 
-    private void buildBuilding(int left, int top) {
-        addWorkButton(left + 12, top + 88, "build_platform");
-        addWorkButton(left + 170, top + 88, "build_wall");
-        addQueueModeToggle(left + 12, top + 166, 308);
-    }
-
     private void buildWork(int left, int top) {
+        // Gathering, farming and construction are all work orders, so keep
+        // them together in one predictable two-column grid.
         addWorkButton(left + 12, top + 88, "woodcutting");
         addWorkButton(left + 170, top + 88, "stone_mining");
-        addWorkButton(left + 12, top + 114, "ore_mining");
-        addWorkButton(left + 170, top + 114, "farming");
-        addWorkButton(left + 12, top + 140, "planting");
-        addWorkButton(left + 170, top + 140, "collect_items");
-        addQueueModeToggle(left + 12, top + 166, 308);
+        addWorkButton(left + 12, top + 110, "ore_mining");
+        addWorkButton(left + 170, top + 110, "farming");
+        addWorkButton(left + 12, top + 132, "planting");
+        addWorkButton(left + 170, top + 132, "collect_items");
+        addWorkButton(left + 12, top + 154, "build_platform");
+        addWorkButton(left + 170, top + 154, "build_wall");
+        addQueueModeToggle(left + 12, top + 180, 308);
     }
 
     private void addQueueModeToggle(int x, int y, int buttonWidth) {
@@ -285,38 +283,38 @@ public final class CompanionScreen extends Screen {
         addRenderableWidget(button);
     }
 
-    private void buildIdentity(int left, int top) {
-        nameInput = new EditBox(font, left + 12, top + 92, 210, 20,
+    private void buildProfile(int left, int top) {
+        nameInput = new EditBox(font, left + 12, top + 72, 210, 20,
                 Component.translatable("bodyguard_companion.companion.name"));
         nameInput.setMaxLength(32);
         nameInput.setValue(nameDraft);
         nameInput.setHint(Component.translatable("bodyguard_companion.companion.name"));
         nameInput.active = isOwner();
         addRenderableWidget(nameInput);
-        Button apply = Button.builder(Component.translatable("bodyguard_companion.companion.rename"),
-                button -> { nameDraft = nameInput.getValue(); send("rename", nameDraft); })
-                .bounds(left + 230, top + 92, 90, 20).build();
-        apply.active = isOwner();
-        addRenderableWidget(apply);
-        Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.rename.reset"),
-                button -> { nameDraft = ""; send("rename_reset", ""); })
-                .bounds(left + 12, top + 122, 150, 20).build();
-        reset.active = isOwner();
-        addRenderableWidget(reset);
-    }
 
-    private void buildAppearance(int left, int top) {
-        // Online skin copy remains available, but is no longer the only option.
-        playerInput = new EditBox(font, left + 12, top + 92, 210, 20,
+        Button rename = Button.builder(Component.translatable("bodyguard_companion.companion.rename"),
+                button -> { nameDraft = nameInput.getValue(); send("rename", nameDraft); })
+                .bounds(left + 230, top + 72, 90, 20).build();
+        rename.active = isOwner();
+        addRenderableWidget(rename);
+
+        Button resetName = Button.builder(Component.translatable("bodyguard_companion.companion.rename.reset"),
+                button -> { nameDraft = ""; send("rename_reset", ""); })
+                .bounds(left + 12, top + 95, 308, 18).build();
+        resetName.active = isOwner();
+        addRenderableWidget(resetName);
+
+        playerInput = new EditBox(font, left + 12, top + 118, 210, 20,
                 Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.setMaxLength(16);
         playerInput.setValue(skinPlayerDraft);
         playerInput.setHint(Component.translatable("bodyguard_companion.gui.skin_player"));
         playerInput.active = isOwner();
         addRenderableWidget(playerInput);
+
         Button applyOnline = Button.builder(Component.translatable("bodyguard_companion.gui.apply_skin"),
                 button -> { skinPlayerDraft = playerInput.getValue(); send("skin_player", skinPlayerDraft); })
-                .bounds(left + 230, top + 92, 90, 20).build();
+                .bounds(left + 230, top + 118, 90, 20).build();
         applyOnline.active = isOwner();
         addRenderableWidget(applyOnline);
 
@@ -324,47 +322,54 @@ public final class CompanionScreen extends Screen {
                 button -> {
                     UUID companionKey = companion.getCompanionId() == null
                             ? companion.getUUID() : companion.getCompanionId();
-                    // A local offline PNG has higher render priority; clear it so
-                    // copying the owner's online skin takes effect immediately.
                     LocalSkinManager.reset(companionKey);
                     send("skin_owner", "");
-                    skinStatus = Component.translatable("bodyguard_companion.local_skin.owner_applied");
-                }).bounds(left + 12, top + 118, 308, 20).build();
+                    showSkinStatus(Component.translatable("bodyguard_companion.local_skin.owner_applied"));
+                }).bounds(left + 12, top + 141, 308, 18).build();
         copyOwnerSkin.active = isOwner();
         addRenderableWidget(copyOwnerSkin);
 
-        localSkinInput = new EditBox(font, left + 12, top + 154, 210, 20,
+        localSkinInput = new EditBox(font, left + 12, top + 164, 210, 20,
                 Component.translatable("bodyguard_companion.gui.local_skin_file"));
         localSkinInput.setMaxLength(64);
         localSkinInput.setValue(localSkinDraft);
         localSkinInput.setHint(Component.translatable("bodyguard_companion.gui.local_skin_file"));
         localSkinInput.active = isOwner();
         addRenderableWidget(localSkinInput);
+
         Button applyLocal = Button.builder(Component.translatable("bodyguard_companion.gui.local_skin_apply"),
                 button -> {
                     localSkinDraft = localSkinInput.getValue();
                     UUID companionKey = companion.getCompanionId() == null
                             ? companion.getUUID() : companion.getCompanionId();
-                    skinStatus = LocalSkinManager.apply(companionKey, localSkinDraft);
-                }).bounds(left + 230, top + 154, 90, 20).build();
+                    showSkinStatus(LocalSkinManager.apply(companionKey, localSkinDraft));
+                }).bounds(left + 230, top + 164, 90, 20).build();
         applyLocal.active = isOwner();
         addRenderableWidget(applyLocal);
 
         Button openFolder = Button.builder(Component.translatable("bodyguard_companion.gui.local_skin_folder"),
-                button -> skinStatus = LocalSkinManager.openSkinFolder())
-                .bounds(left + 12, top + 182, 150, 20).build();
+                button -> showSkinStatus(LocalSkinManager.openSkinFolder()))
+                .bounds(left + 12, top + 187, 150, 18).build();
         openFolder.active = isOwner();
         addRenderableWidget(openFolder);
-        Button reset = Button.builder(Component.translatable("bodyguard_companion.companion.skin.default"),
+
+        Button resetSkin = Button.builder(Component.translatable("bodyguard_companion.companion.skin.default"),
                 button -> {
                     UUID companionKey = companion.getCompanionId() == null
                             ? companion.getUUID() : companion.getCompanionId();
                     LocalSkinManager.reset(companionKey);
                     send("skin_reset", "");
-                    skinStatus = Component.translatable("bodyguard_companion.local_skin.reset");
-                }).bounds(left + 170, top + 182, 150, 20).build();
-        reset.active = isOwner();
-        addRenderableWidget(reset);
+                    showSkinStatus(Component.translatable("bodyguard_companion.local_skin.reset"));
+                }).bounds(left + 170, top + 187, 150, 18).build();
+        resetSkin.active = isOwner();
+        addRenderableWidget(resetSkin);
+    }
+
+    private void showSkinStatus(Component message) {
+        skinStatus = message == null ? Component.empty() : message;
+        if (minecraft != null && minecraft.player != null && !skinStatus.getString().isBlank()) {
+            minecraft.player.displayClientMessage(skinStatus, false);
+        }
     }
 
     private void buildSettings(int left, int top) {
@@ -402,10 +407,37 @@ public final class CompanionScreen extends Screen {
         // requested or transmitted by this offline-first build.
     }
 
-    private void buildSearch(int left, int top) {
+    private void buildExplorePage(int left, int top) {
+        addExploreViewButton(left + 12, top + 68, ExploreView.SEARCH,
+                "bodyguard_companion.gui.explore.view.search");
+        addExploreViewButton(left + 170, top + 68, ExploreView.ROUTE,
+                "bodyguard_companion.gui.explore.view.route");
+        if (exploreView == ExploreView.SEARCH) {
+            buildSearchDrawer(left, top);
+        } else {
+            buildExploreControls(left, top);
+        }
+    }
+
+    private void addExploreViewButton(int x, int y, ExploreView view, String key) {
+        Component label = Component.translatable(key);
+        if (exploreView == view) label = Component.literal("◆ ").append(label);
+        addRenderableWidget(Button.builder(label, button -> {
+            exploreView = view;
+            if (view == ExploreView.SEARCH) {
+                searchScrollOffset = 0;
+                searchCatalogCache = List.of();
+                cachedSearchCategory = null;
+            }
+            buildWidgets();
+        }).bounds(x, y, 150, 18).build());
+    }
+
+    private void buildSearchDrawer(int left, int top) {
         searchDrawerLeft = left + 12;
-        searchDrawerTop = top + 120;
-        searchDrawerBottom = top + 204;
+        searchDrawerTop = top + 132;
+        searchDrawerBottom = top + 190;
+
         SearchCategory[] categories = SearchCategory.values();
         for (int i = 0; i < categories.length; i++) {
             SearchCategory selected = categories[i];
@@ -419,12 +451,12 @@ public final class CompanionScreen extends Screen {
                         searchCatalogCache = List.of();
                         cachedSearchCategory = null;
                         buildWidgets();
-                    }).bounds(left + 12 + i * 104, top + 78, 96, 18).build();
+                    }).bounds(left + 12 + i * 104, top + 90, 96, 16).build();
             categoryButton.active = isOwner();
             addRenderableWidget(categoryButton);
         }
 
-        searchQueryInput = new EditBox(font, left + 12, top + 100, 308, 20,
+        searchQueryInput = new EditBox(font, left + 12, top + 110, 308, 18,
                 Component.translatable("bodyguard_companion.gui.search.query.placeholder"));
         searchQueryInput.setMaxLength(128);
         searchQueryInput.setValue(searchQueryDraft);
@@ -441,7 +473,7 @@ public final class CompanionScreen extends Screen {
             final int selectedRow = row;
             Button result = Button.builder(Component.empty(),
                     button -> selectSearchEntry(selectedRow))
-                    .bounds(left + 12, top + 122 + row * 20, 308, 18).build();
+                    .bounds(left + 12, top + 132 + row * 18, 308, 16).build();
             result.visible = false;
             result.active = false;
             searchResultButtons.add(result);
@@ -450,10 +482,10 @@ public final class CompanionScreen extends Screen {
 
         searchPreviousButton = Button.builder(Component.literal("<"),
                 button -> scrollSearchResults(-3))
-                .bounds(left + 12, top + 184, 82, 18).build();
+                .bounds(left + 12, top + 190, 82, 16).build();
         searchNextButton = Button.builder(Component.literal(">"),
                 button -> scrollSearchResults(3))
-                .bounds(left + 238, top + 184, 82, 18).build();
+                .bounds(left + 238, top + 190, 82, 16).build();
         searchPreviousButton.active = false;
         searchNextButton.active = false;
         addRenderableWidget(searchPreviousButton);
@@ -461,8 +493,8 @@ public final class CompanionScreen extends Screen {
         refreshSearchRows();
     }
 
-    private void buildExplore(int left, int top) {
-        scanChunkInput = new EditBox(font, left + 12, top + 110, 92, 20,
+    private void buildExploreControls(int left, int top) {
+        scanChunkInput = new EditBox(font, left + 12, top + 112, 92, 18,
                 Component.translatable("bodyguard_companion.gui.explore.count"));
         scanChunkInput.setMaxLength(5);
         scanChunkInput.setValue(scanChunkDraft);
@@ -473,26 +505,26 @@ public final class CompanionScreen extends Screen {
         Button start = Button.builder(Component.translatable("bodyguard_companion.gui.explore.start"), button -> {
             scanChunkDraft = scanChunkInput.getValue().strip();
             send("explore_start", scanChunkDraft);
-        }).bounds(left + 112, top + 110, 208, 20).build();
+        }).bounds(left + 112, top + 112, 208, 18).build();
         start.active = isOwner();
         addRenderableWidget(start);
 
         Button pause = Button.builder(Component.translatable("bodyguard_companion.gui.explore.pause"),
                 button -> send("explore_pause", ""))
-                .bounds(left + 12, top + 140, 96, 20).build();
+                .bounds(left + 12, top + 138, 96, 18).build();
         pause.active = isOwner() && (companion.getExplorationState() == 1
                 || companion.getExplorationState() == 4);
         addRenderableWidget(pause);
 
         Button resume = Button.builder(Component.translatable("bodyguard_companion.gui.explore.resume"),
                 button -> send("explore_resume", ""))
-                .bounds(left + 116, top + 140, 96, 20).build();
+                .bounds(left + 116, top + 138, 96, 18).build();
         resume.active = isOwner() && companion.getExplorationState() == 2;
         addRenderableWidget(resume);
 
         Button stop = Button.builder(Component.translatable("bodyguard_companion.gui.explore.stop"),
                 button -> send("explore_stop", ""))
-                .bounds(left + 220, top + 140, 100, 20).build();
+                .bounds(left + 220, top + 138, 100, 18).build();
         stop.active = isOwner() && (companion.getExplorationState() == 1
                 || companion.getExplorationState() == 2 || companion.getExplorationState() == 4);
         addRenderableWidget(stop);
@@ -600,8 +632,29 @@ public final class CompanionScreen extends Screen {
         searchStatus = Component.literal(entry.label());
     }
 
+    private void buildManagementPage(int left, int top) {
+        addManagementViewButton(left + 12, top + 68, ManagementView.MEMBERS,
+                "bodyguard_companion.gui.management.view.members");
+        addManagementViewButton(left + 170, top + 68, ManagementView.TRANSFER,
+                "bodyguard_companion.gui.management.view.transfer");
+        if (managementView == ManagementView.MEMBERS) {
+            buildAccess(left, top);
+        } else {
+            buildOwnership(left, top);
+        }
+    }
+
+    private void addManagementViewButton(int x, int y, ManagementView view, String key) {
+        Component label = Component.translatable(key);
+        if (managementView == view) label = Component.literal("◆ ").append(label);
+        addRenderableWidget(Button.builder(label, button -> {
+            managementView = view;
+            buildWidgets();
+        }).bounds(x, y, 150, 18).build());
+    }
+
     private void buildOwnership(int left, int top) {
-        ownerInput = new EditBox(font, left + 12, top + 104, 205, 20,
+        ownerInput = new EditBox(font, left + 12, top + 124, 205, 20,
                 Component.translatable("bodyguard_companion.gui.transfer_player"));
         ownerInput.setMaxLength(16);
         ownerInput.setValue(ownerDraft);
@@ -627,7 +680,7 @@ public final class CompanionScreen extends Screen {
                         ownerDraft = "";
                         buildWidgets();
                     }
-                }).bounds(left + 230, top + 104, 90, 20).build();
+                }).bounds(left + 230, top + 124, 90, 20).build();
         transfer.active = isPrimaryOwner();
         addRenderableWidget(transfer);
 
@@ -637,7 +690,7 @@ public final class CompanionScreen extends Screen {
                     transferTargetDraft = "";
                     ownerDraft = "";
                     buildWidgets();
-                }).bounds(left + 12, top + 134, 150, 20).build();
+                }).bounds(left + 12, top + 152, 150, 18).build();
         cancel.active = isPrimaryOwner() && transferArmed;
         addRenderableWidget(cancel);
     }
@@ -680,10 +733,10 @@ public final class CompanionScreen extends Screen {
         ArrayList<Map.Entry<UUID, CompanionRole>> members =
                 new ArrayList<>(companion.getAuthorizedMembers().entrySet());
         members.sort(Comparator.comparing(entry -> entry.getKey().toString()));
-        int pageCount = Math.max(1, (members.size() + 3) / 4);
+        int pageCount = Math.max(1, (members.size() + 2) / 3);
         memberPage = Math.max(0, Math.min(memberPage, pageCount - 1));
-        int start = memberPage * 4;
-        for (int i = 0; i < 4 && start + i < members.size(); i++) {
+        int start = memberPage * 3;
+        for (int i = 0; i < 3 && start + i < members.size(); i++) {
             Map.Entry<UUID, CompanionRole> entry = members.get(start + i);
             UUID playerId = entry.getKey();
             CompanionRole currentRole = entry.getValue();
@@ -707,17 +760,17 @@ public final class CompanionScreen extends Screen {
             Button previous = Button.builder(Component.literal("<"), button -> {
                 memberPage = Math.max(0, memberPage - 1);
                 buildWidgets();
-            }).bounds(left + 12, top + 212, 26, 14).build();
+            }).bounds(left + 12, top + 194, 26, 14).build();
             previous.active = memberPage > 0;
             addRenderableWidget(previous);
             Button page = Button.builder(Component.literal((memberPage + 1) + "/" + pageCount),
-                    button -> {}).bounds(left + 42, top + 212, 42, 14).build();
+                    button -> {}).bounds(left + 42, top + 194, 42, 14).build();
             page.active = false;
             addRenderableWidget(page);
             Button next = Button.builder(Component.literal(">"), button -> {
                 memberPage = Math.min(pageCount - 1, memberPage + 1);
                 buildWidgets();
-            }).bounds(left + 88, top + 212, 26, 14).build();
+            }).bounds(left + 88, top + 194, 26, 14).build();
             next.active = memberPage + 1 < pageCount;
             addRenderableWidget(next);
         }
@@ -789,12 +842,11 @@ public final class CompanionScreen extends Screen {
         } else if (tab == Tab.WORK) {
             Component activeWork = Component.translatable("bodyguard_companion.work_order."
                     + companion.getWorkOrder().name().toLowerCase(Locale.ROOT));
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.work.current", activeWork),
-                    left + 12, top + 96, 0xFFF3F6FA, false);
             Component taskStatus = Component.translatable(companion.getWorkStatus().translationKey());
-            Component statusLine = Component.translatable("bodyguard_companion.gui.work.status", taskStatus);
-            graphics.drawString(font, font.split(statusLine, 336).get(0),
-                    left + 12, top + 216, 0xFFB8DCCF, false);
+            Component currentStatus = Component.translatable("bodyguard_companion.gui.work.current_status",
+                    activeWork, taskStatus);
+            graphics.drawString(font, font.split(currentStatus, 336).get(0),
+                    left + 12, top + 96, 0xFFF3F6FA, false);
         } else if (tab == Tab.EQUIPMENT) {
             drawEquipmentLine(graphics, left + 12, top + 94, "mainhand", EquipmentSlot.MAINHAND);
             drawEquipmentLine(graphics, left + 170, top + 94, "offhand", EquipmentSlot.OFFHAND);
@@ -802,40 +854,28 @@ public final class CompanionScreen extends Screen {
             drawEquipmentLine(graphics, left + 170, top + 122, "chest", EquipmentSlot.CHEST);
             drawEquipmentLine(graphics, left + 12, top + 150, "legs", EquipmentSlot.LEGS);
             drawEquipmentLine(graphics, left + 170, top + 150, "feet", EquipmentSlot.FEET);
-        } else if (tab == Tab.IDENTITY) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.name_hint"),
-                    left + 12, top + 96, 0xD0D8E0, false);
-        } else if (tab == Tab.APPEARANCE) {
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.skin_hint"),
-                    left + 12, top + 96, 0xD0D8E0, false);
-            graphics.drawString(font, Component.translatable("bodyguard_companion.gui.local_skin_hint"),
-                    left + 12, top + 166, 0xD0D8E0, false);
-            if (!skinStatus.getString().isBlank()) {
-                graphics.drawString(font, font.split(skinStatus, 120).get(0),
-                        left + 12, top + 236, 0xFFE4C76B, false);
-            }
-        } else if (tab == Tab.OWNERSHIP) {
+        } else if (tab == Tab.MANAGEMENT && managementView == ManagementView.TRANSFER) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_hint"),
-                    left + 12, top + 96, 0xFFFFFF, false);
+                    left + 12, top + 116, 0xFFFFFF, false);
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.ownership_warning"),
-                    left + 12, top + 114, 0xD0D8E0, false);
+                    left + 12, top + 134, 0xD0D8E0, false);
             if (transferArmed) {
-                graphics.drawString(font, Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
-                        transferTargetDraft), left + 12, top + 186, 0xFFFFCC66, false);
+                Component confirmation = Component.translatable("bodyguard_companion.gui.confirm_transfer_to",
+                        transferTargetDraft);
+                graphics.drawString(font, font.split(confirmation, 308).get(0),
+                        left + 12, top + 202, 0xFFFFCC66, false);
             }
-        } else if (tab == Tab.SEARCH) {
+        } else if (tab == Tab.EXPLORE && exploreView == ExploreView.SEARCH) {
             int first = filteredSearchEntries.isEmpty() ? 0 : searchScrollOffset + 1;
             int last = Math.min(filteredSearchEntries.size(), searchScrollOffset + 3);
-            Component page = Component.translatable("bodyguard_companion.gui.search.range",
-                    first, last, filteredSearchEntries.size());
-            graphics.drawCenteredString(font, page, left + 184, top + 218, 0xFFFFFF);
-            if (!searchStatus.getString().isBlank()) {
-                graphics.drawString(font, font.split(searchStatus, 300).get(0),
-                        left + 12, top + 92, 0xFFB8DCCF, false);
-            }
-        } else if (tab == Tab.EXPLORE) {
+            Component footer = searchStatus.getString().isBlank()
+                    ? Component.translatable("bodyguard_companion.gui.search.range",
+                            first, last, filteredSearchEntries.size())
+                    : Component.literal(font.plainSubstrByWidth(searchStatus.getString(), 140));
+            graphics.drawCenteredString(font, footer, left + 184, top + 218, 0xFFFFFF);
+        } else if (tab == Tab.EXPLORE && exploreView == ExploreView.ROUTE) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.explore.hint"),
-                    left + 12, top + 92, 0xD0D8E0, false);
+                    left + 12, top + 116, 0xD0D8E0, false);
             int state = companion.getExplorationState();
             Component status = Component.translatable(switch (state) {
                 case 1 -> "bodyguard_companion.gui.explore.status.active";
@@ -844,10 +884,20 @@ public final class CompanionScreen extends Screen {
                 case 4 -> "bodyguard_companion.gui.explore.status.travelling";
                 default -> "bodyguard_companion.gui.explore.status.idle";
             });
-            graphics.drawString(font, status, left + 12, top + 190, 0xFFFFFF, false);
+            graphics.drawString(font, status, left + 12, top + 188, 0xFFFFFF, false);
+            int total = Math.max(1, companion.getExplorationTotal());
+            int progress = Math.max(0, Math.min(total, companion.getExplorationProgress()));
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.explore.progress",
-                    companion.getExplorationProgress(), companion.getExplorationTotal()),
-                    left + 12, top + 208, 0xFFB8DCCF, false);
+                    progress, companion.getExplorationTotal()),
+                    left + 12, top + 204, 0xFFB8DCCF, false);
+            int barWidth = 308;
+            graphics.fill(left + 12, top + 218, left + 12 + barWidth, top + 224, 0xFF273542);
+            int filledWidth = Math.round(barWidth * (progress / (float) total));
+            if (filledWidth > 0) {
+                graphics.fill(left + 12, top + 218, left + 12 + filledWidth, top + 224, 0xFF52B788);
+            }
+        }
+
         } else if (tab == Tab.SETTINGS) {
             graphics.drawString(font, Component.translatable("bodyguard_companion.gui.follow_distance",
                     companion.getFollowDistance()), left + 12, top + 106, 0xFFFFFF, false);
@@ -873,7 +923,8 @@ public final class CompanionScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (tab == Tab.SEARCH && mouseX >= searchDrawerLeft && mouseX <= searchDrawerLeft + 308
+        if (tab == Tab.EXPLORE && exploreView == ExploreView.SEARCH
+                && mouseX >= searchDrawerLeft && mouseX <= searchDrawerLeft + 308
                 && mouseY >= searchDrawerTop && mouseY <= searchDrawerBottom) {
             scrollSearchResults(delta > 0.0D ? -1 : 1);
             return true;

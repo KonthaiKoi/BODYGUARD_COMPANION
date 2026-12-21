@@ -124,7 +124,7 @@
   "bodyguard_companion.work_order.ore_mining": "Mine ores",
   "bodyguard_companion.work_order.farming": "Harvest crops",
   "bodyguard_companion.work_order.planting": "Plant crops",
-  "bodyguard_companion.gui.tab.work": "Work",
+  "bodyguard_companion.gui.tab.work": "Tasks",
   "bodyguard_companion.gui.work.hint": "Woodcutting works without tools. Mining requires a suitable pickaxe. Nearby drops are picked up automatically; use Collect dropped items to search farther.",
   "bodyguard_companion.gui.owner_name": "Owner: %s",
   "bodyguard_companion.command.status.detailed": "Companion: %s | Mode: %s | Work: %s",
@@ -147,7 +147,7 @@
   "bodyguard_companion.gui.work.current": "Current task: %s",
   "bodyguard_companion.work_order.collect_items": "Collect dropped items",
   "bodyguard_companion.alert.threat_nearby": "Your companion noticed a nearby creature targeting you.",
-  "bodyguard_companion.gui.local_skin_file": "Local PNG filename",
+  "bodyguard_companion.gui.local_skin_file": "Local PNG filename (64×64)",
   "bodyguard_companion.gui.local_skin_apply": "Apply local skin",
   "bodyguard_companion.gui.local_skin_folder": "Open skin folder",
   "bodyguard_companion.gui.local_skin_hint": "Offline skin: place a 64x64 PNG in config/bodyguard_companion/skins, then enter its file name.",
@@ -254,5 +254,12 @@
   "bodyguard_companion.explore.resumed": "Exploration resumed.",
   "bodyguard_companion.explore.stopped": "Exploration stopped. Progress was saved.",
   "bodyguard_companion.explore.completed": "Exploration complete: %s chunks visited, %s skipped.",
-  "bodyguard_companion.gui.explore.status.travelling": "Walking to search destination"
+  "bodyguard_companion.gui.explore.status.travelling": "Walking to search destination",
+  "bodyguard_companion.gui.tab.profile": "Profile",
+  "bodyguard_companion.gui.tab.management": "Manage",
+  "bodyguard_companion.gui.explore.view.search": "Search",
+  "bodyguard_companion.gui.explore.view.route": "Area route",
+  "bodyguard_companion.gui.management.view.members": "Members",
+  "bodyguard_companion.gui.management.view.transfer": "Transfer owner",
+  "bodyguard_companion.gui.work.current_status": "Current: %1$s — %2$s"
 }

@@ -110,6 +110,20 @@ public final class CompanionExplorationHarness {
                 "remote commands still require owner or manager permission");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
         require(th, "bodyguard_companion.gui.tab.explore", "Thai exploration label");
+        require(screen, "private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, PROFILE, SETTINGS, EXPLORE, MANAGEMENT }",
+                "compact grouped main navigation");
+        require(screen, "private void buildProfile(int left, int top)",
+                "name and skin controls share one profile page");
+        require(screen, "addWorkButton(left + 170, top + 154, \"build_wall\")",
+                "construction orders are grouped with work orders");
+        require(screen, "private void buildExplorePage(int left, int top)",
+                "search and route exploration share one page");
+        require(screen, "private void buildManagementPage(int left, int top)",
+                "member and ownership controls share one management page");
+        require(en, "bodyguard_companion.gui.tab.profile", "English profile label");
+        require(th, "bodyguard_companion.gui.tab.profile", "Thai profile label");
+        require(en, "bodyguard_companion.gui.management.view.transfer", "English transfer subtab");
+        require(th, "bodyguard_companion.gui.management.view.transfer", "Thai transfer subtab");
         require(en, "Bodyguard is walking to the search result", "English destination travel feedback");
         require(th, "บอดี้การ์ดกำลังเดินทางไปยังจุดที่ค้นพบ", "Thai destination travel feedback");
         require(packet, "CompanionSearchService.findBiome(player, companion, packet.value)",

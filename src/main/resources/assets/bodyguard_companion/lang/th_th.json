@@ -147,7 +147,7 @@
   "bodyguard_companion.gui.work.current": "งานปัจจุบัน: %s",
   "bodyguard_companion.work_order.collect_items": "เก็บไอเทมที่ตกอยู่",
   "bodyguard_companion.alert.threat_nearby": "บอดี้การ์ดตรวจพบสิ่งมีชีวิตใกล้ตัวที่กำลังมุ่งเป้ามาที่คุณ",
-  "bodyguard_companion.gui.local_skin_file": "ชื่อไฟล์ PNG ในเครื่อง",
+  "bodyguard_companion.gui.local_skin_file": "ชื่อไฟล์ PNG ในเครื่อง (64×64)",
   "bodyguard_companion.gui.local_skin_apply": "ใช้สกินออฟไลน์",
   "bodyguard_companion.gui.local_skin_folder": "เปิดโฟลเดอร์สกิน",
   "bodyguard_companion.gui.local_skin_hint": "สกินออฟไลน์: วางไฟล์ PNG ขนาด 64x64 ใน config/bodyguard_companion/skins แล้วกรอกชื่อไฟล์",
@@ -254,5 +254,12 @@
   "bodyguard_companion.explore.resumed": "สำรวจต่อแล้ว",
   "bodyguard_companion.explore.stopped": "หยุดสำรวจแล้ว ความคืบหน้าถูกบันทึกไว้",
   "bodyguard_companion.explore.completed": "สำรวจเสร็จแล้ว: ผ่าน %s ชังก์ ข้าม %s ชังก์",
-  "bodyguard_companion.gui.explore.status.travelling": "กำลังเดินทางไปยังตำแหน่งที่ค้นพบ"
+  "bodyguard_companion.gui.explore.status.travelling": "กำลังเดินทางไปยังตำแหน่งที่ค้นพบ",
+  "bodyguard_companion.gui.tab.profile": "โปรไฟล์",
+  "bodyguard_companion.gui.tab.management": "จัดการ",
+  "bodyguard_companion.gui.explore.view.search": "ค้นหา",
+  "bodyguard_companion.gui.explore.view.route": "สำรวจพื้นที่",
+  "bodyguard_companion.gui.management.view.members": "สมาชิก",
+  "bodyguard_companion.gui.management.view.transfer": "โอนเจ้าของ",
+  "bodyguard_companion.gui.work.current_status": "งานปัจจุบัน: %1$s — %2$s"
 }
