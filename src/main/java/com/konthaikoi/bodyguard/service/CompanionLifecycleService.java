@@ -106,10 +106,10 @@ public final class CompanionLifecycleService {
 
         BodyguardEntity active = profile == null ? null : findLoadedEntity(server, profile.getActiveEntityId());
         if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE) {
-            if (active == null
-                    && owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) {
-                // Restore the existing UUID from its last confirmed chunk before
-                // considering any projection change. Never silently invent a second entity.
+            if (active == null) {
+                // Resolve the original entity in its recorded dimension even if
+                // the owner has changed dimensions. A verified live projection can
+                // then be migrated; an unlocated projection is never replaced blindly.
                 active = findActiveEntityForRecall(server, profile);
             }
             if (active == null || !active.isAlive()
