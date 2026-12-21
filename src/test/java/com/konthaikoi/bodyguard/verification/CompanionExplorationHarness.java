@@ -45,6 +45,18 @@ public final class CompanionExplorationHarness {
                 "mouse-wheel pagination");
         require(screen, "SearchCategory.values()", "single multi-category search drawer");
         require(screen, "registry.getTagNames()", "modded structure-tag catalog");
+        require(service, "startItemSearch(ServerPlayer owner, BodyguardEntity companion, String itemId)",
+                "item search starts a bounded exploration route");
+        require(service, "CompanionExplorationSavedData.MAX_SCAN_CHUNKS",
+                "item search uses the full 10,000 chunk bound");
+        require(packet, "case \"search_item\"",
+                "search drawer item selection starts an exploration-backed item search");
+        require(screen, 'send("search_item", entry.id())',
+                "item selection uses the exploration-backed search action");
+        require(en, "Searching for %1$s while walking up to %2$s chunks",
+                "English item search feedback");
+        require(th, "กำลังค้นหา %1$s โดยเดินสำรวจได้สูงสุด %2$s ชังก์",
+                "Thai item search feedback");
         require(packet, "case \"explore_start\"", "start route action");
         require(packet, "case \"explore_resume\"", "resume route action");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
