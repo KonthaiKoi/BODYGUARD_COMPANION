@@ -168,6 +168,7 @@
   "bodyguard_companion.search.biome.matched": "ไม่พบ %1$s ตรงตัว จึงเลือกไบโอมที่ใกล้เคียงที่สุดให้: %2$s",
   "bodyguard_companion.search.biome.not_found": "ค้นหาไบโอม %s ไม่พบในระยะค้นหา",
   "bodyguard_companion.search.biome.found": "พบไบโอม %s ใกล้พิกัด X: %s, Y: %s, Z: %s",
+  "bodyguard_companion.search.structure.cooldown": "กรุณารอสักครู่ก่อนค้นหาสถานที่อีกครั้ง",
   "bodyguard_companion.search.structure.not_found": "ไม่พบโครงสร้างที่ตรงกับแท็ก %s ในระยะค้นหา",
   "bodyguard_companion.search.structure.found": "พบโครงสร้างจากแท็ก %s ใกล้พิกัด X: %s, Y: %s, Z: %s",
   "bodyguard_companion.search.target.travel_started": "บอดี้การ์ดกำลังเดินทางไปยังจุดที่ค้นพบ พิกัด X: %s, Y: %s, Z: %s",
