@@ -17,7 +17,8 @@ public final class ModBlocks {
             "bodyguard_corpse", () -> new CorpseBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BROWN)
                     .strength(-1.0F)
-                    .noOcclusion()));
+                    .noOcclusion()
+                    .noCollission()));
 
     private ModBlocks() {}
 }
