@@ -14,8 +14,18 @@ public final class CombatTargetPolicyHarness {
         String meleeGoal = read(root + "entity/ai/CompanionMeleeAttackGoal.java");
         String entity = read(root + "entity/BodyguardEntity.java");
         String events = read(root + "service/CompanionLifecycleEvents.java");
+        String entityTags = read(root + "registry/BodyguardEntityTags.java");
+        String hostileTag = read("src/main/resources/data/bodyguard_companion/tags/entity_types/hostile.json");
+        String equipment = read(root + "service/CompanionEquipmentHandler.java");
         require(policy, "currentTarget == owner || currentTarget == companion", "pre-existing owner/Companion threat gate");
         require(policy, "candidate instanceof Enemy", "hostile mobs are proactively intercepted");
+        require(policy, "candidate.getType().is(BodyguardEntityTags.HOSTILE)",
+                "datapack-tagged modded hostiles are proactively intercepted");
+        require(entityTags, '"hostile"', "stable modded hostile entity tag");
+        require(hostileTag, '"minecraft:warden"', "vanilla hostile defaults in 1.20.1 tag");
+        require(equipment, "getAttributeModifiers(EquipmentSlot.MAINHAND)",
+                "modded main-hand equipment compatibility");
+        require(equipment, "Attributes.ATTACK_DAMAGE", "modded combat item attribute compatibility");
         require(policy, "DEFENSIVE_ACQUISITION_RADIUS = 24.0D", "defensive acquisition range is explicit");
         require(policy, "hostile.distanceToSqr(owner)", "hostile acquisition considers owner proximity");
         require(policy, "hostile.isAlliedTo(companion)", "allied mobs rejected");
