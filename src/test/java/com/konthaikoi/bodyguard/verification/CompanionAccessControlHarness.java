@@ -59,6 +59,10 @@ public final class CompanionAccessControlHarness {
                 "mode requests target the exact clicked Companion");
         require(packet, "setWorkOrderForCompanion(player, companion, order)",
                 "work requests target the exact clicked Companion");
+        require(packet, "CompanionWorkOrder.valueOf(packet.value.toUpperCase(Locale.ROOT))",
+                "invalid work IDs are rejected instead of silently cancelling the current task");
+        require(packet, "catch (IllegalArgumentException ignored)", "malformed work-order packet handling");
+
         require(packet, "setDisplayNameForCompanion(player, companion, packet.value)",
                 "rename requests target the exact clicked Companion");
         require(packet, "setFoodPolicyForCompanion(",
