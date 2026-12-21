@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "bodyguard_companion:block/bodyguard_corpse"
+    }
+  }
+}
