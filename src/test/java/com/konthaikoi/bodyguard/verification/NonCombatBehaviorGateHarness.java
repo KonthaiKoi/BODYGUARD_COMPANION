@@ -25,16 +25,18 @@ public final class NonCombatBehaviorGateHarness {
                 "dedicated owner-defense target selector");
         require(entity, "new OwnerFollowGoal(", "owner-follow goal");
         require(entity, "new CompanionWorkGoal(", "work goal");
-        require(target, "extends NearestAttackableTargetGoal<Monster>", "hostile Monster-only target type");
+        require(target, "extends NearestAttackableTargetGoal<Mob>", "Mob target type includes compatible modded subclasses");
         require(target, "currentTarget == owner || currentTarget == companion",
                 "existing attack on owner or Companion");
         require(target, "companion.getMode() != CompanionMode.PASSIVE",
                 "PASSIVE mode combat shutdown");
-        require(target, "target instanceof Monster", "non-player hostile entity filter");
+        require(target, "target instanceof Mob mob", "only AI-controlled mob entities can be selected");
         String lifecycle = Files.readString(SOURCE_ROOT.resolve(Path.of(
                 "com", "konthaikoi", "bodyguard", "service", "CompanionLifecycleEvents.java")),
                 StandardCharsets.UTF_8);
         require(lifecycle, "LivingChangeTargetEvent", "Forge target-change hook");
+        require(lifecycle, "event.getEntity() instanceof Mob hostile",
+                "target redirection supports modded Mob subclasses");
         require(lifecycle, "event.getNewTarget() instanceof ServerPlayer owner",
                 "only an already selected player target can be redirected");
         require(lifecycle, "candidate.getMode() != CompanionMode.PASSIVE",
@@ -45,7 +47,7 @@ public final class NonCombatBehaviorGateHarness {
         require(target, "owner.level() != level", "same-dimension owner validation");
         forbid(target, "Player.class", "player targeting");
         forbid(target, "setTarget(", "rewriting unrelated creature targets");
-        System.out.println("OwnerDefenseCombatGateHarness: hostile attackers only; neutral/passive mobs, unrelated fights, PvP and PASSIVE mode are excluded.");
+        System.out.println("OwnerDefenseCombatGateHarness: mobs already targeting owner/Companion are supported; idle creatures, unrelated fights, PvP and PASSIVE mode are excluded.");
     }
     private static void require(String source, String fragment, String label) {
         if (!source.contains(fragment)) throw new AssertionError("Missing owner-defense rule: " + label);
