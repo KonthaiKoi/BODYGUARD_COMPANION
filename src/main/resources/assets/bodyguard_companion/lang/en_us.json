@@ -87,6 +87,8 @@
   "item.bodyguard_companion.recall_whistle": "Bodyguard Recall Whistle",
   "bodyguard_companion.recall.success": "Your bodyguard has returned to a safe spot nearby.",
   "bodyguard_companion.recall.failed": "Your bodyguard could not be recalled. Make sure it is active and in the same dimension.",
+  "bodyguard_companion.search.item.matched": "Could not find %1$s exactly, so selected the closest item: %2$s.",
+  "bodyguard_companion.search.item.not_found": "No close item match found for %s. Try a shorter name.",
   "item.bodyguard_companion.bodyguard_remains": "Bodyguard Remains",
   "bodyguard_companion.hiring_contract.not_needed": "You can only use a hiring contract after your bodyguard has died.",
   "bodyguard_companion.hiring_contract.used": "A new bodyguard has been hired.",
