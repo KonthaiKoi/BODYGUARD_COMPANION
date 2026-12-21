@@ -10,10 +10,11 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/** Recovery-only menu: corpse slots can be withdrawn but never filled or used to respawn a Companion. */
+/** Recovery-only menu. All corpse withdrawals go through a journal transaction. */
 public final class CorpseMenu extends AbstractContainerMenu {
     private static final int CORPSE_END = 36;
     private static final int PLAYER_START = 36;
@@ -37,7 +38,8 @@ public final class CorpseMenu extends AbstractContainerMenu {
         this.generation = generation;
         this.corpsePos = corpsePos;
         if (playerInventory.player instanceof ServerPlayer serverPlayer) {
-            this.corpseInventory = new CorpseRecoveryContainer(serverPlayer, corpseId, companionId, generation, corpsePos);
+            this.corpseInventory = new CorpseRecoveryContainer(serverPlayer, corpseId,
+                    companionId, generation, corpsePos);
         } else {
             this.corpseInventory = new SimpleContainer(CORPSE_END);
         }
@@ -62,8 +64,6 @@ public final class CorpseMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) return true;
-        if (corpseInventory instanceof CorpseRecoveryContainer container
-                && container.hasWriteFailed()) return false;
         return CompanionLifecycleService.canOpenCorpseAt(serverPlayer,
                 corpseId, companionId, generation, corpsePos)
                 && player.distanceToSqr(corpsePos.getX() + 0.5D,
@@ -71,16 +71,37 @@ public final class CorpseMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // Do not let vanilla cursor, drag, number-key, double-click or shift-click
+        // paths mutate the corpse mirror. Only this explicit server-side route
+        // can authorize a withdrawal.
+        if (slotId >= 0 && slotId < CORPSE_END) {
+            if (!(player instanceof ServerPlayer serverPlayer)
+                    || !(corpseInventory instanceof CorpseRecoveryContainer container)) return;
+            if (!stillValid(player)) return;
+            if (clickType != ClickType.PICKUP && clickType != ClickType.QUICK_MOVE) return;
+            if (clickType == ClickType.PICKUP && button != 0 && button != 1) return;
+            Slot source = slots.get(slotId);
+            if (!source.hasItem()) return;
+            int amount = source.getItem().getCount();
+            if (clickType == ClickType.PICKUP && button == 1) amount = (amount + 1) / 2;
+            if (container.requestWithdrawal(slotId, amount)) {
+                container.reloadFromRecord();
+                broadcastChanges();
+                if (player.containerMenu != null) player.containerMenu.broadcastChanges();
+            }
+            return;
+        }
+        // Player slots remain usable, but nothing can be deposited into the
+        // corpse because every corpse slot is intercepted above.
+        if (slotId >= PLAYER_START && slotId < PLAYER_END) {
+            super.clicked(slotId, button, clickType, player);
+        }
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || index >= PLAYER_START) return ItemStack.EMPTY;
-        Slot source = slots.get(index);
-        if (!source.hasItem()) return ItemStack.EMPTY;
-        ItemStack original = source.getItem().copy();
-        ItemStack remainder = original.copy();
-        if (!moveItemStackTo(remainder, PLAYER_START, PLAYER_END, true)) return ItemStack.EMPTY;
-        source.set(remainder.isEmpty() ? ItemStack.EMPTY : remainder);
-        source.onTake(player, remainder);
-        return original;
+        return ItemStack.EMPTY;
     }
 
     private static final class RecoverySlot extends Slot {
@@ -88,5 +109,6 @@ public final class CorpseMenu extends AbstractContainerMenu {
             super(container, index, x, y);
         }
         @Override public boolean mayPlace(ItemStack stack) { return false; }
+        @Override public boolean mayPickup(Player player) { return false; }
     }
 }
