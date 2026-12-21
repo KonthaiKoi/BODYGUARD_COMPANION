@@ -57,8 +57,9 @@ public final class CorpseBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    public boolean matches(UUID id, long generation) {
-        return id != null && companionId != null && companionId.equals(id)
-                && deathGeneration == generation && corpseId != null;
+    public boolean matches(UUID expectedCorpseId, UUID expectedCompanionId, long generation) {
+        return expectedCorpseId != null && expectedCorpseId.equals(corpseId)
+                && expectedCompanionId != null && expectedCompanionId.equals(companionId)
+                && deathGeneration == generation;
     }
 }
