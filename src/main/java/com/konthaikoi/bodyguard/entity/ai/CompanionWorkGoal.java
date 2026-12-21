@@ -488,7 +488,7 @@ public final class CompanionWorkGoal extends Goal {
                 origin.offset(radius, verticalRange, radius))) {
             if (!companion.level().hasChunkAt(pos)) continue;
             BlockPos immutablePos = pos.immutable();
-            if (failedTargets.contains(immutablePos)) continue;
+            if (failedTargets.containsKey(immutablePos)) continue;
             BlockState state = companion.level().getBlockState(pos);
             if (planting ? !isPlantingTarget(pos, state) : !isValidTarget(pos, state)) continue;
             candidates.add(immutablePos);
