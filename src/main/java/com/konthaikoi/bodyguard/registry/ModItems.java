@@ -31,7 +31,6 @@ public final class ModItems {
                     .icon(() -> new ItemStack(HIRING_CONTRACT.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(HIRING_CONTRACT.get());
-                        output.accept(BODYGUARD_REMAINS.get());
                         output.accept(RECALL_WHISTLE.get());
                     })
                     .build());
