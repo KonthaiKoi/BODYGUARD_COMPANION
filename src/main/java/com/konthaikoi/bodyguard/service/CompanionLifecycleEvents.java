@@ -43,6 +43,9 @@ public final class CompanionLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            // Resolve any interrupted corpse withdrawals before the player opens
+            // another recovery session or hires a new Companion.
+            CompanionLifecycleService.reconcileCorpseClaims(player);
             BodyguardEntity companion = CompanionLifecycleService.ensureActiveForOwner(player);
             player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                     companion != null ? "bodyguard_companion.login.ready" : "bodyguard_companion.login.failed"));
