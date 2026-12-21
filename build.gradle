@@ -193,6 +193,14 @@ tasks.register('verifyCompanionAccessControl', JavaExec) {
     mainClass = 'com.konthaikoi.bodyguard.verification.CompanionAccessControlHarness'
 }
 
+tasks.register('verifyCompanionInventorySorting', JavaExec) {
+    group = 'verification'
+    description = 'Checks storage-only inventory sorting, safe stack compaction and role authorization.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.konthaikoi.bodyguard.verification.CompanionInventorySortingHarness'
+}
+
 tasks.register('verifyCompanionRolePersistence', JavaExec) {
     group = 'verification'
     description = 'Checks bounded persisted Companion membership roles and lifecycle snapshot migration.'
@@ -293,6 +301,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyCompanionFeeding')
     dependsOn tasks.named('verifyCompanionRolePersistence')
     dependsOn tasks.named('verifyCompanionAccessControl')
+    dependsOn tasks.named('verifyCompanionInventorySorting')
     dependsOn tasks.named('verifyCompanionProfileMutations')
     dependsOn tasks.named('verifyCompanionInvitationPersistence')
     dependsOn tasks.named('verifyCompanionDeathEscrow')
