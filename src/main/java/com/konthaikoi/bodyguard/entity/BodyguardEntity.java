@@ -13,6 +13,7 @@ import com.konthaikoi.bodyguard.data.CompanionRole;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWanderGoal;
 import com.konthaikoi.bodyguard.entity.ai.OwnerFollowGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionBuildPlatformGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
 import net.minecraft.nbt.CompoundTag;
@@ -87,6 +88,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
+        this.goalSelector.addGoal(2, new CompanionBuildPlatformGoal(this));
         this.goalSelector.addGoal(3, new CompanionPickupGoal(this));
         this.goalSelector.addGoal(4, new CompanionWanderGoal(this));
         // Natural idle gaze: when no higher-priority task controls movement/look,
