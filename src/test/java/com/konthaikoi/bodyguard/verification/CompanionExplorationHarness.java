@@ -14,6 +14,7 @@ public final class CompanionExplorationHarness {
         String saved = read(root + "data/CompanionExplorationSavedData.java");
         String spiral = read(root + "data/ChunkSpiral.java");
         String service = read(root + "service/CompanionExplorationService.java");
+        String lifecycle = read(root + "service/CompanionLifecycleService.java");
         String goal = read(root + "entity/ai/CompanionExploreGoal.java");
         String entity = read(root + "entity/BodyguardEntity.java");
         String follow = read(root + "entity/ai/OwnerFollowGoal.java");
@@ -67,7 +68,7 @@ public final class CompanionExplorationHarness {
                 "item search uses the full 10,000 chunk bound");
         require(packet, "case \"search_item\"",
                 "search drawer item selection starts an exploration-backed item search");
-        require(service, "search_item", "owner and manager roles may run item searches");
+        require(lifecycle, "search_item", "owner and manager roles may run item searches");
         require(screen, "send(\"search_item\", entry.id())",
                 "item selection uses the exploration-backed search action");
         require(en, "Searching for %1$s while walking up to %2$s chunks",
