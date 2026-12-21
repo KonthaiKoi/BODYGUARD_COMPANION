@@ -15,7 +15,6 @@ import net.minecraft.world.phys.AABB;
 
 /** Travels to nearby dropped items when the owner explicitly assigns a collection task. */
 public final class CompanionPickupGoal extends Goal {
-    private static final double SEARCH_RADIUS = 20.0D;
     private static final long UNREACHABLE_RETRY_TICKS = 600L;
     private final BodyguardEntity companion;
     private ItemEntity target;
@@ -120,8 +119,10 @@ public final class CompanionPickupGoal extends Goal {
         companion.getNavigation().stop();
     }
 
+    /** Pickup searches obey the same owner-configured work radius as block tasks. */
     private ItemEntity findNearestItem() {
-        AABB area = companion.getBoundingBox().inflate(SEARCH_RADIUS, 6.0D, SEARCH_RADIUS);
+        double radius = companion.getWorkRadius();
+        AABB area = companion.getBoundingBox().inflate(radius, Math.max(2.0D, radius / 3.0D), radius);
         List<ItemEntity> nearby = companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
                         && companion.acceptsPickupItem(item.getItem())
@@ -149,7 +150,8 @@ public final class CompanionPickupGoal extends Goal {
     }
 
     private boolean hasUnreachableItem() {
-        AABB area = companion.getBoundingBox().inflate(SEARCH_RADIUS, 6.0D, SEARCH_RADIUS);
+        double radius = companion.getWorkRadius();
+        AABB area = companion.getBoundingBox().inflate(radius, Math.max(2.0D, radius / 3.0D), radius);
         return !companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
                         && companion.acceptsPickupItem(item.getItem())
@@ -157,7 +159,8 @@ public final class CompanionPickupGoal extends Goal {
     }
 
     private boolean hasMatchingDropWithoutSpace() {
-        AABB area = companion.getBoundingBox().inflate(SEARCH_RADIUS, 6.0D, SEARCH_RADIUS);
+        double radius = companion.getWorkRadius();
+        AABB area = companion.getBoundingBox().inflate(radius, Math.max(2.0D, radius / 3.0D), radius);
         return !companion.level().getEntitiesOfClass(ItemEntity.class, area,
                 item -> item.isAlive() && !item.getItem().isEmpty()
                         && companion.acceptsPickupItem(item.getItem())
