@@ -5,49 +5,47 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Source-level regression guard for restricted owner-defense combat. */
+/** Source-level regression guard for the shared defensive combat policy. */
 public final class NonCombatBehaviorGateHarness {
     private static final Path SOURCE_ROOT = Path.of("src", "main", "java");
-    private static final Path ENTITY_SOURCE = SOURCE_ROOT.resolve(
-            Path.of("com", "konthaikoi", "bodyguard", "entity", "BodyguardEntity.java"));
-    private static final Path TARGET_SOURCE = SOURCE_ROOT.resolve(
-            Path.of("com", "konthaikoi", "bodyguard", "entity", "ai", "OwnerDefenseTargetGoal.java"));
+    private static final String ROOT = "com/konthaikoi/bodyguard/";
     private NonCombatBehaviorGateHarness() {}
 
     public static void main(String[] args) throws IOException {
-        if (!Files.isRegularFile(ENTITY_SOURCE) || !Files.isRegularFile(TARGET_SOURCE)) {
-            throw new IOException("Cannot locate Companion entity or owner-defense target goal source.");
-        }
-        String entity = Files.readString(ENTITY_SOURCE, StandardCharsets.UTF_8);
-        String target = Files.readString(TARGET_SOURCE, StandardCharsets.UTF_8);
-        require(entity, "new MeleeAttackGoal(this, 1.2D, true)", "melee attack goal");
+        String entity = read(ROOT + "entity/BodyguardEntity.java");
+        String target = read(ROOT + "entity/ai/OwnerDefenseTargetGoal.java");
+        String melee = read(ROOT + "entity/ai/CompanionMeleeAttackGoal.java");
+        String policy = read(ROOT + "combat/CombatTargetPolicy.java");
+        String lifecycle = read(ROOT + "service/CompanionLifecycleEvents.java");
+
+        require(entity, "new CompanionMeleeAttackGoal(this, 1.2D, true)", "policy-gated melee attack goal");
         require(entity, "this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this))",
                 "dedicated owner-defense target selector");
         require(entity, "new OwnerFollowGoal(", "owner-follow goal");
         require(entity, "new CompanionWorkGoal(", "work goal");
-        require(target, "extends NearestAttackableTargetGoal<Mob>", "Mob target type includes compatible modded subclasses");
-        require(target, "currentTarget == owner || currentTarget == companion",
-                "existing attack on owner or Companion");
-        require(target, "companion.getMode() != CompanionMode.PASSIVE",
-                "PASSIVE mode combat shutdown");
-        require(target, "target instanceof Mob mob", "only AI-controlled mob entities can be selected");
-        String lifecycle = Files.readString(SOURCE_ROOT.resolve(Path.of(
-                "com", "konthaikoi", "bodyguard", "service", "CompanionLifecycleEvents.java")),
-                StandardCharsets.UTF_8);
+        require(target, "extends NearestAttackableTargetGoal<Mob>", "Mob target type includes compatible subclasses");
+        require(target, "CombatTargetPolicy.evaluateDefensiveTarget", "target acquisition uses central policy");
+        require(melee, "CombatTargetPolicy.evaluateDefensiveTarget", "melee continuation uses central policy");
+        require(policy, "currentTarget == owner || currentTarget == companion",
+                "only existing attacks on owner or Companion");
+        require(policy, "candidate instanceof Mob hostile", "only Mob targets are considered");
+        require(policy, "hostile.isAlliedTo(companion)", "allied mobs are excluded");
+        require(policy, "companion.getMode() == CompanionMode.PASSIVE", "PASSIVE mode combat shutdown");
         require(lifecycle, "LivingChangeTargetEvent", "Forge target-change hook");
-        require(lifecycle, "event.getEntity() instanceof Mob hostile",
-                "target redirection supports modded Mob subclasses");
+        require(lifecycle, "event.getEntity() instanceof Mob hostile", "modded Mob subclasses can be redirected");
         require(lifecycle, "event.getNewTarget() instanceof ServerPlayer owner",
-                "only an already selected player target can be redirected");
-        require(lifecycle, "candidate.getMode() != CompanionMode.PASSIVE",
-                "PASSIVE companions never draw hostile attention");
-        require(lifecycle, "hostile.hasLineOfSight(candidate)",
-                "mobs only redirect to visible nearby companions");
-        require(lifecycle, "event.setNewTarget(guard)", "hostile mob target is reassigned to the guard");
-        require(target, "owner.level() != level", "same-dimension owner validation");
-        forbid(target, "Player.class", "player targeting");
-        forbid(target, "setTarget(", "rewriting unrelated creature targets");
-        System.out.println("OwnerDefenseCombatGateHarness: mobs already targeting owner/Companion are supported; idle creatures, unrelated fights, PvP and PASSIVE mode are excluded.");
+                "only proposed owner targets can be redirected");
+        require(lifecycle, "CombatTargetPolicy.findDefenderFor(owner, hostile)",
+                "redirect uses the shared policy");
+        require(policy, "hostile.hasLineOfSight(companion)", "redirect requires line of sight");
+        require(lifecycle, "event.setNewTarget(defender)", "approved defender becomes the mob target");
+        forbid(policy, "Player.class", "player targeting");
+        forbid(policy, "setTarget(", "rewriting unrelated creature targets");
+        System.out.println("NonCombatBehaviorGateHarness: shared target policy excludes passive, allied, unrelated and player targets.");
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(SOURCE_ROOT.resolve(relative), StandardCharsets.UTF_8);
     }
     private static void require(String source, String fragment, String label) {
         if (!source.contains(fragment)) throw new AssertionError("Missing owner-defense rule: " + label);
