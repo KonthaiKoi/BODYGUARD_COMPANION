@@ -12,6 +12,7 @@ public final class CompanionFoodPolicyHarness {
     public static void main(String[] args) throws IOException {
         String root = "src/main/java/com/konthaikoi/bodyguard/";
         String entity = read(root + "entity/BodyguardEntity.java");
+        String feeding = read(root + "service/CompanionFeedingHandler.java");
         String service = read(root + "service/CompanionLifecycleService.java");
         String packet = read(root + "network/CompanionActionPacket.java");
         String screen = read(root + "client/CompanionScreen.java");
@@ -25,12 +26,12 @@ public final class CompanionFoodPolicyHarness {
         require(entity, "this.getFoodPolicy() == CompanionFoodPolicy.AUTOMATIC",
                 "autonomous eating obeys the selected policy");
         require(entity, "DATA_FOOD_POLICY", "synchronized food policy");
-        require(entity, "public InteractionResult mobInteract(Player player, InteractionHand hand)",
-                "owner-controlled manual feeding");
-        require(entity, "CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, this)",
+        require(feeding, "@SubscribeEvent", "manual feeding event handler");
+        require(feeding, "held.getFoodProperties(companion)", "manual feeding uses stack-specific food properties");
+        require(feeding, "CompanionLifecycleService.isAuthoritativeOwner(serverPlayer, companion)",
                 "manual feeding requires authoritative ownership");
-        require(entity, "held.shrink(1)", "manual feeding consumes one item outside creative mode");
-        require(entity, "food.getEffects().isEmpty()", "manual feeding rejects unsupported effect-bearing foods");
+        require(feeding, "held.shrink(1)", "manual feeding consumes one item outside creative mode");
+        require(feeding, "!food.getEffects().isEmpty()", "manual feeding rejects unsupported effect-bearing foods");
         require(service, "public static boolean setFoodPolicyForOwner", "owner-authorized policy mutation");
         require(service, "CompanionJournal.RecordType.PREPARE", "journal policy intent");
         require(service, "CompanionJournal.RecordType.COMMIT", "journal policy completion");

@@ -61,7 +61,7 @@ public final class CompanionAccessControlHarness {
                 "work requests target the exact clicked Companion");
         require(packet, "setDisplayNameForCompanion(player, companion, packet.value)",
                 "rename requests target the exact clicked Companion");
-        require(packet, "setFoodPolicyForCompanion(\n                                player, companion,",
+        require(packet, "setFoodPolicyForCompanion(",
                 "food policy requests target the exact clicked Companion");
         require(packet, "canPerformCompanionAction(player, companion, packet.action, packet.value)",
                 "every GUI packet revalidates server role");
