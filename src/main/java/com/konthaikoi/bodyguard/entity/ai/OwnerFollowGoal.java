@@ -21,7 +21,11 @@ public final class OwnerFollowGoal extends Goal {
     private final BodyguardEntity companion;
     private Player owner;
     private int navigationCooldown;
-    private int failedPathChecks;
+    private int stuckRecallCooldown;
+    private int noProgressTicks;
+    private double progressX;
+    private double progressY;
+    private double progressZ;
 
     public OwnerFollowGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -54,7 +58,8 @@ public final class OwnerFollowGoal extends Goal {
     @Override
     public void start() {
         navigationCooldown = 0;
-        failedPathChecks = 0;
+        stuckRecallCooldown = 0;
+        resetProgressTracking();
         updateNavigation();
     }
 
@@ -66,33 +71,64 @@ public final class OwnerFollowGoal extends Goal {
         companion.getLookControl().setLookAt(owner, 10.0F, companion.getMaxHeadXRot());
         double distance = companion.distanceToSqr(owner);
 
-        // If the owner has moved far away, try a safe nearby landing spot rather
-        // than allowing a failed long-distance path to leave the companion behind.
+        // The whistle/follow recovery uses a safe nearby landing spot for extreme
+        // separation rather than relying on an impossible long-distance path.
         if (distance > RECALL_DISTANCE_SQR && trySafeRecall()) {
-            failedPathChecks = 0;
             navigationCooldown = 10;
+            stuckRecallCooldown = 40;
+            resetProgressTracking();
             return;
         }
+
+        // Track actual displacement, not only Navigation.isDone(). A path can
+        // remain "active" while collision/pathing keeps the entity standing still.
+        if (tryRecoverWhenStuck(distance)) return;
 
         if (--navigationCooldown <= 0) {
             navigationCooldown = 10;
             updateNavigation();
-            if (companion.getNavigation().isDone() && distance > stopDistanceSqr()) {
-                failedPathChecks++;
-            } else {
-                failedPathChecks = 0;
-            }
-            if (failedPathChecks >= 6 && distance > STUCK_RECALL_DISTANCE_SQR) {
-                if (trySafeRecall()) failedPathChecks = 0;
-            }
         }
+        if (stuckRecallCooldown > 0) stuckRecallCooldown--;
     }
 
     @Override
     public void stop() {
         owner = null;
-        failedPathChecks = 0;
+        noProgressTicks = 0;
         companion.getNavigation().stop();
+    }
+
+    private boolean tryRecoverWhenStuck(double distanceSqr) {
+        if (distanceSqr <= stopDistanceSqr()) {
+            resetProgressTracking();
+            return false;
+        }
+
+        double progressSqr = companion.distanceToSqr(progressX, progressY, progressZ);
+        if (progressSqr > 0.04D) {
+            resetProgressTracking();
+            return false;
+        }
+        noProgressTicks++;
+        if (noProgressTicks < 60 || stuckRecallCooldown > 0
+                || distanceSqr <= STUCK_RECALL_DISTANCE_SQR) return false;
+
+        boolean recalled = trySafeRecall();
+        noProgressTicks = 0;
+        stuckRecallCooldown = 40;
+        if (recalled) {
+            navigationCooldown = 10;
+            resetProgressTracking();
+            return true;
+        }
+        return false;
+    }
+
+    private void resetProgressTracking() {
+        progressX = companion.getX();
+        progressY = companion.getY();
+        progressZ = companion.getZ();
+        noProgressTicks = 0;
     }
 
     private boolean isFollowingMode() {
