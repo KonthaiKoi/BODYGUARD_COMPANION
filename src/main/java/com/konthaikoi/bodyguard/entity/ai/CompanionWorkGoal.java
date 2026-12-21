@@ -27,6 +27,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.IPlantable;
@@ -261,11 +263,12 @@ public final class CompanionWorkGoal extends Goal {
             Block.dropResources(state, level, harvestedPos, blockEntity, companion, tool);
             level.destroyBlock(harvestedPos, false, companion);
             collectNearbyDrops(harvestedPos);
-            ItemStack replantingItem = seedForCrop(state);
-            if (!replantingItem.isEmpty() && consumeOne(replantingItem)) {
-                Block replantingBlock = cropForSeed(replantingItem);
-                if (replantingBlock != null) {
-                    level.setBlock(harvestedPos, replantingBlock.defaultBlockState(), 3);
+            ItemStack replantingItem = seedForCrop(state, harvestedPos);
+            if (!replantingItem.isEmpty()) {
+                BlockState replantingState = plantingStateForSeed(replantingItem, harvestedPos);
+                if (replantingState != null && replantingState.canSurvive(level, harvestedPos)
+                        && consumeOne(replantingItem)) {
+                    level.setBlock(harvestedPos, replantingState, 3);
                 }
             }
             damageTool(tool);
@@ -748,6 +751,22 @@ public final class CompanionWorkGoal extends Goal {
                 && blockItem.getBlock() instanceof IPlantable;
     }
 
+    private ItemStack seedForCrop(BlockState state, BlockPos pos) {
+        ItemStack vanillaSeed = seedForCrop(state);
+        if (!vanillaSeed.isEmpty()) return vanillaSeed;
+        // A modded crop can be replanted when its matching IPlantable seed is
+        // already in Companion storage and Forge confirms that the soil accepts it.
+        for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
+            ItemStack candidate = companion.getInventory().getItem(slot);
+            if (candidate.isEmpty()) continue;
+            BlockState plantState = plantingStateForSeed(candidate, pos);
+            if (plantState != null && plantState.getBlock() == state.getBlock()) {
+                return candidate.copyWithCount(1);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     private ItemStack seedForCrop(BlockState state) {
         if (state.is(Blocks.WHEAT)) return new ItemStack(Items.WHEAT_SEEDS);
         if (state.is(Blocks.CARROTS)) return new ItemStack(Items.CARROT);
@@ -782,7 +801,7 @@ public final class CompanionWorkGoal extends Goal {
     private boolean consumeOne(ItemStack template) {
         for (int slot = 0; slot < companion.getInventory().getContainerSize(); slot++) {
             ItemStack stack = companion.getInventory().getItem(slot);
-            if (!stack.isEmpty() && ItemStack.isSameItem(stack, template)) {
+            if (!stack.isEmpty() && ItemStack.isSameItemSameTags(stack, template)) {
                 stack.shrink(1);
                 companion.getInventory().setChanged();
                 return true;
@@ -793,6 +812,9 @@ public final class CompanionWorkGoal extends Goal {
 
     private boolean isFarmHarvestTarget(BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) return true;
+        // Forge's shared crop tag lets compatible modded crops participate. Their
+        // integer growth property is inspected instead of assuming a vanilla class.
+        if (state.is(Tags.Blocks.CROPS) && hasReachedMatureCropAge(state)) return true;
         if (state.is(Blocks.NETHER_WART)) return state.getValue(NetherWartBlock.AGE) >= 3;
 
         // Harvest upper segments of renewable plants while preserving the base.
@@ -801,6 +823,18 @@ public final class CompanionWorkGoal extends Goal {
         return stackedPlant
                 && companion.level().getBlockState(pos.below()).is(state.getBlock())
                 && !companion.level().getBlockState(pos.above()).is(state.getBlock());
+    }
+
+    private boolean hasReachedMatureCropAge(BlockState state) {
+        for (Property<?> property : state.getProperties()) {
+            if (!(property instanceof IntegerProperty age)) continue;
+            String propertyName = age.getName();
+            if (!propertyName.equals("age") && !propertyName.equals("growth")
+                    && !propertyName.equals("stage")) continue;
+            int maximum = age.getPossibleValues().stream().mapToInt(Integer::intValue).max().orElse(0);
+            if (maximum > 0 && state.getValue(age) >= maximum) return true;
+        }
+        return false;
     }
 
     private boolean isMiningCandidate(CompanionWorkOrder order, BlockState state) {
