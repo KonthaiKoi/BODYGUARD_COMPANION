@@ -1434,16 +1434,22 @@ public final class CompanionLifecycleService {
         candidate.setLastLocation(dimension, entity.getX(), entity.getY(), entity.getZ());
         candidate.setLoadout(entity.saveLoadout());
         UUID operationId = UUID.randomUUID();
+        boolean prepared = false;
         try {
             append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
+            prepared = true;
             data.putProfile(candidate);
             append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
             data.putProfile(candidate);
             writeSnapshotIfSafe(server, journal, data);
         } catch (IOException failure) {
-            candidate.markError();
-            data.putProfile(candidate);
-            LOGGER.error("Could not durably record the Companion's last location; recovery was locked.", failure);
+            // A failed PREPARE is only a skipped location refresh; a failed COMMIT
+            // is ambiguous and must lock the profile until journal recovery.
+            if (prepared) {
+                candidate.markError();
+                data.putProfile(candidate);
+            }
+            LOGGER.error("Could not durably record the Companion's last location.", failure);
         }
     }
 
