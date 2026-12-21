@@ -18,6 +18,12 @@ public final class FollowTargetFallbackHarness {
                 StandardCharsets.UTF_8);
         String th = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/th_th.json"),
                 StandardCharsets.UTF_8);
+        String whistleRecipe = Files.readString(Path.of(
+                "src/main/resources/data/bodyguard_companion/recipes/recall_whistle.json"),
+                StandardCharsets.UTF_8);
+        String whistleModel = Files.readString(Path.of(
+                "src/main/resources/assets/bodyguard_companion/models/item/recall_whistle.json"),
+                StandardCharsets.UTF_8);
 
         require(service, "owner == target", "reject following oneself");
         require(service, "owner.getServer() != target.getServer()", "reject follow targets from another server");
@@ -50,6 +56,8 @@ public final class FollowTargetFallbackHarness {
                 "capture location when a Companion leaves a level");
         require(events, "CompanionLifecycleService.recordCompanionLocation(companion, level)",
                 "persist location from the leave-level event");
+        require(service, "companion.level() != owner.serverLevel()",
+                "refuse cross-dimension recall without silently replacing the active generation");
         require(service, "findSafeSpawn(destination.serverLevel(), destination, companion)",
                 "safe recall uses the full safe-spawn resolver");
         require(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)",
@@ -63,6 +71,10 @@ public final class FollowTargetFallbackHarness {
         forbid(follow, "level.noCollision(companion)", "duplicate partial recall collision check");
         require(en, "bodyguard_companion.follow.target_unavailable", "English fallback notification");
         require(th, "bodyguard_companion.follow.target_unavailable", "Thai fallback notification");
+        require(whistleRecipe, "minecraft:iron_nugget", "survival whistle recipe iron ingredient");
+        require(whistleRecipe, "minecraft:string", "survival whistle recipe string ingredient");
+        require(whistleRecipe, "bodyguard_companion:recall_whistle", "survival whistle recipe output");
+        require(whistleModel, "minecraft:item/goat_horn", "whistle item model texture");
 
         System.out.println("FollowTargetFallbackHarness: disconnect, dimension fallback and shared recall gates passed.");
     }
