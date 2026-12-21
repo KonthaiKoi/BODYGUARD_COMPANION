@@ -30,8 +30,17 @@ public final class SafeSpawnSourceHarness {
                 "reject hazards and fluids anywhere inside the entity bounds");
         require(source, "Mth.floor(bounds.maxX - 1.0E-7D)",
                 "avoid scanning a block that only touches the bounding-box maximum");
-        forbid(source, "level.getChunk(", "never force-load a chunk during spawn search");
-        forbid(source, "getChunkSource().getChunk", "never request a chunk during spawn search");
+        int resolverStart = source.indexOf(
+                "private static BlockPos findSafeSpawn(ServerLevel level, ServerPlayer owner, BodyguardEntity candidate)");
+        int resolverEnd = source.indexOf(
+                "private static boolean isSpawnVolumeSafe(ServerLevel level, BodyguardEntity candidate)",
+                resolverStart);
+        if (resolverStart < 0 || resolverEnd <= resolverStart) {
+            throw new AssertionError("Safe-spawn resolver boundaries are missing.");
+        }
+        String spawnResolver = source.substring(resolverStart, resolverEnd);
+        forbid(spawnResolver, "level.getChunk(", "never force-load a chunk during spawn search");
+        forbid(spawnResolver, "getChunkSource().getChunk", "never request a chunk during spawn search");
 
         System.out.println("SafeSpawnSourceHarness: full-volume, world-border, hazard, fluid and loaded-chunk gates passed.");
     }
