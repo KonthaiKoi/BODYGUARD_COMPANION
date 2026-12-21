@@ -51,6 +51,13 @@ public final class CompanionInvitationPersistenceHarness {
         check(Double.isFinite(sanitized.getLastX()) && Double.isFinite(sanitized.getLastY())
                         && Double.isFinite(sanitized.getLastZ()),
                 "non-finite saved coordinates must never reach spawn logic");
+        damagedLocation.putDouble("LastX", 30_000_001.0D);
+        damagedLocation.putDouble("LastY", 5000.0D);
+        damagedLocation.putDouble("LastZ", -30_000_001.0D);
+        CompanionProfile outOfBounds = CompanionProfile.load(damagedLocation);
+        check(outOfBounds.getLastX() == 0.0D && outOfBounds.getLastY() == 0.0D
+                        && outOfBounds.getLastZ() == 0.0D,
+                "out-of-world coordinates must be reset before lifecycle snapshots are created");
         check(roleInvite.equals(decoded.getInvitation(inviteId)),
                 "role invitations must survive SavedData serialization");
         check(transferInvite.equals(decoded.getInvitation(transferId)),
