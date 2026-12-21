@@ -25,6 +25,7 @@ public final class CompanionExploreGoal extends Goal {
     private int pathCooldown;
     private int pathFailures;
     private int ticksOnChunk;
+    private boolean finalDestinationWaypoint;
 
     public CompanionExploreGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -49,6 +50,7 @@ public final class CompanionExploreGoal extends Goal {
         pathCooldown = 0;
         pathFailures = 0;
         ticksOnChunk = 0;
+        finalDestinationWaypoint = false;
     }
 
     @Override
@@ -63,13 +65,14 @@ public final class CompanionExploreGoal extends Goal {
         ChunkPos target = plan.targetMode()
                 ? nextChunkToward(companion.chunkPosition(), destination) : destination;
 
-        if (!target.equals(targetChunk)) {
+        if (!target.equals(targetChunk) || finalDestinationChunk != finalDestinationWaypoint) {
             targetChunk = target;
             waypoint = null;
             loadWaitTicks = 0;
             pathFailures = 0;
             ticksOnChunk = 0;
             pathCooldown = 0;
+            finalDestinationWaypoint = finalDestinationChunk;
             if (plan.targetMode()) CompanionExplorationService.syncEntity(companion);
         }
 
