@@ -745,7 +745,8 @@ public final class CompanionScreen extends Screen {
             CompanionRole currentRole = entry.getValue();
             int y = top + 140 + i * 17;
             String shortId = playerId.toString().substring(0, 8);
-            String memberName = shortId;
+            String memberName = Component.translatable(
+                    "bodyguard_companion.access.member.offline", shortId).getString();
             if (minecraft != null && minecraft.getConnection() != null) {
                 var playerInfo = minecraft.getConnection().getPlayerInfo(playerId);
                 if (playerInfo != null && playerInfo.getProfile() != null) {
