@@ -9,7 +9,6 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraftforge.common.ToolActions;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -47,7 +46,7 @@ public final class CompanionEquipmentHandler {
     }
 
     /**
-     * Uses Forge ToolActions and attack attributes in addition to vanilla classes,
+     * Uses Forge ToolActions in addition to vanilla classes,
      * so compatible items from other Forge mods can be equipped without a hard
      * dependency on those mods.
      */
@@ -61,9 +60,6 @@ public final class CompanionEquipmentHandler {
                 || stack.canPerformAction(ToolActions.PICKAXE_DIG)
                 || stack.canPerformAction(ToolActions.SHOVEL_DIG)
                 || stack.canPerformAction(ToolActions.HOE_DIG)
-                || stack.canPerformAction(ToolActions.SWORD_DIG)
-                || stack.canPerformAction(ToolActions.SHEARS_DIG)
-                || stack.canPerformAction(ToolActions.SHIELD_BLOCK)
-                || stack.getAttributeModifiers(EquipmentSlot.MAINHAND).containsKey(Attributes.ATTACK_DAMAGE);
+                || stack.canPerformAction(ToolActions.SHEARS_DIG);
     }
 }
