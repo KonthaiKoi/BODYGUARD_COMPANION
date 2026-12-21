@@ -42,7 +42,13 @@ public final class CompanionExplorationHarness {
         require(entity, "getExplorationProgress()", "synchronized progress");
         require(follow, "CompanionExplorationService.isActive(companion)", "follow yields during exploration");
         require(screen, "mouseScrolled(double mouseX, double mouseY, double delta)",
-                "mouse-wheel pagination");
+                "mouse-wheel search drawer scrolling");
+        require(screen, "int startIndex = searchScrollOffset;",
+                "scroll the result drawer one entry at a time");
+        require(screen, "searchScrollOffset + row",
+                "select the correct visible row after scrolling");
+        require(en, "Showing %s–%s of %s", "English search drawer range");
+        require(th, "แสดง %s–%s จาก %s รายการ", "Thai search drawer range");
         require(screen, "SearchCategory.values()", "single multi-category search drawer");
         require(screen, "registry.getTagNames()", "modded structure-tag catalog");
         require(screen, "entries.add(new SearchEntry(id.toString(), display))",
