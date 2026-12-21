@@ -21,6 +21,7 @@ public final class CompanionWorkStatusHarness {
         String pickupGoal = read("com/konthaikoi/bodyguard/entity/ai/CompanionPickupGoal.java");
         String buildGoal = read("com/konthaikoi/bodyguard/entity/ai/CompanionBuildPlatformGoal.java");
         String workOrder = read("com/konthaikoi/bodyguard/data/CompanionWorkOrder.java");
+        String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
         String screen = read("com/konthaikoi/bodyguard/client/CompanionScreen.java");
         List<String> statuses = List.of("idle", "searching", "moving", "working",
                 "waiting_for_supplies", "no_target", "blocked_by_rules", "unreachable", "inventory_full");
