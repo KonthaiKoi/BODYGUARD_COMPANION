@@ -31,6 +31,8 @@ public final class CompanionBuildPlatformGoal extends Goal {
     private final List<BlockPos> targets = new ArrayList<>();
     private int targetIndex;
     private int cooldown;
+    private int failedPathAttempts;
+    private int retryCooldown;
 
     public CompanionBuildPlatformGoal(BodyguardEntity companion) {
         this.companion = companion;
@@ -39,8 +41,15 @@ public final class CompanionBuildPlatformGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (companion.level().isClientSide
-                || companion.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM) return false;
+        if (companion.level().isClientSide) return false;
+        if (companion.getWorkOrder() != CompanionWorkOrder.BUILD_PLATFORM) {
+            retryCooldown = 0;
+            return false;
+        }
+        if (retryCooldown > 0) {
+            retryCooldown--;
+            return false;
+        }
         Level level = companion.level();
         if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
             companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
@@ -93,12 +102,14 @@ public final class CompanionBuildPlatformGoal extends Goal {
     public boolean canContinueToUse() {
         return companion.isAlive()
                 && companion.getWorkOrder() == CompanionWorkOrder.BUILD_PLATFORM
+                && companion.getWorkStatus() != CompanionWorkStatus.BLOCKED_BY_RULES
                 && targetIndex < targets.size();
     }
 
     @Override
     public void start() {
         cooldown = 0;
+        failedPathAttempts = 0;
         companion.setWorkStatus(CompanionWorkStatus.WORKING);
     }
 
@@ -119,12 +130,24 @@ public final class CompanionBuildPlatformGoal extends Goal {
         }
         if (companion.distanceToSqr(target.getX() + 0.5D, target.getY() + 0.5D,
                 target.getZ() + 0.5D) > BUILD_REACH_SQR) {
-            companion.getNavigation().moveTo(target.getX() + 0.5D, target.getY(),
-                    target.getZ() + 0.5D, 1.0D);
+            if (cooldown-- <= 0 || companion.getNavigation().isDone()) {
+                companion.getNavigation().moveTo(target.getX() + 0.5D, target.getY(),
+                        target.getZ() + 0.5D, 1.0D);
+                cooldown = 10;
+                if (companion.getNavigation().isDone()) failedPathAttempts++;
+                else failedPathAttempts = 0;
+                if (failedPathAttempts >= 6) {
+                    retryCooldown = 40;
+                    targetIndex = targets.size();
+                    companion.getNavigation().stop();
+                    companion.setWorkStatus(CompanionWorkStatus.UNREACHABLE);
+                    return;
+                }
+            }
             companion.setWorkStatus(CompanionWorkStatus.MOVING);
-            cooldown = 10;
             return;
         }
+        failedPathAttempts = 0;
         if (!level.getBlockState(target).isAir() || !isSafeSupport(level, target.below(), target)) {
             companion.setWorkStatus(CompanionWorkStatus.BLOCKED_BY_RULES);
             return;
