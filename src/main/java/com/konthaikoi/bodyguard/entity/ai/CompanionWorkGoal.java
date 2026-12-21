@@ -164,7 +164,8 @@ public final class CompanionWorkGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         CompanionWorkOrder order = companion.getWorkOrder();
-        if (order == CompanionWorkOrder.NONE || order == CompanionWorkOrder.COLLECT_ITEMS) return false;
+        if (order == CompanionWorkOrder.NONE || order == CompanionWorkOrder.COLLECT_ITEMS
+                || order == CompanionWorkOrder.BUILD_PLATFORM) return false;
         if (companion.getWorkStatus() == CompanionWorkStatus.BLOCKED_BY_RULES) return false;
         if (companion.getWorkStatus() == CompanionWorkStatus.INVENTORY_FULL
                 && !companion.hasInventoryCapacity()) return false;
