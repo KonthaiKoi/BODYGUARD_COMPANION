@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.chunk.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
