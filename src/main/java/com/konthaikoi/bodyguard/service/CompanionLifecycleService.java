@@ -546,7 +546,6 @@ public final class CompanionLifecycleService {
         if (player == null || player.getServer() == null || corpseId == null) return null;
         CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
         for (CompanionProfile profile : data.getProfiles()) {
-            if (!player.getUUID().equals(profile.getOwnerId())) continue;
             CompoundTag record = profile.getCorpseRecord(corpseId);
             if (record != null && player.getUUID().equals(record.getUUID("OwnerId"))
                     && profile.getCompanionId().equals(record.getUUID("CompanionId"))) return profile;
@@ -560,7 +559,7 @@ public final class CompanionLifecycleService {
                 || !profile.getCompanionId().equals(companionId)
                 || !corpseId.equals(record.getUUID("CorpseId"))
                 || !companionId.equals(record.getUUID("CompanionId"))
-                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
+                || !record.hasUUID("OwnerId")
                 || record.getLong("DeathGeneration") != generation) return false;
         String state = record.getString("State");
         return "AVAILABLE".equals(state) || "RECOVERING".equals(state);
@@ -574,6 +573,7 @@ public final class CompanionLifecycleService {
         if (profile == null || !profile.getCompanionId().equals(companionId)) return false;
         CompoundTag record = profile.getCorpseRecord(corpseId);
         if (!isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation)
+                || !player.getUUID().equals(record.getUUID("OwnerId"))
                 || !player.serverLevel().dimension().location().toString().equals(record.getString("Dimension")))
             return false;
         int[] packed = record.getIntArray("HandlePosition");
@@ -594,7 +594,8 @@ public final class CompanionLifecycleService {
         // This command is an owner-only recovery path for claim-protected or
         // otherwise inaccessible corpses. Record identity and owner are still
         // checked, and the same journal transaction guards both access paths.
-        return isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation);
+        return isRecoverableCorpseRecord(profile, record, corpseId, companionId, generation)
+                && player.getUUID().equals(record.getUUID("OwnerId"));
     }
 
     public static List<String> getRecoverableCorpseFallbacks(ServerPlayer player) {
@@ -602,7 +603,6 @@ public final class CompanionLifecycleService {
         if (player == null || player.getServer() == null) return result;
         CompanionSavedData data = CompanionSavedData.get(player.getServer().overworld());
         for (CompanionProfile profile : data.getProfiles()) {
-            if (!player.getUUID().equals(profile.getOwnerId())) continue;
             CompoundTag records = profile.getCorpseRecords();
             for (String rawId : records.getAllKeys()) {
                 UUID corpseId;
@@ -646,11 +646,11 @@ public final class CompanionLifecycleService {
     public static CompoundTag getCorpseItems(ServerPlayer player, UUID corpseId, UUID companionId,
                                              long generation) {
         if (player == null || corpseId == null || companionId == null) return new CompoundTag();
-        CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
-        if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return new CompoundTag();
+        CompanionProfile profile = findCorpseOwnerProfile(player, corpseId);
+        if (profile == null || !profile.getCompanionId().equals(companionId)) return new CompoundTag();
         CompoundTag record = profile.getCorpseRecord(corpseId);
         if (record == null || record.getLong("DeathGeneration") != generation
-                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
+                || !player.getUUID().equals(record.getUUID("OwnerId"))
                 || !("AVAILABLE".equals(record.getString("State"))
                     || "RECOVERING".equals(record.getString("State")))) return new CompoundTag();
         return record.getCompound("Items").copy();
@@ -676,9 +676,10 @@ public final class CompanionLifecycleService {
 
         CompanionSavedData data = CompanionSavedData.get(server.overworld());
         CompanionProfile previous = data.getProfile(companionId);
-        if (previous == null || !player.getUUID().equals(previous.getOwnerId())) return false;
+        if (previous == null) return false;
         CompoundTag record = previous.getCorpseRecord(corpseId);
-        if (record == null) return false;
+        if (record == null || !player.getUUID().equals(record.getUUID("OwnerId"))
+                || record.getLong("DeathGeneration") != generation) return false;
 
         ListTag pending = record.getList("PendingClaims", net.minecraft.nbt.Tag.TAG_COMPOUND);
         for (int i = 0; i < pending.size(); i++) {
