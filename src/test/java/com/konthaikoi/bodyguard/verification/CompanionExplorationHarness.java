@@ -59,6 +59,9 @@ public final class CompanionExplorationHarness {
         require(entity, "getExplorationProgress()", "synchronized progress");
         require(entity, "Math.min(4, state)", "synchronized destination-travel state");
         require(service, "plan.targetMode() ? 4 : 1", "separate travelling status");
+        require(service, "plan.targetMode() && plan.active()", "completed target keeps full progress");
+        require(goal, "finalDestinationChunk != finalDestinationWaypoint",
+                "replace intermediate waypoint with the final search destination waypoint");
         require(screen, "case 4 -> \"bodyguard_companion.gui.explore.status.travelling\"",
                 "visible destination travel status");
         require(screen, "companion.getExplorationState() == 4",
