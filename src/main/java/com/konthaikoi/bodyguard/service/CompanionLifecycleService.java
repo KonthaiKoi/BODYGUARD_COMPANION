@@ -321,7 +321,7 @@ public final class CompanionLifecycleService {
         CompanionJournal journal = JOURNALS.get(server);
         if (journal == null || journal.isReadOnly()) return false;
 
-        CompanionSavedData data = CompanionSavedData.get(level);
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
         CompanionProfile previous = data.getProfile(entity.getCompanionId());
         if (previous == null
                 || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
@@ -480,7 +480,7 @@ public final class CompanionLifecycleService {
                                           long generation, BlockPos pos) {
         if (player == null || player.getServer() == null || corpseId == null
                 || companionId == null || pos == null || !player.isAlive() || player.isSpectator()) return false;
-        CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
+        CompanionProfile profile = CompanionSavedData.get(player.getServer().overworld()).getProfile(companionId);
         if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return false;
         CompoundTag record = profile.getCorpseRecord(corpseId);
         String state = record == null ? "" : record.getString("State");
