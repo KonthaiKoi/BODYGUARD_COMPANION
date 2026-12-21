@@ -28,7 +28,7 @@ public final class CompanionExplorationService {
     private record TicketLease(ServerLevel level, Set<ChunkPos> chunks) {}
 
     private static final TicketType<UUID> EXPLORATION_TICKET =
-            TicketType.create("bodyguard_companion_explore", Comparator.naturalOrder());
+            TicketType.create("bodyguard_companion_explore", Comparator.<UUID>naturalOrder());
     private static final Map<UUID, TicketLease> ACTIVE_TICKETS = new ConcurrentHashMap<>();
     private static final int MAX_ITEMS_COLLECTED_PER_CHUNK = 32;
 
