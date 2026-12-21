@@ -204,5 +204,7 @@
   "bodyguard_companion.access.transfer.sent": "ส่งคำเชิญโอนเจ้าของไปยัง %s แล้ว",
   "bodyguard_companion.access.transfer.accepted": "ตอนนี้คุณเป็นเจ้าของหลักของบอดี้การ์ดแล้ว",
   "bodyguard_companion.access.transfer.former_owner_manager": "โอนเจ้าของสำเร็จ คุณได้รับสิทธิ์ผู้จัดการแทน",
-  "bodyguard_companion.access.transfer.declined": "%s ปฏิเสธคำเชิญโอนเจ้าของ"
+  "bodyguard_companion.access.transfer.declined": "%s ปฏิเสธคำเชิญโอนเจ้าของ",
+  "bodyguard_companion.gui.tab.building": "ก่อสร้าง",
+  "bodyguard_companion.work_order.build_platform": "สร้างพื้นขนาด 3×3"
 }
