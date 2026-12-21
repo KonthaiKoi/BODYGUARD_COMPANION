@@ -50,6 +50,14 @@ public final class FollowTargetFallbackHarness {
                 "persist last location before a Companion leaves its level");
         require(service, "findActiveEntityForRecall(owner.getServer(), profile)",
                 "resolve unloaded Companion from its saved location");
+        require(service, "active = findActiveEntityForRecall(server, profile)",
+                "restore the existing entity UUID before creating a new generation");
+        require(service, "persistLoadedCompanionLocations(server)",
+                "persist loaded Companion positions before server shutdown");
+        require(service, "private static void persistLoadedCompanionLocations(MinecraftServer server)",
+                "server-shutdown position persistence helper");
+        require(service, "recordCompanionLocation(companion, level)",
+                "reuse the journaled location persistence path at server shutdown");
         require(service, "ChunkStatus.FULL, true",
                 "load only the recorded entity chunk");
         require(events, "EntityLeaveLevelEvent event",
