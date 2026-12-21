@@ -110,7 +110,7 @@ public final class CompanionProfile {
     }
     public void setFollowDistance(int distance) {
         if (distance < 3 || distance > 12) throw new IllegalArgumentException("Follow distance must be 3..12");
-        this.followDistance = distance;
+        this.followDistance = Math.max(3, Math.min(32, distance));
     }
     public void setWorkRadius(int radius) {
         if (radius < 4 || radius > 16) throw new IllegalArgumentException("Work radius must be 4..16");
@@ -311,7 +311,7 @@ public final class CompanionProfile {
         if (isValidDisplayName(savedName)) profile.displayName = savedName;
         profile.skinSourceId = tag.hasUUID("SkinSourceId") ? tag.getUUID("SkinSourceId") : null;
         int savedFollowDistance = tag.contains("FollowDistance") ? tag.getInt("FollowDistance") : 5;
-        profile.followDistance = Math.max(3, Math.min(12, savedFollowDistance));
+        profile.followDistance = Math.max(3, Math.min(32, savedFollowDistance));
         int savedWorkRadius = tag.contains("WorkRadius") ? tag.getInt("WorkRadius") : 12;
         profile.workRadius = Math.max(4, Math.min(16, savedWorkRadius));
         profile.workOrder = CompanionWorkOrder.fromId(tag.getString("WorkOrder"));
