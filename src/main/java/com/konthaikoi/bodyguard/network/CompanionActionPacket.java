@@ -48,10 +48,15 @@ public final class CompanionActionPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player == null) return;
+            boolean remoteTaskControl = switch (packet.action) {
+                case "stop", "find_biome", "find_structure", "search_item",
+                        "explore_pause", "explore_resume", "explore_stop" -> true;
+                default -> false;
+            };
             if (!(player.level().getEntity(packet.entityId) instanceof BodyguardEntity companion)
                     || !companion.isAlive()
                     || !CompanionLifecycleService.canPerformCompanionAction(player, companion, packet.action, packet.value)
-                    || player.distanceToSqr(companion) > 64.0D) {
+                    || (!remoteTaskControl && player.distanceToSqr(companion) > 64.0D)) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.error.not_authorized"));
                 return;
             }
