@@ -109,8 +109,10 @@ public final class CompanionProfile {
         pickupItemId = value;
     }
     public void setFollowDistance(int distance) {
-        if (distance < 3 || distance > 128) throw new IllegalArgumentException("Follow distance must be 3..128");
-        this.followDistance = Math.max(3, Math.min(128, distance));
+        if (distance < 3 || distance > 128) {
+            throw new IllegalArgumentException("Follow distance must be between 3 and 128 blocks");
+        }
+        this.followDistance = distance;
     }
     public void setWorkRadius(int radius) {
         if (radius < 4 || radius > 16) throw new IllegalArgumentException("Work radius must be 4..16");
