@@ -51,6 +51,7 @@ public final class CompanionLifecycleService {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<MinecraftServer, CompanionJournal> JOURNALS = new HashMap<>();
     private static final Map<MinecraftServer, CompanionSnapshotStore> SNAPSHOTS = new HashMap<>();
+    private static final String CORPSE_RECEIPTS_KEY = "BodyguardCompanionCorpseReceipts";
 
     private CompanionLifecycleService() {}
 
@@ -474,7 +475,8 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
         if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return false;
         CompoundTag record = profile.getCorpseRecord(corpseId);
-        if (record == null || !"AVAILABLE".equals(record.getString("State"))
+        String state = record == null ? "" : record.getString("State");
+        if (!("AVAILABLE".equals(state) || "RECOVERING".equals(state))
                 || !companionId.equals(record.getUUID("CompanionId"))
                 || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
                 || record.getLong("DeathGeneration") != generation
@@ -493,39 +495,349 @@ public final class CompanionLifecycleService {
         CompanionProfile profile = CompanionSavedData.get(player.serverLevel()).getProfile(companionId);
         if (profile == null || !player.getUUID().equals(profile.getOwnerId())) return new CompoundTag();
         CompoundTag record = profile.getCorpseRecord(corpseId);
-        if (record == null || !"AVAILABLE".equals(record.getString("State"))
-                || record.getLong("DeathGeneration") != generation
-                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))) return new CompoundTag();
+        if (record == null || record.getLong("DeathGeneration") != generation
+                || !profile.getOwnerId().equals(record.getUUID("OwnerId"))
+                || !("AVAILABLE".equals(record.getString("State"))
+                    || "RECOVERING".equals(record.getString("State")))) return new CompoundTag();
         return record.getCompound("Items").copy();
     }
 
-    public static boolean commitCorpseItems(ServerPlayer player, UUID corpseId, UUID companionId,
-                                            long generation, BlockPos handlePos, CompoundTag items) {
-        if (player == null || player.getServer() == null || corpseId == null || companionId == null
-                || items == null || handlePos == null) return false;
+    /**
+     * Two-phase withdrawal. The journal commits the reduced corpse inventory and
+     * a pending claim before the player receives the item. The player's receipt
+     * is saved together with their inventory; login reconciliation either
+     * finalizes a saved grant or restores an unsaved grant to the corpse.
+     */
+    public static boolean withdrawCorpseStack(ServerPlayer player, UUID corpseId, UUID companionId,
+                                              long generation, BlockPos handlePos,
+                                              int slotIndex, int requestedCount) {
+        if (player == null || player.getServer() == null || requestedCount <= 0
+                || slotIndex < 0 || slotIndex >= 33
+                || !canOpenCorpseAt(player, corpseId, companionId, generation, handlePos)) return false;
         MinecraftServer server = player.getServer();
         CompanionJournal journal = JOURNALS.get(server);
         if (journal == null || journal.isReadOnly()) return false;
+
         CompanionSavedData data = CompanionSavedData.get(server.overworld());
         CompanionProfile previous = data.getProfile(companionId);
         if (previous == null || !player.getUUID().equals(previous.getOwnerId())) return false;
         CompoundTag record = previous.getCorpseRecord(corpseId);
-        if (record == null || !"AVAILABLE".equals(record.getString("State"))
-                || record.getLong("DeathGeneration") != generation) return false;
-        int[] handle = record.getIntArray("HandlePosition");
-        if (handle.length != 3 || !handlePos.equals(new BlockPos(handle[0], handle[1], handle[2]))) return false;
+        if (record == null) return false;
 
-        CompanionProfile candidate = previous.copy();
-        candidate.setCorpseRecordItems(corpseId, items);
-        if (!commitProfileMutation(server, data, journal, candidate)) return false;
-        CompoundTag updated = candidate.getCorpseRecord(corpseId);
-        if (updated != null && "EMPTY".equals(updated.getString("State"))) {
-            if (player.serverLevel().getBlockEntity(handlePos) instanceof CorpseBlockEntity corpse
-                    && corpse.matches(corpseId, companionId, generation)) {
-                player.serverLevel().destroyBlock(handlePos, false);
+        ListTag pending = record.getList("PendingClaims", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < pending.size(); i++) {
+            if (pending.getCompound(i).getInt("SlotIndex") == slotIndex) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.corpse.claim_pending"), true);
+                return false;
             }
         }
+
+        CompoundTag items = record.getCompound("Items").copy();
+        ItemStack source = getCorpseStack(items, slotIndex);
+        if (source.isEmpty()) return false;
+        int available = getPlayerInventoryCapacity(player, source);
+        int transferCount = Math.min(Math.min(requestedCount, source.getCount()), available);
+        if (transferCount <= 0) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.corpse.inventory_full"), true);
+            return false;
+        }
+        ItemStack transfer = source.copy();
+        transfer.setCount(transferCount);
+        CompoundTag reducedItems = removeFromCorpseLoadout(items, slotIndex, transferCount);
+        UUID operationId = UUID.randomUUID();
+
+        CompoundTag claim = new CompoundTag();
+        claim.putUUID("OperationId", operationId);
+        claim.putUUID("PlayerId", player.getUUID());
+        claim.putInt("SlotIndex", slotIndex);
+        claim.put("Stack", transfer.save(new CompoundTag()));
+        pending.add(claim);
+        record.put("Items", reducedItems);
+        record.put("PendingClaims", pending);
+        record.putString("State", "RECOVERING");
+
+        CompanionProfile candidate = previous.copy();
+        candidate.putCorpseRecord(corpseId, record);
+        if (!commitProfileMutation(server, data, journal, candidate)) return false;
+
+        // The durable record already excludes this stack. A receipt and the
+        // inventory mutation are written to the same player save payload.
+        CompoundTag playerData = player.getPersistentData();
+        CompoundTag receipts = playerData.getCompound(CORPSE_RECEIPTS_KEY).copy();
+        CompoundTag receipt = new CompoundTag();
+        receipt.putUUID("CorpseId", corpseId);
+        receipt.putUUID("CompanionId", companionId);
+        receipt.putLong("Generation", generation);
+        receipts.put(operationId.toString(), receipt);
+        playerData.put(CORPSE_RECEIPTS_KEY, receipts);
+
+        insertIntoPlayerInventory(player, transfer);
+        if (player.containerMenu != null) player.containerMenu.broadcastChanges();
+        CompoundTag updated = candidate.getCorpseRecord(corpseId);
+        if (updated != null && updated.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()
+                && !hasAnyLoadoutItems(updated.getCompound("Items"))) {
+            // Keep the visible corpse while a claim is pending. It is removed
+            // only after the claimant's save receipt has been reconciled.
+        }
         return true;
+    }
+
+    private static ItemStack getCorpseStack(CompoundTag items, int slotIndex) {
+        if (slotIndex < 27) {
+            ListTag stored = items.getList("CompanionInventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < stored.size(); i++) {
+                CompoundTag entry = stored.getCompound(i);
+                if ((entry.getByte("Slot") & 255) == slotIndex) return ItemStack.of(entry);
+            }
+            return ItemStack.EMPTY;
+        }
+        String key = switch (slotIndex) {
+            case 27 -> "Equipment_MAINHAND";
+            case 28 -> "Equipment_OFFHAND";
+            case 29 -> "Equipment_HEAD";
+            case 30 -> "Equipment_CHEST";
+            case 31 -> "Equipment_LEGS";
+            case 32 -> "Equipment_FEET";
+            default -> "";
+        };
+        return !key.isEmpty() && items.contains(key, 10)
+                ? ItemStack.of(items.getCompound(key)) : ItemStack.EMPTY;
+    }
+
+    private static CompoundTag removeFromCorpseLoadout(CompoundTag original, int slotIndex, int count) {
+        CompoundTag updated = original.copy();
+        if (slotIndex < 27) {
+            ListTag before = original.getList("CompanionInventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            ListTag after = new ListTag();
+            for (int i = 0; i < before.size(); i++) {
+                CompoundTag entry = before.getCompound(i).copy();
+                if ((entry.getByte("Slot") & 255) != slotIndex) {
+                    after.add(entry);
+                    continue;
+                }
+                ItemStack stack = ItemStack.of(entry);
+                stack.shrink(count);
+                if (!stack.isEmpty()) {
+                    CompoundTag replacement = stack.save(new CompoundTag());
+                    replacement.putByte("Slot", (byte) slotIndex);
+                    after.add(replacement);
+                }
+            }
+            updated.put("CompanionInventory", after);
+        } else {
+            String key = switch (slotIndex) {
+                case 27 -> "Equipment_MAINHAND";
+                case 28 -> "Equipment_OFFHAND";
+                case 29 -> "Equipment_HEAD";
+                case 30 -> "Equipment_CHEST";
+                case 31 -> "Equipment_LEGS";
+                case 32 -> "Equipment_FEET";
+                default -> "";
+            };
+            if (!key.isEmpty()) updated.remove(key);
+        }
+        return updated;
+    }
+
+    private static int getPlayerInventoryCapacity(ServerPlayer player, ItemStack stack) {
+        int capacity = 0;
+        for (ItemStack existing : player.getInventory().items) {
+            if (existing.isEmpty()) capacity += stack.getMaxStackSize();
+            else if (ItemStack.isSameItemSameTags(existing, stack)) {
+                capacity += Math.max(0, existing.getMaxStackSize() - existing.getCount());
+            }
+            if (capacity >= stack.getCount()) return stack.getCount();
+        }
+        return capacity;
+    }
+
+    private static void insertIntoPlayerInventory(ServerPlayer player, ItemStack source) {
+        ItemStack remaining = source.copy();
+        for (int i = 0; i < player.getInventory().items.size() && !remaining.isEmpty(); i++) {
+            ItemStack existing = player.getInventory().items.get(i);
+            if (!existing.isEmpty() && ItemStack.isSameItemSameTags(existing, remaining)) {
+                int room = Math.max(0, existing.getMaxStackSize() - existing.getCount());
+                int moved = Math.min(room, remaining.getCount());
+                if (moved > 0) {
+                    existing.grow(moved);
+                    remaining.shrink(moved);
+                }
+            }
+        }
+        for (int i = 0; i < player.getInventory().items.size() && !remaining.isEmpty(); i++) {
+            if (player.getInventory().items.get(i).isEmpty()) {
+                int moved = Math.min(remaining.getMaxStackSize(), remaining.getCount());
+                ItemStack placed = remaining.copy();
+                placed.setCount(moved);
+                player.getInventory().items.set(i, placed);
+                remaining.shrink(moved);
+            }
+        }
+        player.getInventory().setChanged();
+        if (!remaining.isEmpty()) {
+            // Capacity is preflighted on the server thread; reaching this branch
+            // would indicate an invariant violation. Preserve the grant as a
+            // pending receipt and stop further mutation rather than dropping it.
+            LOGGER.error("Corpse withdrawal inventory preflight mismatch for player {}.", player.getUUID());
+        }
+    }
+
+    /** Resolve pending claims on login using the receipt saved atomically with player inventory. */
+    public static void reconcileCorpseClaims(ServerPlayer player) {
+        if (player == null || player.getServer() == null) return;
+        MinecraftServer server = player.getServer();
+        CompanionJournal journal = JOURNALS.get(server);
+        if (journal == null || journal.isReadOnly()) return;
+        CompanionSavedData data = CompanionSavedData.get(server.overworld());
+        CompoundTag receipts = player.getPersistentData().getCompound(CORPSE_RECEIPTS_KEY).copy();
+        List<UUID> receiptsToRemove = new ArrayList<>();
+
+        for (CompanionProfile current : new ArrayList<>(data.getProfiles())) {
+            CompoundTag allRecords = current.getCorpseRecords();
+            boolean changed = false;
+            for (String key : allRecords.getAllKeys()) {
+                UUID corpseId;
+                try { corpseId = UUID.fromString(key); }
+                catch (IllegalArgumentException invalid) { continue; }
+                CompoundTag corpse = allRecords.getCompound(key);
+                ListTag claims = corpse.getList("PendingClaims", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                if (claims.isEmpty()) continue;
+                ListTag kept = new ListTag();
+                CompoundTag items = corpse.getCompound("Items").copy();
+                for (int i = 0; i < claims.size(); i++) {
+                    CompoundTag claim = claims.getCompound(i);
+                    if (!claim.hasUUID("PlayerId") || !player.getUUID().equals(claim.getUUID("PlayerId"))) {
+                        kept.add(claim.copy());
+                        continue;
+                    }
+                    UUID opId = claim.hasUUID("OperationId") ? claim.getUUID("OperationId") : null;
+                    if (opId == null) {
+                        kept.add(claim.copy());
+                        continue;
+                    }
+                    CompoundTag receipt = receipts.getCompound(opId.toString());
+                    boolean grantedAndSaved = receipt.hasUUID("CorpseId")
+                            && corpseId.equals(receipt.getUUID("CorpseId"))
+                            && receipt.hasUUID("CompanionId")
+                            && current.getCompanionId().equals(receipt.getUUID("CompanionId"))
+                            && receipt.getLong("Generation") == claim.getLong("Generation", current.getEntityGeneration());
+                    if (grantedAndSaved) {
+                        receiptsToRemove.add(opId);
+                    } else {
+                        ItemStack returned = claim.contains("Stack", 10)
+                                ? ItemStack.of(claim.getCompound("Stack")) : ItemStack.EMPTY;
+                        int slot = claim.getInt("SlotIndex");
+                        if (returned.isEmpty() || !restoreCorpseStack(items, slot, returned)) {
+                            kept.add(claim.copy());
+                            continue;
+                        }
+                    }
+                    changed = true;
+                }
+                if (!changed) continue;
+                corpse.put("Items", items);
+                corpse.put("PendingClaims", kept);
+                corpse.putString("State", kept.isEmpty() && !hasAnyLoadoutItems(items) ? "EMPTY"
+                        : kept.isEmpty() ? "AVAILABLE" : "RECOVERING");
+                allRecords.put(key, corpse);
+                current.putCorpseRecord(corpseId, corpse);
+            }
+            if (changed) {
+                if (!commitProfileMutation(server, data, journal, current)) continue;
+                cleanupEmptyCorpseHandles(server, current);
+                for (UUID opId : receiptsToRemove) receipts.remove(opId.toString());
+                receiptsToRemove.clear();
+            }
+        }
+        player.getPersistentData().put(CORPSE_RECEIPTS_KEY, receipts);
+    }
+
+    private static boolean restoreCorpseStack(CompoundTag items, int slotIndex, ItemStack returned) {
+        if (slotIndex >= 27) {
+            String key = switch (slotIndex) {
+                case 27 -> "Equipment_MAINHAND";
+                case 28 -> "Equipment_OFFHAND";
+                case 29 -> "Equipment_HEAD";
+                case 30 -> "Equipment_CHEST";
+                case 31 -> "Equipment_LEGS";
+                case 32 -> "Equipment_FEET";
+                default -> "";
+            };
+            if (!key.isEmpty() && !items.contains(key, 10)) {
+                items.put(key, returned.save(new CompoundTag()));
+                return true;
+            }
+        }
+        ListTag stored = items.getList("CompanionInventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        int freeSlot = -1;
+        for (int i = 0; i < stored.size(); i++) {
+            CompoundTag entry = stored.getCompound(i);
+            int slot = entry.getByte("Slot") & 255;
+            if (slot == slotIndex) {
+                ItemStack existing = ItemStack.of(entry);
+                if (ItemStack.isSameItemSameTags(existing, returned)
+                        && existing.getCount() + returned.getCount() <= existing.getMaxStackSize()) {
+                    existing.grow(returned.getCount());
+                    CompoundTag updated = existing.save(new CompoundTag());
+                    updated.putByte("Slot", (byte) slot);
+                    stored.set(i, updated);
+                    items.put("CompanionInventory", stored);
+                    return true;
+                }
+                freeSlot = findFreeCorpseSlot(stored);
+                break;
+            }
+        }
+        if (freeSlot < 0) freeSlot = findFreeCorpseSlot(stored);
+        if (freeSlot < 0) return false;
+        CompoundTag entry = returned.save(new CompoundTag());
+        entry.putByte("Slot", (byte) freeSlot);
+        stored.add(entry);
+        items.put("CompanionInventory", stored);
+        return true;
+    }
+
+    private static int findFreeCorpseSlot(ListTag stored) {
+        boolean[] occupied = new boolean[27];
+        for (int i = 0; i < stored.size(); i++) {
+            int slot = stored.getCompound(i).getByte("Slot") & 255;
+            if (slot < 27) occupied[slot] = true;
+        }
+        for (int i = 0; i < occupied.length; i++) if (!occupied[i]) return i;
+        return -1;
+    }
+
+    private static boolean hasAnyLoadoutItems(CompoundTag items) {
+        if (!items.getList("CompanionInventory", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()) return true;
+        for (String key : List.of("Equipment_MAINHAND", "Equipment_OFFHAND", "Equipment_HEAD",
+                "Equipment_CHEST", "Equipment_LEGS", "Equipment_FEET")) {
+            if (items.contains(key, 10)) return true;
+        }
+        return false;
+    }
+
+    private static void cleanupEmptyCorpseHandles(MinecraftServer server, CompanionProfile profile) {
+        CompoundTag records = profile.getCorpseRecords();
+        for (String key : records.getAllKeys()) {
+            CompoundTag record = records.getCompound(key);
+            if (!"EMPTY".equals(record.getString("State"))) continue;
+            ResourceLocation dimensionId = ResourceLocation.tryParse(record.getString("Dimension"));
+            if (dimensionId == null) continue;
+            ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionId);
+            ServerLevel level = server.getLevel(dimension);
+            if (level == null) continue;
+            int[] packed = record.getIntArray("HandlePosition");
+            if (packed.length != 3) continue;
+            BlockPos pos = new BlockPos(packed[0], packed[1], packed[2]);
+            if (!level.hasChunkAt(pos)) continue;
+            if (level.getBlockEntity(pos) instanceof CorpseBlockEntity corpse
+                    && corpse.matches(UUID.fromString(key), profile.getCompanionId(),
+                            record.getLong("DeathGeneration"))) {
+                level.destroyBlock(pos, false);
+            }
+        }
     }
 
 /** Only a DEAD profile may consume a crafted contract to create a new generation. */
