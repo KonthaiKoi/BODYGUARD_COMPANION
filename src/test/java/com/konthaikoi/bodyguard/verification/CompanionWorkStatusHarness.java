@@ -171,6 +171,7 @@ public final class CompanionWorkStatusHarness {
         require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");
         require(workGoal, "MAX_PATH_CANDIDATES = 24", "bounded navigation path checks per work scan");
         require(workGoal, "FAILED_TARGET_RETRY_TICKS = 600L", "retry blocked work targets after a temporary cooldown");
+        require(workGoal, "failedTargets.containsKey(immutablePos)", "look up failed targets in retry map");
         require(workGoal, "private void pruneExpiredFailedTargets()", "expire temporary work-target failures");
         require(workGoal, "failedTargets.entrySet().removeIf(entry -> now - entry.getValue() >= FAILED_TARGET_RETRY_TICKS)", "prune stale unreachable target entries");
         require(workGoal, "failedTargets.put(target.immutable(), companion.level().getGameTime())", "timestamp failed block targets");
