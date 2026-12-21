@@ -78,6 +78,7 @@ public final class CompanionAccessControlHarness {
                 "manual feeding is handled by one event path only");
         require(equipment, "CompanionLifecycleService.isAuthorizedManager(player, companion)",
                 "Manager can equip approved utility tools and armor");
+        require(equipment, "@SubscribeEvent", "right-click equipment event is actually registered");
         require(equipment, "stack.getItem() instanceof AxeItem", "axe utility-tool equipment");
         require(equipment, "stack.getItem() instanceof PickaxeItem", "pickaxe utility-tool equipment");
         require(equipment, "stack.getItem() instanceof HoeItem", "hoe utility-tool equipment");
