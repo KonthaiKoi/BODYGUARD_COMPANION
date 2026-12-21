@@ -1,0 +1,82 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/brown_wool",
+    "body": "minecraft:block/brown_wool",
+    "skin": "minecraft:block/sand"
+  },
+  "elements": [
+    {
+      "from": [5, 1, 1],
+      "to": [11, 7, 7],
+      "faces": {
+        "north": {"texture": "#skin"},
+        "south": {"texture": "#skin"},
+        "east": {"texture": "#skin"},
+        "west": {"texture": "#skin"},
+        "up": {"texture": "#skin"},
+        "down": {"texture": "#skin"}
+      }
+    },
+    {
+      "from": [4, 1, 7],
+      "to": [12, 5, 12],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east": {"texture": "#body"},
+        "west": {"texture": "#body"},
+        "up": {"texture": "#body"},
+        "down": {"texture": "#body"}
+      }
+    },
+    {
+      "from": [1, 1, 7],
+      "to": [4, 4, 12],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east": {"texture": "#body"},
+        "west": {"texture": "#body"},
+        "up": {"texture": "#body"},
+        "down": {"texture": "#body"}
+      }
+    },
+    {
+      "from": [12, 1, 7],
+      "to": [15, 4, 12],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east": {"texture": "#body"},
+        "west": {"texture": "#body"},
+        "up": {"texture": "#body"},
+        "down": {"texture": "#body"}
+      }
+    },
+    {
+      "from": [4, 1, 12],
+      "to": [7, 4, 16],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east": {"texture": "#body"},
+        "west": {"texture": "#body"},
+        "up": {"texture": "#body"},
+        "down": {"texture": "#body"}
+      }
+    },
+    {
+      "from": [9, 1, 12],
+      "to": [12, 4, 16],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east": {"texture": "#body"},
+        "west": {"texture": "#body"},
+        "up": {"texture": "#body"},
+        "down": {"texture": "#body"}
+      }
+    }
+  ]
+}
