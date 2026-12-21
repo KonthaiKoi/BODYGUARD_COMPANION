@@ -78,6 +78,11 @@ public final class CompanionAccessControlHarness {
                 "manual feeding is handled by one event path only");
         require(equipment, "CompanionLifecycleService.isAuthorizedManager(player, companion)",
                 "Manager can equip approved utility tools and armor");
+        require(equipment, "stack.getItem() instanceof AxeItem", "axe utility-tool equipment");
+        require(equipment, "stack.getItem() instanceof PickaxeItem", "pickaxe utility-tool equipment");
+        require(equipment, "stack.getItem() instanceof HoeItem", "hoe utility-tool equipment");
+        forbid(equipment, "SwordItem", "sword equipment is rejected consistently across GUI and right-click paths");
+
         require(menu, "CompanionLifecycleService.canAccessInventory(serverPlayer, companion)",
                 "inventory menu remains valid only for authorized members");
         require(entity, "getAuthorizedMembers()", "synced member list for owner GUI");
