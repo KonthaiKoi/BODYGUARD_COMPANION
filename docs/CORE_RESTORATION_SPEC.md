@@ -43,33 +43,55 @@ Regression cases:
 
 ## 3. Death body and recovery
 
-Death creates a persistent in-world corpse/body entity at the death position. It must not be replaced by a bone item, a generic remains pickup, or an automatic pile of item drops.
+Design principle: recovery should be forgiving by default. Do not impose a short or arbitrary hard deadline merely because it is easy to implement. Players may be travelling, offline, in another dimension, or playing a large modpack.
 
-The corpse owns the complete inventory snapshot:
-- Main inventory, armor, offhand, and equipped items are transferred exactly once.
-- The dead companion entity must not also drop the same items.
-- The corpse stores its owner/companion identity and an immutable death-generation token to prevent stale or duplicate recovery.
-- The body must save/load across chunk unload, world save, and server restart.
-- The recovery timer must be persisted as an absolute server game-time deadline, not reset on reload.
-- Default recovery window: 10 in-game minutes (12,000 ticks), with a server config option to change it.
-- When the deadline expires, the corpse and its unrecovered contents are permanently lost. Do not silently respawn the companion or restore its old inventory.
-- Owner receives a clear death/recovery notification with the remaining time where practical.
+### Player-facing behavior
+- Death creates a persistent in-world body at the companion's death position. Do not replace it with a bone item, generic remains pickup, or automatic item pile.
+- Right-click opens recovery and releases all recoverable contents into normal world item entities for the owner to collect.
+- The body must remain discoverable: notify the owner with dimension and coordinates; expose the death record through the existing GUI where practical.
+- The visual age of a body and whether its contents can still be recovered are separate concepts. A body may visually decay or become skeletal without losing access to its contents.
 
-Interaction:
-- Owner (and only explicitly authorized recovery roles if the permission model supports them) can right-click the corpse.
-- A successful right-click spills all stored stacks into normal world item entities at the corpse location so the player can pick them up.
-- The operation is atomic/idempotent: mark recovery as claimed and persist that state before or as part of spawning item entities; repeated clicks, latency, reconnects, or duplicate interaction packets must never duplicate contents.
-- After successful recovery, remove the corpse.
-- If the corpse expires first, no recovery is possible.
-- If the corpse is in a protected/claimed area where item spawning is denied, do not delete the contents; show a clear failure and retain the corpse until recovery is permitted or expiry.
+### Expiry policy (player-first defaults)
+- Default hard despawn/irreversible loss: DISABLED. This follows established patterns in Player Corpses (no timer by default) and Corpse: Refined (optional hard despawn disabled by default). Corpse also demonstrates that turning skeletal after one hour can be cosmetic while recovery remains functional.
+- Provide server configuration for an optional hard-expiry policy. At minimum support: disabled/never, and a configurable duration. Do not hard-code one hour as the universal answer.
+- If a server owner explicitly enables expiry, display the remaining time clearly and warn the owner before irreversible deletion when practical. The timer starts at death and must continue consistently across logout, server shutdown, chunk unload, and dimension changes.
+- If an expiry policy is enabled, expiry permanently removes the body and its unrecovered contents; do not silently respawn the companion or restore old inventory.
+- A configurable visual decay stage (for example, body-to-skeleton) must not itself delete contents or disable recovery.
+
+### Persistence and dimensions
+- Persist owner/companion identity, unique death-generation token, dimension ResourceKey, BlockPos, complete contents, visual stage, and optional absolute expiry timestamp.
+- The body remains in the dimension where death occurred. Never teleport it to the player's current dimension.
+- Support vanilla and modded dimensions without assuming only Overworld/Nether/End.
+- Body data must survive world save, chunk unload/reload, player logout, and server restart.
+- Do not force-load chunks indefinitely just to keep a body alive. Store enough durable metadata to reconcile the body when its chunk loads again. If expiry is enabled, enforce the saved deadline when the body/chunk is next processed; a world-level registry may be used if needed to track unloaded bodies.
+- If the owner is in another dimension, keep the body and its contents intact while the owner travels back, unless the server explicitly configured a hard-expiry policy.
+
+### Inventory and mod compatibility
+- Capture the final death drops after vanilla and other mods have applied their death rules, rather than blindly copying only vanilla inventory slots. Respect keepInventory, Curse of Vanishing, soulbound behavior, and items that other mods intentionally retain.
+- Preserve main inventory, hotbar, armor, offhand, XP if supported by the existing design, and additional modded equipment/inventories where a supported API or compatibility integration exists (for example Curios).
+- Never process the same item twice. If another grave/corpse mod or slot integration already owns a drop, avoid duplicating or stealing it. Prefer Forge public events and documented mod APIs; avoid brittle mixins or hard dependencies for optional integrations.
+- If an item type or third-party inventory cannot be safely captured, fail safely and preserve the normal drop behavior instead of deleting the item.
+- On recovery, restore original slots when valid and non-occupied; if a slot no longer exists or is occupied, keep the item recoverable and never overwrite or delete it.
+
+### Interaction and permissions
+- Owner can recover the body. Other players may access it only if the server's explicit permission/configuration allows it.
+- Recovery is atomic/idempotent: repeated clicks, latency, reconnects, or duplicate packets must never duplicate contents.
+- If the design spills items into the world, persist a claim/transfer state so a crash cannot cause duplication or loss. Prefer direct inventory restoration with safe overflow handling if that proves more reliable in tests.
+- If a claim/protection mod denies the recovery action, do not delete the contents. Keep the body and show a clear failure message.
+- Empty bodies may remain as a marker for a configurable cosmetic duration, or disappear immediately; this must be configurable and must not affect item safety.
 
 Regression cases:
-1. Kill companion while carrying mixed stacks, armor, offhand, and tools -> corpse appears and all contents are present exactly once.
-2. Right-click -> contents spill once; corpse disappears.
-3. Spam right-click / send duplicate packets -> no duplication.
-4. Save/reload while corpse exists -> same corpse, contents, and remaining timer.
-5. Let timer expire -> corpse and unrecovered contents disappear; no resurrection.
-6. Kill companion while journal is unavailable/read-only -> fail safely; never delete inventory without durable corpse ownership.
+1. Death with mixed stacks, armor, offhand, and supported modded slots -> every eligible item is captured once.
+2. keepInventory / soulbound / Curse of Vanishing / third-party death rules -> behavior matches those rules.
+3. Right-click recovery -> contents restored or safely spilled once; no loss or duplication.
+4. Spam interaction, reconnect, duplicate packets, or crash during recovery -> no duplication and no silent loss.
+5. Save/reload and chunk unload/reload -> same body, contents, dimension, position, and expiry state.
+6. Owner travels to another dimension or logs out -> body remains recoverable.
+7. Optional expiry disabled -> body contents never expire automatically.
+8. Optional expiry enabled -> deadline is honored across offline time and unloaded chunks, with clear owner-facing information.
+9. Visual skeleton/decay stage -> contents remain recoverable.
+10. Claim protection denies recovery -> contents remain stored.
+11. Existing grave/corpse mod or Curios integration -> no double capture or duplicate item handling.
 
 ## 4. Work and follow regression
 
