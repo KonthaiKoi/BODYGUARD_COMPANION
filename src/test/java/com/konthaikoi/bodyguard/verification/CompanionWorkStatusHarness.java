@@ -57,9 +57,11 @@ public final class CompanionWorkStatusHarness {
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
         require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "work goal yields to platform construction");
         require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "work goal yields to wall construction");
-        require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
-        require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
-        require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
+        require(screen, "case WORK -> buildWork(left, contentTop)", "work and construction share one GUI tab");
+        require(screen, "addWorkButton(left + 12, top + 154, \"build_platform\")",
+                "platform task GUI action in the unified work tab");
+        require(screen, "addWorkButton(left + 170, top + 154, \"build_wall\")",
+                "wall task GUI action in the unified work tab");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
         require(service, "candidate.clearQueuedWorkOrders();", "direct GUI work assignment clears stale queued plan");
         require(service, "candidate.setWorkOrder(order);", "direct GUI work assignment sets selected task");
