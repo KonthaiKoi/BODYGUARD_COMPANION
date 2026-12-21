@@ -61,7 +61,19 @@ public final class CompanionWorkStatusHarness {
         require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
         require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
-        require(service, "candidate.clearQueuedWorkOrders();\n        candidate.setWorkOrder(order);", "direct GUI work assignment replaces stale queued plan");
+        require(service, "candidate.clearQueuedWorkOrders();", "direct GUI work assignment clears stale queued plan");
+        require(service, "candidate.setWorkOrder(order);", "direct GUI work assignment sets selected task");
+        int directAssignmentStart = service.indexOf("setWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity,");
+        int directAssignmentEnd = service.indexOf("queueWorkOrderForCompanion", directAssignmentStart);
+        if (directAssignmentStart < 0 || directAssignmentEnd <= directAssignmentStart) {
+            throw new AssertionError("Direct work assignment method boundaries are missing.");
+        }
+        String directAssignment = service.substring(directAssignmentStart, directAssignmentEnd);
+        int clearQueuePosition = directAssignment.indexOf("candidate.clearQueuedWorkOrders();");
+        int setWorkOrderPosition = directAssignment.indexOf("candidate.setWorkOrder(order);");
+        if (clearQueuePosition < 0 || setWorkOrderPosition <= clearQueuePosition) {
+            throw new AssertionError("Direct work assignment must clear the old queue before setting the new order.");
+        }
         require(service, "queueWorkOrderForCompanion", "server-authoritative queue insertion");
         require(service, "advanceWorkOrderForCompanion", "server-authoritative queue advancement");
         require(workGoal, "CompanionLifecycleService.advanceWorkOrderForCompanion(companion)",
