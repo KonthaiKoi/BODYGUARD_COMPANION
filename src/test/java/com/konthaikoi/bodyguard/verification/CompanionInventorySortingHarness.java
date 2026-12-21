@@ -41,11 +41,17 @@ public final class CompanionInventorySortingHarness {
                 "require OWNER or MANAGER");
         require(service, "CompanionInventorySorter.sortAndCompact(entity.getInventory())",
                 "sort only Companion storage, not player inventory or equipment");
-        require(access, "case \"open_inventory\", \"sort_inventory\"", "owner and Manager action allow-list");
+        int ownerSort = access.indexOf("case \\"open_inventory\\", \\"sort_inventory\\"");
+        int managerStart = access.indexOf("if (role == CompanionRole.MANAGER)");
+        int managerSort = access.indexOf("case \\"open_inventory\\", \\"sort_inventory\\"", managerStart);
+        if (ownerSort < 0 || managerStart < 0 || managerSort < managerStart) {
+            throw new AssertionError("Both Owner and Manager roles must be allowed to sort Companion storage.");
+        }
         int memberStart = access.indexOf("if (role == CompanionRole.MEMBER)");
-        int memberEnd = access.indexOf("\n        return false;\n    }", memberStart);
-        if (memberStart < 0 || memberEnd < memberStart
-                || access.substring(memberStart, memberEnd).contains("sort_inventory")) {
+        int memberOpen = memberStart < 0 ? -1 : access.indexOf("{", memberStart);
+        int memberClose = matchingBrace(access, memberOpen);
+        if (memberStart < 0 || memberOpen < 0 || memberClose < 0
+                || access.substring(memberStart, memberClose + 1).contains("sort_inventory")) {
             throw new AssertionError("Member and Viewer roles must not sort or mutate Companion storage.");
         }
         require(packet, "case \"sort_inventory\" -> success", "server packet dispatch");
@@ -57,6 +63,17 @@ public final class CompanionInventorySortingHarness {
                 "Thai label");
 
         System.out.println("CompanionInventorySortingHarness: storage-only sorting, safe stack compaction and authorization passed.");
+    }
+
+    private static int matchingBrace(String source, int openBrace) {
+        if (openBrace < 0 || openBrace >= source.length() || source.charAt(openBrace) != '{') return -1;
+        int depth = 0;
+        for (int i = openBrace; i < source.length(); i++) {
+            char current = source.charAt(i);
+            if (current == '{') depth++;
+            else if (current == '}' && --depth == 0) return i;
+        }
+        return -1;
     }
 
     private static String read(String relative) throws IOException {
