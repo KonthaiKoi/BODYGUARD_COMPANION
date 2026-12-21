@@ -221,5 +221,6 @@
   "bodyguard_companion.gui.inventory.sort": "Sort and compact storage",
   "bodyguard_companion.inventory.sorted": "Storage sorted. Freed %s slots.",
   "bodyguard_companion.search.structure.unknown": "I don't recognize %s. Try Village, Shipwreck, or Ancient City.",
-  "bodyguard_companion.search.structure.matched": "No exact match for %1$s; using the closest name: %2$s"
+  "bodyguard_companion.search.structure.matched": "No exact match for %1$s; using the closest name: %2$s",
+  "bodyguard_companion.recall.tooltip": "Blow to call your bodyguard back (reusable)."
 }
