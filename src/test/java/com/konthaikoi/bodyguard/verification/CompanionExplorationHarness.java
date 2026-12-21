@@ -45,6 +45,10 @@ public final class CompanionExplorationHarness {
                 "mouse-wheel pagination");
         require(screen, "SearchCategory.values()", "single multi-category search drawer");
         require(screen, "registry.getTagNames()", "modded structure-tag catalog");
+        require(screen, "entries.add(new SearchEntry(id.toString(), display))",
+                "show readable localized item names instead of registry codes");
+        require(screen, "return id.getPath().replace('_', ' ');",
+                "show readable biome and place names without namespaces");
         require(service, "startItemSearch(ServerPlayer owner, BodyguardEntity companion, String itemId)",
                 "item search starts a bounded exploration route");
         require(service, "CompanionExplorationSavedData.MAX_SCAN_CHUNKS",
