@@ -85,6 +85,14 @@ public final class FollowTargetFallbackHarness {
                 "follow recovery uses shared safe recall");
         require(follow, "STUCK_RECALL_DISTANCE_SQR = 24.0D * 24.0D",
                 "recover a stranded Companion from a moderate distance");
+        require(follow, "tryRecoverWhenStuck(distance)",
+                "monitor actual following progress even when navigation reports an active path");
+        require(follow, "noProgressTicks < 60",
+                "allow a short navigation grace period before attempting recovery");
+        require(follow, "companion.distanceToSqr(progressX, progressY, progressZ)",
+                "measure real movement rather than relying only on path completion");
+        require(follow, "stuckRecallCooldown = 40",
+                "avoid retrying safe recall every tick when no landing spot is available");
         require(screen, "Tooltip.create(", "follow-spacing help tooltip");
         require(screen, ".tooltip(followDistanceTooltip)", "show spacing help on both adjustment controls");
         require(en, "This does not limit whistle recall.", "English spacing-vs-recall clarification");
