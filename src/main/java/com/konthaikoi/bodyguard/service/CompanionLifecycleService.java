@@ -862,7 +862,7 @@ public final class CompanionLifecycleService {
         if (role == null || action == null) return false;
         if (role == CompanionRole.OWNER) {
             return switch (action) {
-                case "open_inventory", "mode", "work", "unequip", "rename", "rename_reset",
+                case "open_inventory", "sort_inventory", "mode", "work", "unequip", "rename", "rename_reset",
                         "skin_reset", "skin_owner", "find_biome", "find_structure", "collect_item",
                         "skin_player", "follow_player", "food_policy", "follow_distance", "work_radius",
                         "transfer_owner", "invite_member", "member_role", "revoke_member", "talk" -> true;
@@ -940,6 +940,21 @@ public final class CompanionLifecycleService {
         if (journal == null || journal.isReadOnly()) return false;
         return commitProfileMutation(player.getServer(),
                 CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    /**
+     * Sorts only the Companion's 27 storage slots. Exact entity identity and
+     * OWNER/MANAGER authorization are revalidated on the server thread.
+     */
+    public static boolean sortInventoryForCompanion(ServerPlayer player, BodyguardEntity entity) {
+        if (player == null || entity == null || player.getServer() == null
+                || entity.level().isClientSide || player.getServer() != entity.level().getServer()
+                || player.serverLevel() != entity.level() || player.distanceToSqr(entity) > 64.0D) {
+            return false;
+        }
+        if (getAuthorizedManagerProfile(player, entity) == null) return false;
+        CompanionInventorySorter.sortAndCompact(entity.getInventory());
+        return true;
     }
 
     /** Completes a one-shot build order only for the active Companion generation. */
