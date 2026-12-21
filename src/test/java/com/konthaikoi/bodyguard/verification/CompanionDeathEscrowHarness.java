@@ -66,7 +66,7 @@ public final class CompanionDeathEscrowHarness {
         require(menuSource, "return ItemStack.EMPTY", "vanilla quick-move cannot bypass transactions");
         require(menuSource, "data.readBoolean()", "physical/fallback menu mode is explicit");
         require(menuSource, "canOpenCorpseFallback", "fallback GUI stays owner-authorized");
-        require(menuSource, "withdrawCorpseStack", "both recovery paths use same transaction");
+        require(container, "CompanionLifecycleService.withdrawCorpseStack", "both recovery paths use same transaction");
         require(commands, "Commands.literal(\"corpse\")", "owner recovery commands");
         require(commands, "Commands.literal(\"list\")", "corpse fallback listing");
         require(commands, "Commands.literal(\"recover\")", "corpse fallback opening");
