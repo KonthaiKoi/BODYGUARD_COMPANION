@@ -22,7 +22,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** Main in-world management GUI. All mutations are sent as allow-listed server requests. */
 public final class CompanionScreen extends Screen {
-    private enum Tab { OVERVIEW, BEHAVIOR, WORK, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, ACCESS }
+    private enum Tab { OVERVIEW, BEHAVIOR, WORK, BUILDING, EQUIPMENT, IDENTITY, APPEARANCE, SETTINGS, OWNERSHIP, SEARCH, ACCESS }
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
@@ -127,6 +127,7 @@ public final class CompanionScreen extends Screen {
             case OVERVIEW -> buildOverview(left, contentTop);
             case BEHAVIOR -> buildBehavior(left, contentTop);
             case WORK -> buildWork(left, contentTop);
+            case BUILDING -> buildBuilding(left, contentTop);
             case EQUIPMENT -> buildEquipment(left, contentTop);
             case IDENTITY -> buildIdentity(left, contentTop);
             case APPEARANCE -> buildAppearance(left, contentTop);
@@ -180,6 +181,10 @@ public final class CompanionScreen extends Screen {
         button.active = isOwner()
                 || (canUseEveryday() && (mode == CompanionMode.FOLLOW_OWNER || mode == CompanionMode.STAY_GUARD));
         addRenderableWidget(button);
+    }
+
+    private void buildBuilding(int left, int top) {
+        addWorkButton(left + 12, top + 88, "build_platform");
     }
 
     private void buildWork(int left, int top) {
