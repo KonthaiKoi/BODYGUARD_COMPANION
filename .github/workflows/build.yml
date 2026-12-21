@@ -1,0 +1,160 @@
+name: Forge build
+
+on:
+  push:
+    branches: [ main, "setup/**", "feature/**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: bodyguard-companion-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build mod
+        run: gradle build --no-daemon
+      - name: Forge dedicated server launch smoke test
+        run: |
+          python3 - <<'PY'
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
+
+          log_path = "server-smoke.log"
+          os.makedirs("run", exist_ok=True)
+          with open("run/eula.txt", "w", encoding="utf-8") as eula:
+              eula.write("eula=true\n")
+          with open("run/server.properties", "w", encoding="ascii") as properties:
+              properties.write("motd=Bodyguard Companion CI smoke test\n")
+
+          with open(log_path, "w", encoding="utf-8") as log:
+              process = subprocess.Popen(
+                  ["gradle", "runServer", "--no-daemon"],
+                  stdout=log,
+                  stderr=subprocess.STDOUT,
+                  start_new_session=True,
+              )
+
+          deadline = time.time() + 240
+          try:
+              while time.time() < deadline:
+                  if process.poll() is not None:
+                      break
+                  try:
+                      with open(log_path, encoding="utf-8", errors="replace") as output:
+                          contents = output.read()
+                  except FileNotFoundError:
+                      contents = ""
+                  if "Done (" in contents:
+                      os.killpg(process.pid, signal.SIGTERM)
+                      try:
+                          process.wait(timeout=20)
+                      except subprocess.TimeoutExpired:
+                          os.killpg(process.pid, signal.SIGKILL)
+                          process.wait()
+                      print(contents)
+                      print("Forge dedicated server reached its ready marker.")
+                      sys.exit(0)
+                  time.sleep(2)
+
+              with open(log_path, encoding="utf-8", errors="replace") as output:
+                  print(output.read())
+              if process.poll() is None:
+                  os.killpg(process.pid, signal.SIGTERM)
+                  try:
+                      process.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      os.killpg(process.pid, signal.SIGKILL)
+                      process.wait()
+              print("Forge dedicated server did not reach the ready marker.")
+              sys.exit(1)
+          finally:
+              if process.poll() is None:
+                  os.killpg(process.pid, signal.SIGKILL)
+                  process.wait()
+          PY
+      - name: Upload mod artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bodyguard-companion
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+  windows-journal:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Compile and run verification harnesses on Windows
+        run: gradle check --no-daemon
+      - name: Forge dedicated server launch smoke test on Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "run" | Out-Null
+          Set-Content -Path "run/eula.txt" -Value "eula=true" -Encoding ascii
+          Set-Content -Path "run/server.properties" -Value "motd=Bodyguard Companion CI smoke test" -Encoding ascii
+          $stdout = Join-Path $PWD "server-smoke-windows.stdout.log"
+          $stderr = Join-Path $PWD "server-smoke-windows.stderr.log"
+          Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
+
+          $process = Start-Process -FilePath "cmd.exe" `
+            -ArgumentList "/c gradle runServer --no-daemon" `
+            -WorkingDirectory $PWD.Path -NoNewWindow -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          $deadline = (Get-Date).AddMinutes(4)
+          $ready = $false
+          try {
+            while ((Get-Date) -lt $deadline) {
+              $contents = ""
+              if (Test-Path $stdout) { $contents += Get-Content $stdout -Raw }
+              if (Test-Path $stderr) { $contents += Get-Content $stderr -Raw }
+              if ($contents.Contains("Done (")) {
+                $ready = $true
+                break
+              }
+              if ($process.HasExited) { break }
+              Start-Sleep -Seconds 2
+            }
+
+            if (-not $ready) {
+              if (Test-Path $stdout) { Get-Content $stdout }
+              if (Test-Path $stderr) { Get-Content $stderr }
+              throw "Forge Dedicated Server did not reach its ready marker on Windows."
+            }
+
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            Write-Host "Forge dedicated server reached its ready marker on Windows."
+          }
+          finally {
+            if (-not $process.HasExited) {
+              & "$env:SystemRoot\System32\taskkill.exe" /PID $process.Id /T /F | Out-Null
+              Wait-Process -Id $process.Id -Timeout 20 -ErrorAction SilentlyContinue
+            }
+          }

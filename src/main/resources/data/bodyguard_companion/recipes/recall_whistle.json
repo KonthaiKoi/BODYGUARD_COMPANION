@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ISI",
+    " I "
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_nugget" },
+    "S": { "item": "minecraft:string" }
+  },
+  "result": {
+    "item": "bodyguard_companion:recall_whistle",
+    "count": 1
+  }
+}
