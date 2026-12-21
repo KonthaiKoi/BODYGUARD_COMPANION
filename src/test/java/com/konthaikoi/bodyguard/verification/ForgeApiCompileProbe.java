@@ -63,7 +63,7 @@ final class ForgeApiCompileProbe {
         boolean alreadyLoaded = level.hasChunkAt(BlockPos.ZERO);
         serverLevel.getChunkSource().getChunk(0, 0, ChunkStatus.FULL, true);
         TicketType<UUID> explorationTicket = TicketType.create(
-                "bodyguard_companion_explore_probe", Comparator.naturalOrder());
+                "bodyguard_companion_explore_probe", Comparator.<UUID>naturalOrder());
         ChunkPos explorationChunk = new ChunkPos(0, 0);
         UUID explorationOwner = UUID.randomUUID();
         serverLevel.getChunkSource().addRegionTicket(
