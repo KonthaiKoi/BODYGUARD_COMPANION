@@ -528,73 +528,7 @@ public final class CompanionLifecycleService {
         return true;
     }
 
-        if (level.isClientSide || entity.getCompanionId() == null) return;
-        MinecraftServer server = level.getServer();
-        CompanionJournal journal = JOURNALS.get(server);
-        if (journal == null || journal.isReadOnly()) {
-            entity.dropCompanionLoadout();
-            return;
-        }
-
-        CompanionSavedData data = CompanionSavedData.get(level);
-        CompanionProfile previous = data.getProfile(entity.getCompanionId());
-        if (previous == null
-                || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE
-                || !entity.getUUID().equals(previous.getActiveEntityId())
-                || previous.getEntityGeneration() != entity.getEntityGeneration()) return;
-
-        CompanionProfile candidate = previous.copy();
-        BlockPos deathPos = entity.blockPosition();
-        String deathDimension = level.dimension().location().toString();
-        candidate.setLastLocation(deathDimension,
-                entity.getX(), entity.getY(), entity.getZ());
-        // Persist every inventory/equipment stack into the profile's lifecycle snapshot
-        // before the runtime entity is cleared. The replacement generation can restore it.
-        candidate.setLoadout(entity.saveLoadout());
-        candidate.markDead();
-        UUID operationId = UUID.randomUUID();
-        boolean prepared = false;
-        try {
-            append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate);
-            prepared = true;
-            data.putProfile(candidate);
-            append(journal, CompanionJournal.RecordType.COMMIT, operationId, candidate);
-            data.putProfile(candidate);
-            entity.clearCompanionLoadout();
-            ItemStack remains = new ItemStack(com.konthaikoi.bodyguard.registry.ModItems.BODYGUARD_REMAINS.get());
-            remains.getOrCreateTag().putUUID("CompanionId", candidate.getCompanionId());
-            remains.getOrCreateTag().putUUID("OwnerId", candidate.getOwnerId());
-            remains.getOrCreateTag().putLong("DeathGeneration", candidate.getEntityGeneration());
-            remains.getOrCreateTag().putString("DeathDimension", deathDimension);
-            remains.getOrCreateTag().putIntArray("DeathPosition",
-                    new int[] { deathPos.getX(), deathPos.getY(), deathPos.getZ() });
-            entity.spawnAtLocation(remains);
-            level.sendParticles(ParticleTypes.CLOUD, entity.getX(), entity.getY() + 0.35D,
-                    entity.getZ(), 20, 0.45D, 0.25D, 0.45D, 0.015D);
-            level.sendParticles(ParticleTypes.SOUL, entity.getX(), entity.getY() + 0.45D,
-                    entity.getZ(), 12, 0.35D, 0.25D, 0.35D, 0.02D);
-            writeSnapshotIfSafe(server, journal, data);
-            ServerPlayer owner = server.getPlayerList().getPlayer(candidate.getOwnerId());
-            if (owner != null) {
-                owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                        "bodyguard_companion.death.location", deathDimension,
-                        deathPos.getX(), deathPos.getY(), deathPos.getZ()));
-                owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                        "bodyguard_companion.death.awaiting_rehire"));
-            }
-        } catch (IOException failure) {
-            candidate.markError();
-            data.putProfile(candidate);
-            if (!prepared) {
-                // No durable escrow intent exists, so drop the live loadout rather
-                // than allowing an unjournaled death to erase the inventory.
-                entity.dropCompanionLoadout();
-            }
-            LOGGER.error("Companion death could not be durably recorded; automatic recreation was blocked.", failure);
-        }
-    }
-
-    /** Only a DEAD profile may consume a crafted contract to create a new generation. */
+/** Only a DEAD profile may consume a crafted contract to create a new generation. */
     public static BodyguardEntity hireReplacementForOwner(ServerPlayer owner) {
         MinecraftServer server = owner.getServer();
         if (server == null) return null;
@@ -999,7 +933,7 @@ public final class CompanionLifecycleService {
         return commitCorpseItems(player, corpseId, companionId, generation, handlePos, items);
     }
 
-        private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
+    private static boolean commitProfileMutation(MinecraftServer server, CompanionSavedData data,
                                                         CompanionJournal journal, CompanionProfile candidate) {
         UUID operationId = UUID.randomUUID();
         try {
