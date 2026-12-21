@@ -57,7 +57,7 @@ public final class CompanionWorkStatusHarness {
         require(workGoal, "hasSuitableTool(state)", "tool availability across Companion inventory");
         require(workGoal, "equipBestToolFor(state)", "automatic matching utility tool selection");
         require(workGoal, "plantingStateForSeed(seed, pos)", "planting state resolution for vanilla and modded seeds");
-        require(workGoal, "Tags.Blocks.CROPS", "Forge-tagged modded crop harvesting");
+        require(workGoal, "BlockTags.CROPS", "vanilla crop block tag for compatible modded crops");
         require(workGoal, "hasReachedMatureCropAge(state)", "generic modded crop maturity detection");
         require(workGoal, "private ItemStack seedForCrop(BlockState state, BlockPos pos)",
                 "matching modded seed selection for replanting harvested crops");

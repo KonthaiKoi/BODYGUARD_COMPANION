@@ -814,7 +814,7 @@ public final class CompanionWorkGoal extends Goal {
         if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) return true;
         // Forge's shared crop tag lets compatible modded crops participate. Their
         // integer growth property is inspected instead of assuming a vanilla class.
-        if (state.is(Tags.Blocks.CROPS) && hasReachedMatureCropAge(state)) return true;
+        if (state.is(BlockTags.CROPS) && hasReachedMatureCropAge(state)) return true;
         if (state.is(Blocks.NETHER_WART)) return state.getValue(NetherWartBlock.AGE) >= 3;
 
         // Harvest upper segments of renewable plants while preserving the base.
