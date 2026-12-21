@@ -26,7 +26,7 @@ public final class CompanionProfileMutationHarness {
             forbid(body, "writeSnapshotIfSafe(", method + " must not rely on snapshots without a journal transaction");
         }
 
-        String transaction = methodBody(service, "commitProfileMutation");
+        String transaction = methodBody(service, "private static boolean commitProfileMutation");
         int prepare = transaction.indexOf("RecordType.PREPARE");
         int save = transaction.indexOf("data.putProfile(candidate)");
         int runtime = transaction.indexOf("bindRuntimeState(entity, candidate)");
