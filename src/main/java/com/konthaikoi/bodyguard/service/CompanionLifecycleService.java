@@ -433,6 +433,7 @@ public final class CompanionLifecycleService {
         CompanionProfile candidate = previous.copy();
         candidate.setFollowTargetId(target.getUUID());
         candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.clearQueuedWorkOrders();
         candidate.setMode(CompanionMode.FOLLOW_PLAYER);
         return commitProfileMutation(server, data, journal, candidate);
     }
@@ -451,7 +452,10 @@ public final class CompanionLifecycleService {
         if (mode == CompanionMode.FOLLOW_PLAYER && role != CompanionRole.OWNER) return false;
         CompanionProfile candidate = previous.copy();
         candidate.setMode(mode);
-        if (mode != CompanionMode.STAY_GUARD) candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        if (mode != CompanionMode.STAY_GUARD) {
+            candidate.setWorkOrder(CompanionWorkOrder.NONE);
+            candidate.clearQueuedWorkOrders();
+        }
         return commitProfileMutation(server, data, journal, candidate);
     }
 
@@ -539,6 +543,7 @@ public final class CompanionLifecycleService {
         if (previous == null || previous.getLifecycleState() != CompanionLifecycleState.ACTIVE) return false;
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(order);
+        if (order == CompanionWorkOrder.NONE) candidate.clearQueuedWorkOrders();
         candidate.setMode(order == CompanionWorkOrder.NONE ? CompanionMode.FOLLOW_OWNER : CompanionMode.STAY_GUARD);
         return commitProfileMutation(server, data, journal, candidate);
     }
@@ -560,6 +565,7 @@ public final class CompanionLifecycleService {
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
         candidate.setPickupItemId(itemId.toString());
+        candidate.clearQueuedWorkOrders();
         candidate.setMode(CompanionMode.STAY_GUARD);
         if (!commitProfileMutation(server, data, journal, candidate)) return false;
 
@@ -1082,6 +1088,7 @@ public final class CompanionLifecycleService {
         CompanionProfile candidate = previous.copy();
         candidate.setFollowTargetId(target.getUUID());
         candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.clearQueuedWorkOrders();
         candidate.setMode(CompanionMode.FOLLOW_PLAYER);
         CompanionJournal journal = JOURNALS.get(player.getServer());
         if (journal == null || journal.isReadOnly()) return false;
@@ -1137,6 +1144,7 @@ public final class CompanionLifecycleService {
         CompanionProfile candidate = previous.copy();
         candidate.setWorkOrder(CompanionWorkOrder.COLLECT_ITEMS);
         candidate.setPickupItemId(itemId.toString());
+        candidate.clearQueuedWorkOrders();
         candidate.setMode(CompanionMode.STAY_GUARD);
         CompanionJournal journal = JOURNALS.get(player.getServer());
         if (journal == null || journal.isReadOnly()) return false;

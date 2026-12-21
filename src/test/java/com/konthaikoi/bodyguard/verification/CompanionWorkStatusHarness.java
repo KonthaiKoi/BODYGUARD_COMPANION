@@ -54,8 +54,6 @@ public final class CompanionWorkStatusHarness {
         forbid(buildGoal, "destroyBlock(", "construction never destroys blocks");
         forbid(buildGoal, "removeBlock(", "construction never removes blocks");
         require(entity, "new CompanionBuildPlatformGoal(this)", "platform builder registration");
-        require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "normal work goal yields to platform builder");
-        require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "normal work goal yields to wall builder");
         require(workGoal, "order == CompanionWorkOrder.BUILD_PLATFORM", "work goal yields to platform construction");
         require(workGoal, "order == CompanionWorkOrder.BUILD_WALL", "work goal yields to wall construction");
         require(screen, "case BUILDING -> buildBuilding(left, contentTop)", "separate building GUI tab");
@@ -113,9 +111,7 @@ public final class CompanionWorkStatusHarness {
         require(pickupGoal, "unreachableItems.clear()", "reset unreachable-item cache when collection task is disabled");
         require(pickupGoal, "CompanionWorkStatus.NO_TARGET", "pickup idle search status");
         require(screen, "companion.getWorkStatus().translationKey()", "GUI status display");
-        String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
         String codec = read("com/konthaikoi/bodyguard/persistence/LifecycleSnapshotCodec.java");
-        String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
         require(entity, "DATA_WORK_RADIUS", "synchronized work radius");
         require(entity, "foodUseCooldown", "self-care cooldown");
         require(entity, "candidate.getFoodProperties(this)", "item-sensitive food selection");
@@ -125,15 +121,17 @@ public final class CompanionWorkStatusHarness {
         require(entity, "bestFood.shrink(1)", "consume one food item from Companion inventory");
 
         require(profile, "tag.putInt(\"WorkRadius\", workRadius)", "persistent work radius");
-        require(codec, "private static final int VERSION = 9", "versioned work radius and food policy snapshot");
+        require(profile, "QueuedWorkOrders", "persistent work-order queue");
+        require(profile, "MAX_QUEUED_WORK_ORDERS", "bounded queue capacity");
+        require(codec, "private static final int VERSION = 10", "versioned work radius, food policy and queue snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
         require(packet, "case \"stop\" -> success = CompanionLifecycleService.stopWorkOrderForCompanion",
                 "dedicated emergency stop packet");
         require(service, "stopWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity)",
                 "server-side stop implementation");
-        require(service, "case \"open_inventory\", \"sort_inventory\", \"mode\", \"stop\", \"work\"",
-                "STOP is allow-listed for management roles");
+        require(service, "case \"open_inventory\", \"sort_inventory\", \"mode\", \"stop\", \"work\", \"queue_work\"",
+                "STOP and queue are allow-listed for management roles");
         require(service, "candidate.setWorkOrder(CompanionWorkOrder.NONE);", "stop clears the assigned task");
         require(service, "candidate.setMode(CompanionMode.STAY_GUARD);",
                 "stop parks movement while retaining guard stance");
