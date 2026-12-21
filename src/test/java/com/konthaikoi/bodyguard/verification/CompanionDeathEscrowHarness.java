@@ -16,6 +16,7 @@ public final class CompanionDeathEscrowHarness {
         String block = read("src/main/java/com/konthaikoi/bodyguard/block/CorpseBlock.java");
         String menu = read("src/main/java/com/konthaikoi/bodyguard/menu/CorpseMenu.java");
         String container = read("src/main/java/com/konthaikoi/bodyguard/menu/CorpseRecoveryContainer.java");
+        String commands = read("src/main/java/com/konthaikoi/bodyguard/command/BodyguardCommands.java");
 
         int capture = service.indexOf("corpseRecord.put(\"Items\", entity.saveLoadout())");
         int prepare = service.indexOf("append(journal, CompanionJournal.RecordType.PREPARE, operationId, candidate)", capture);
@@ -31,6 +32,10 @@ public final class CompanionDeathEscrowHarness {
         require(service, "placeCorpseHandle(level, candidate, corpseId, corpseRecord)", "physical corpse handle");
         require(service, "ensureCorpseHandlesForChunk", "lazy handle reconciliation without force-loading");
         require(service, "canOpenCorpseAt", "server-side corpse ownership validation");
+        require(service, "canOpenCorpseFallback", "owner-only fallback access");
+        require(service, "getRecoverableCorpseFallbacks", "owner corpse record listing");
+        require(service, "openCorpseRecoveryFallback", "GUI recovery without physical handle");
+        require(service, "findCorpseOwnerProfile", "corpse owner identity lookup");
         require(service, "withdrawCorpseStack", "transactional corpse withdrawal");
         require(service, "PendingClaims", "durable pending claim ledger");
         require(service, "reconcileCorpseClaims", "login-time crash recovery");
@@ -59,6 +64,12 @@ public final class CompanionDeathEscrowHarness {
         require(menuSource, "public void clicked", "all click types are intercepted");
         require(menuSource, "container.requestWithdrawal", "withdraw GUI calls transactional withdrawal");
         require(menuSource, "return ItemStack.EMPTY", "vanilla quick-move cannot bypass transactions");
+        require(menuSource, "data.readBoolean()", "physical/fallback menu mode is explicit");
+        require(menuSource, "canOpenCorpseFallback", "fallback GUI stays owner-authorized");
+        require(menuSource, "withdrawCorpseStack", "both recovery paths use same transaction");
+        require(commands, 'Commands.literal("corpse")', "owner recovery commands");
+        require(commands, 'Commands.literal("list")', "corpse fallback listing");
+        require(commands, 'Commands.literal("recover")', "corpse fallback opening");
 
         System.out.println("CompanionDeathEscrowHarness: permanent corpse and recovery source gates passed.");
     }
