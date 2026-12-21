@@ -25,21 +25,73 @@ public final class CompanionSearchService {
 
     private CompanionSearchService() {}
 
+    private static ResourceLocation resolveBiomeId(java.util.Set<ResourceLocation> ids, String rawInput) {
+        String query = normalizeSearchName(rawInput);
+        if (query.isBlank()) return null;
+        String namespace = "minecraft";
+        String raw = rawInput == null ? "" : rawInput.strip().toLowerCase(java.util.Locale.ROOT);
+        int colon = raw.indexOf(':');
+        if (colon >= 0) {
+            namespace = raw.substring(0, colon);
+            raw = raw.substring(colon + 1);
+            query = normalizeSearchName(raw);
+        }
+        ResourceLocation best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        int secondDistance = Integer.MAX_VALUE;
+        for (ResourceLocation id : ids) {
+            if (!id.getNamespace().equals(namespace) && colon >= 0) continue;
+            String path = normalizeSearchName(id.getPath());
+            if (path.equals(query)) return id;
+            int distance = path.contains(query) || query.contains(path)
+                    ? Math.abs(path.length() - query.length()) : editDistance(query, path);
+            if (distance < bestDistance) {
+                secondDistance = bestDistance;
+                bestDistance = distance;
+                best = id;
+            } else if (distance < secondDistance) secondDistance = distance;
+        }
+        int allowed = Math.max(2, Math.min(4, query.length() / 3));
+        if (best == null || bestDistance > allowed || (bestDistance == secondDistance && bestDistance > 0)) return null;
+        return best;
+    }
+
+    private static String normalizeSearchName(String value) {
+        return value == null ? "" : value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static int editDistance(String left, String right) {
+        int[] previous = new int[right.length() + 1];
+        for (int j = 0; j <= right.length(); j++) previous[j] = j;
+        for (int i = 1; i <= left.length(); i++) {
+            int[] current = new int[right.length() + 1];
+            current[0] = i;
+            for (int j = 1; j <= right.length(); j++) {
+                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + cost);
+            }
+            previous = current;
+        }
+        return previous[right.length()];
+    }
+
     public static boolean findBiome(ServerPlayer owner, String rawId) {
-        ResourceLocation id = ResourceLocation.tryParse(rawId == null ? "" : rawId.strip());
+        ServerLevel level = owner.serverLevel();
+        var biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
+        ResourceLocation id = resolveBiomeId(biomeRegistry.keySet(), rawId);
         if (id == null) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
-                    "bodyguard_companion.search.invalid_id", rawId == null ? "" : rawId));
+                    "bodyguard_companion.search.biome.unknown", rawId == null ? "" : rawId.strip()));
             return false;
         }
-
-        ServerLevel level = owner.serverLevel();
-        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, id);
-        if (level.registryAccess().registryOrThrow(Registries.BIOME).getHolder(biomeKey).isEmpty()) {
+        String normalizedInput = normalizeSearchName(rawId);
+        if (!normalizeSearchName(id.getPath()).equals(normalizedInput)
+                && !id.toString().equalsIgnoreCase(rawId.strip())) {
             CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
-                    "bodyguard_companion.search.biome.unknown", id));
-            return false;
+                    "bodyguard_companion.search.biome.matched", rawId.strip(), id));
         }
+        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME, id);
 
         Pair<BlockPos, Holder<Biome>> result = level.findClosestBiome3d(
                 holder -> holder.is(biomeKey), owner.blockPosition(),
