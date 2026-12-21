@@ -2,7 +2,7 @@ name: Forge build
 
 on:
   push:
-    branches: [ main, "setup/**", "feature/**" ]
+    branches: [ main, "setup/**", "feature/**", "fix/**" ]
   workflow_dispatch:
 
 concurrency:
