@@ -333,7 +333,7 @@ public final class CompanionLifecycleService {
         // Persist every inventory/equipment stack into the profile's lifecycle snapshot
         // before the runtime entity is cleared. The replacement generation can restore it.
         candidate.setLoadout(entity.saveLoadout());
-        candidate.markDead(-1L);
+        candidate.markDead();
         UUID operationId = UUID.randomUUID();
         boolean prepared = false;
         try {
