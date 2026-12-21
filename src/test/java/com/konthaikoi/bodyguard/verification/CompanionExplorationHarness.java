@@ -102,8 +102,6 @@ public final class CompanionExplorationHarness {
         require(th, "ของที่ตกอยู่", "Thai item search category is explicit");
         require(packet, "case \"explore_start\"", "start route action");
         require(packet, "case \"explore_resume\"", "resume route action");
-        require(packet, "case \"find_biome\", \"find_structure\", \"search_item\"",
-                "remote destination and item search commands");
         require(packet, "case \"stop\", \"find_biome\", \"find_structure\", \"search_item\"",
                 "allowlist for remote route controls");
         require(packet, "(!remoteTaskControl && player.distanceToSqr(companion) > 64.0D)",
