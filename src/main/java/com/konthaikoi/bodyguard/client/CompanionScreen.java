@@ -229,6 +229,12 @@ public final class CompanionScreen extends Screen {
                 .bounds(left + 12, top + 164, 308, 20).build();
         inventory.active = canUseEveryday();
         addRenderableWidget(inventory);
+
+        Button sort = Button.builder(Component.translatable("bodyguard_companion.gui.inventory.sort"),
+                button -> send("sort_inventory", ""))
+                .bounds(left + 12, top + 190, 308, 20).build();
+        sort.active = isOwner();
+        addRenderableWidget(sort);
     }
 
     private void addUnequipButton(int x, int y, String slotName, EquipmentSlot slot) {
