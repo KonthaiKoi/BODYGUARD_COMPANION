@@ -102,6 +102,14 @@ public final class CompanionExplorationHarness {
         require(th, "ของที่ตกอยู่", "Thai item search category is explicit");
         require(packet, "case \"explore_start\"", "start route action");
         require(packet, "case \"explore_resume\"", "resume route action");
+        require(packet, "case \"find_biome\", \"find_structure\", \"search_item\"",
+                "remote destination and item search commands");
+        require(packet, "case \"stop\", \"find_biome\", \"find_structure\", \"search_item\"",
+                "allowlist for remote route controls");
+        require(packet, "(!remoteTaskControl && player.distanceToSqr(companion) > 64.0D)",
+                "distance bypass is limited to authorized remote task controls");
+        require(packet, "CompanionLifecycleService.canPerformCompanionAction(player, companion, packet.action, packet.value)",
+                "remote commands still require owner or manager permission");
         require(en, "bodyguard_companion.gui.tab.explore", "English exploration label");
         require(th, "bodyguard_companion.gui.tab.explore", "Thai exploration label");
         require(en, "Bodyguard is walking to the search result", "English destination travel feedback");
