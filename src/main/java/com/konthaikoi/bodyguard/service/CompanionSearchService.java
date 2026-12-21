@@ -14,6 +14,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
  * Bounded, server-side worldgen lookup for owner-requested exploration targets.
  * GUI requests start a persistent walking route; searches never teleport entities.
@@ -22,9 +26,29 @@ public final class CompanionSearchService {
     private static final int BIOME_SEARCH_RADIUS = 6400;
     private static final int BIOME_HORIZONTAL_STEP = 32;
     private static final int BIOME_VERTICAL_STEP = 16;
-    private static final int STRUCTURE_SEARCH_RADIUS_CHUNKS = 100;
+    // Structure location is a synchronous worldgen query on the server thread.
+    // Keep the radius conservative and throttle repeated GUI requests to avoid watchdog stalls.
+    private static final int STRUCTURE_SEARCH_RADIUS_CHUNKS = 16;
+    private static final long STRUCTURE_SEARCH_COOLDOWN_NANOS = 2_000_000_000L;
+    private static final Map<UUID, Long> LAST_STRUCTURE_SEARCH = new HashMap<>();
 
     private CompanionSearchService() {}
+
+    private static boolean allowStructureSearch(ServerPlayer owner) {
+        long now = System.nanoTime();
+        Long previous = LAST_STRUCTURE_SEARCH.get(owner.getUUID());
+        if (previous != null && now - previous < STRUCTURE_SEARCH_COOLDOWN_NANOS) {
+            CompanionNetwork.sendSearchResult(owner, net.minecraft.network.chat.Component.translatable(
+                    "bodyguard_companion.search.structure.cooldown"));
+            return false;
+        }
+        LAST_STRUCTURE_SEARCH.put(owner.getUUID(), now);
+        if (LAST_STRUCTURE_SEARCH.size() > 2048) {
+            LAST_STRUCTURE_SEARCH.entrySet().removeIf(entry ->
+                    now - entry.getValue() > STRUCTURE_SEARCH_COOLDOWN_NANOS * 10);
+        }
+        return true;
+    }
 
     private static ResourceLocation resolveBiomeId(java.util.Set<ResourceLocation> ids, String rawInput) {
         String query = normalizeSearchName(rawInput);
@@ -182,6 +206,7 @@ public final class CompanionSearchService {
     private static boolean findStructureAt(ServerPlayer owner, BlockPos origin, String rawTag,
                                            BodyguardEntity companion) {
         if (owner == null || origin == null) return false;
+        if (!allowStructureSearch(owner)) return false;
         String input = rawTag == null ? "" : rawTag.strip().replaceFirst("^#", "");
         ServerLevel level = owner.serverLevel();
         ResourceLocation id = resolveStructureId(level, input);
