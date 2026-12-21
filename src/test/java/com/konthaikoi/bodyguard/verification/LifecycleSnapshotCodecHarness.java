@@ -137,7 +137,11 @@ public final class LifecycleSnapshotCodecHarness {
                 "death must be terminal, not treated as a parked companion");
         check(profile.getActiveEntityId() == null,
                 "dead companion must not retain an active entity UUID");
-        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        CompoundTag legacyWithTimer = profile.save();
+        legacyWithTimer.putLong("ReviveAtGameTime", 123456789L);
+        CompanionProfile loaded = CompanionProfile.load(legacyWithTimer);
+        check(!loaded.save().contains("ReviveAtGameTime"),
+                "legacy revival timestamps must be discarded during migration");
         check(loaded.getLifecycleState() == CompanionLifecycleState.DEAD,
                 "terminal death state must survive NBT save/load");
         var snapshot = LifecycleSnapshotCodec.decode(
