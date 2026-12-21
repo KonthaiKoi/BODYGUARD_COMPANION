@@ -24,15 +24,17 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
     private final UUID companionId;
     private final long generation;
     private final BlockPos handlePos;
+    private final boolean fallback;
 
     public CorpseRecoveryContainer(ServerPlayer owner, UUID corpseId, UUID companionId,
-                                   long generation, BlockPos handlePos) {
+                                   long generation, BlockPos handlePos, boolean fallback) {
         super(SIZE);
         this.owner = owner;
         this.corpseId = corpseId;
         this.companionId = companionId;
         this.generation = generation;
         this.handlePos = handlePos;
+        this.fallback = fallback;
         reloadFromRecord();
     }
 
@@ -61,6 +63,6 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
 
     public boolean requestWithdrawal(int slot, int amount) {
         return CompanionLifecycleService.withdrawCorpseStack(owner, corpseId, companionId,
-                generation, handlePos, slot, amount);
+                generation, handlePos, slot, amount, fallback);
     }
 }
