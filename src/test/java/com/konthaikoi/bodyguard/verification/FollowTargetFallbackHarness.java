@@ -54,6 +54,8 @@ public final class FollowTargetFallbackHarness {
                 "resolve unloaded Companion from its saved location");
         require(service, "active = findActiveEntityForRecall(server, profile)",
                 "restore the existing entity UUID before creating a new generation");
+        require(service, "if (active == null) {",
+                "attempt recovery from the saved dimension even after owner dimension changes");
         require(service, "bodyguard_companion.error.entity_missing",
                 "refuse to create a duplicate when an ACTIVE entity cannot be recovered");
         require(service, "no replacement was spawned.",
