@@ -105,6 +105,15 @@ public final class CompanionWorkStatusHarness {
         require(codec, "private static final int VERSION = 9", "versioned work radius and food policy snapshot");
         require(service, "setWorkRadiusForOwner", "owner-authorized work radius update");
         require(packet, "case \"work_radius\"", "allow-listed work radius packet");
+        require(packet, "case \"stop\" -> success = CompanionLifecycleService.stopWorkOrderForCompanion",
+                "dedicated emergency stop packet");
+        require(service, "stopWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity)",
+                "server-side stop implementation");
+        require(service, "candidate.setWorkOrder(CompanionWorkOrder.NONE);", "stop clears the assigned task");
+        require(service, "candidate.setMode(CompanionMode.STAY_GUARD);",
+                "stop parks movement while retaining guard stance");
+        require(screen, "send(\"stop\", \"\")", "global GUI stop action");
+        require(screen, "bodyguard_companion.gui.stop", "persistent global GUI stop control");
         require(packet, "bodyguard_companion.dialogue.status.", "task-aware dialogue selection");
         require(workGoal, "MAX_PATH_CANDIDATES = 24", "bounded navigation path checks per work scan");
         require(workGoal, "candidates.sort(Comparator.comparingDouble", "nearest work targets prioritized before pathfinding");

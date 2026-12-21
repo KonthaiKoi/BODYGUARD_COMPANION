@@ -943,6 +943,24 @@ public final class CompanionLifecycleService {
     }
 
     /**
+     * Emergency task cancellation. This deliberately parks the Companion in
+     * STAY_GUARD instead of switching it back to FOLLOW_OWNER, so pressing STOP
+     * really releases movement/work goals while leaving defensive behavior active.
+     */
+    public static boolean stopWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity) {
+        if (player == null || player.getServer() == null) return false;
+        CompanionProfile previous = getAuthorizedManagerProfile(player, entity);
+        if (previous == null) return false;
+        CompanionJournal journal = JOURNALS.get(player.getServer());
+        if (journal == null || journal.isReadOnly()) return false;
+        CompanionProfile candidate = previous.copy();
+        candidate.setWorkOrder(CompanionWorkOrder.NONE);
+        candidate.setMode(CompanionMode.STAY_GUARD);
+        return commitProfileMutation(player.getServer(),
+                CompanionSavedData.get(player.getServer().overworld()), journal, candidate);
+    }
+
+    /**
      * Sorts only the Companion's 27 storage slots. Exact entity identity and
      * OWNER/MANAGER authorization are revalidated on the server thread.
      */

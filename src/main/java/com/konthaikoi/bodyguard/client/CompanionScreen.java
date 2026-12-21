@@ -137,6 +137,11 @@ public final class CompanionScreen extends Screen {
             case ACCESS -> buildAccess(left, contentTop);
         }
 
+        Button emergencyStop = Button.builder(Component.translatable("bodyguard_companion.gui.stop"),
+                button -> send("stop", ""))
+                .bounds(left + 8, top + 232, 108, 20).build();
+        emergencyStop.active = isOwner();
+        addRenderableWidget(emergencyStop);
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
                 .bounds(width / 2 - 45, top + 232, 90, 20).build());
     }
@@ -194,8 +199,8 @@ public final class CompanionScreen extends Screen {
         addWorkButton(left + 170, top + 114, "farming");
         addWorkButton(left + 12, top + 140, "planting");
         addWorkButton(left + 170, top + 140, "collect_items");
-        Button stop = Button.builder(Component.translatable("bodyguard_companion.work_order.none"),
-                button -> send("work", "NONE")).bounds(left + 12, top + 166, 308, 20).build();
+        Button stop = Button.builder(Component.translatable("bodyguard_companion.gui.stop"),
+                button -> send("stop", "")).bounds(left + 12, top + 166, 308, 20).build();
         stop.active = isOwner();
         addRenderableWidget(stop);
     }

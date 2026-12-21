@@ -83,6 +83,7 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
+                case "stop" -> success = CompanionLifecycleService.stopWorkOrderForCompanion(player, companion);
                 case "unequip" -> {
                     try {
                         EquipmentSlot slot = EquipmentSlot.valueOf(packet.value.toUpperCase(Locale.ROOT));

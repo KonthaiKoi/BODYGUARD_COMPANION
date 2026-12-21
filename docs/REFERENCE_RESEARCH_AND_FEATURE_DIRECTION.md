@@ -55,7 +55,7 @@ The following are design targets, not claims that the features already exist:
 
 ## Non-goals and safety boundaries
 
-- No autonomous hostile targeting or proactive fighting. Threat awareness remains alert-only.
+- No proactive mob hunting or attacks against unrelated entities. Defensive combat is reactive and limited to hostile Monster entities already targeting the owner or Companion; PASSIVE disables it.
 - No hidden access to the owner's inventory or credentials.
 - No remote chunk forcing, unbounded world scans, or automatic destructive work without a clearly assigned task.
 - No AI-controlled command execution outside a strict allow-list and server authorization.
