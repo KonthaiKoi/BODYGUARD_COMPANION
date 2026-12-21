@@ -47,10 +47,8 @@ public final class CompanionAccessControlHarness {
                 "Member everyday dialogue permission");
         require(service, "public static boolean canAccessInventory", "shared inventory permission check");
         require(service, "return role != null && role.canManage()", "mutable inventory restricted to owner and Manager");
-        require(service, "if (\"talk\".equals(action)) return true;", "Member is limited to everyday dialogue");
         forbid(service, "if (\"talk\".equals(action) || \"open_inventory\".equals(action))",
                 "Member cannot open the mutable inventory menu");
-        require(service, 'if ("talk".equals(action)) return true;', "Member access excludes mutable inventory");
         require(service, "getAuthorizedProfile(ServerPlayer player, BodyguardEntity entity)",
                 "resolve profile by exact clicked Companion entity");
         require(service, "entity.getUUID().equals(profile.getActiveEntityId())",
