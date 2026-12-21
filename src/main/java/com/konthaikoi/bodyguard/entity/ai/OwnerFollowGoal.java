@@ -14,7 +14,9 @@ import net.minecraft.world.entity.player.Player;
 public final class OwnerFollowGoal extends Goal {
     private static final double MOVE_SPEED = 1.15D;
     private static final double RECALL_DISTANCE_SQR = 72.0D * 72.0D;
-    private static final double STUCK_RECALL_DISTANCE_SQR = 36.0D * 36.0D;
+    // If a path remains blocked, recover from a moderate separation instead
+    // of letting the Companion look stranded for too long.
+    private static final double STUCK_RECALL_DISTANCE_SQR = 24.0D * 24.0D;
 
     private final BodyguardEntity companion;
     private Player owner;
