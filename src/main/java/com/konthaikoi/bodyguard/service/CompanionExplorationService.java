@@ -56,6 +56,20 @@ public final class CompanionExplorationService {
         return true;
     }
 
+    /**
+     * Selects a requested dropped-item type and starts a bounded 10,000-chunk
+     * spiral search. Only the current and next route chunks are ticketed.
+     */
+    public static boolean startItemSearch(ServerPlayer owner, BodyguardEntity companion, String itemId) {
+        if (!isAuthorized(owner, companion) || itemId == null || itemId.isBlank()) return false;
+        if (!CompanionLifecycleService.setPickupItemForCompanion(owner, companion, itemId)) return false;
+        boolean started = start(owner, companion, CompanionExplorationSavedData.MAX_SCAN_CHUNKS);
+        if (started) owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                "bodyguard_companion.explore.item_search_started", itemId,
+                CompanionExplorationSavedData.MAX_SCAN_CHUNKS));
+        return started;
+    }
+
     public static boolean pause(ServerPlayer owner, BodyguardEntity companion) {
         if (!isAuthorized(owner, companion)
                 || !CompanionExplorationSavedData.get(owner.serverLevel())
