@@ -116,6 +116,8 @@ public final class CompanionActionPacket {
                 case "collect_item" -> success = packet.value.isBlank()
                         ? CompanionLifecycleService.setWorkOrderForCompanion(player, companion, CompanionWorkOrder.COLLECT_ITEMS)
                         : CompanionLifecycleService.setPickupItemForCompanion(player, companion, packet.value);
+                case "search_item" -> success =
+                        CompanionExplorationService.startItemSearch(player, companion, packet.value);
                 case "skin_player" -> {
                     if (!packet.value.isBlank()) {
                         ServerPlayer source = player.getServer().getPlayerList().getPlayerByName(packet.value);
@@ -215,13 +217,15 @@ public final class CompanionActionPacket {
             }
 
             boolean searchAction = "find_biome".equals(packet.action)
-                    || "find_structure".equals(packet.action);
+                    || "find_structure".equals(packet.action)
+                    || "search_item".equals(packet.action);
             if (!success) {
                 if (!searchAction) {
                     player.sendSystemMessage(Component.translatable("bodyguard_companion.error.try_again"));
                 }
             } else if (!"talk".equals(packet.action) && !"transfer_owner".equals(packet.action)
-                    && !"collect_item".equals(packet.action) && !"sort_inventory".equals(packet.action)
+                    && !"collect_item".equals(packet.action) && !"search_item".equals(packet.action)
+                    && !"sort_inventory".equals(packet.action)
                     && !packet.action.startsWith("explore_") && !searchAction) {
                 player.sendSystemMessage(Component.translatable("bodyguard_companion.gui.saved"));
             }
