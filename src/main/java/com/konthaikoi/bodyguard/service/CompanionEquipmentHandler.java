@@ -11,6 +11,7 @@ import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.UseAnim;
+import com.konthaikoi.bodyguard.registry.BodyguardItemTags;
 import net.minecraftforge.common.ToolActions;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -60,7 +61,8 @@ public final class CompanionEquipmentHandler {
 
     public static boolean isMainHandEquipable(ItemStack stack) {
         if (stack == null || stack.isEmpty() || stack.getItem() instanceof ArmorItem) return false;
-        return stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
+        return stack.is(BodyguardItemTags.MAIN_HAND_EQUIPMENT)
+                || stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
                 || stack.getItem() instanceof HoeItem
                 || stack.canPerformAction(ToolActions.AXE_DIG)
                 || stack.canPerformAction(ToolActions.PICKAXE_DIG)
@@ -74,6 +76,7 @@ public final class CompanionEquipmentHandler {
     }
 
     public static boolean isOffHandEquipable(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && stack.getUseAnimation() == UseAnim.BLOCK;
+        return stack != null && !stack.isEmpty() && (stack.is(BodyguardItemTags.OFF_HAND_EQUIPMENT)
+                || stack.getUseAnimation() == UseAnim.BLOCK);
     }
 }
