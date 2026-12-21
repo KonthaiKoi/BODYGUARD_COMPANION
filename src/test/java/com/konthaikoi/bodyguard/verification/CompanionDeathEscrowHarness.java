@@ -43,7 +43,7 @@ public final class CompanionDeathEscrowHarness {
 
         require(profile, "public UUID getCorpseId()", "stable corpse identity");
         require(profile, "private CompoundTag corpseRecords", "profile-owned permanent corpse records");
-        require(profile, 'tag.put("CorpseRecords", corpseRecords.copy())', "SavedData corpse persistence");
+        require(profile, "tag.put(\"CorpseRecords\", corpseRecords.copy())", "SavedData corpse persistence");
         require(profile, "public void markDead()", "permanent death state");
         forbid(profile, "reviveAtGameTime", "revive timer field or accessor");
         forbid(profile, "ReviveAtGameTime", "persisted revive timer");
