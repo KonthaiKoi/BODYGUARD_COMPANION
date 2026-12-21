@@ -2,6 +2,7 @@ package com.konthaikoi.bodyguard.combat;
 
 import com.konthaikoi.bodyguard.data.CompanionMode;
 import com.konthaikoi.bodyguard.entity.BodyguardEntity;
+import com.konthaikoi.bodyguard.registry.BodyguardEntityTags;
 import java.util.Comparator;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,7 +31,11 @@ public final class CombatTargetPolicy {
         // proactively intercepted near the owner/guard. Neutral mobs remain
         // protected unless they have already chosen the owner or guard as target.
         boolean alreadyThreatening = currentTarget == owner || currentTarget == companion;
-        boolean nearbyHostile = candidate instanceof Enemy
+        // Mods may implement Enemy directly, or server owners can extend the
+        // bodyguard_companion:hostile entity-type tag through a datapack.
+        boolean classifiedHostile = candidate instanceof Enemy
+                || candidate.getType().is(BodyguardEntityTags.HOSTILE);
+        boolean nearbyHostile = classifiedHostile
                 && (hostile.distanceToSqr(owner) <= DEFENSIVE_ACQUISITION_RADIUS * DEFENSIVE_ACQUISITION_RADIUS
                     || hostile.distanceToSqr(companion) <= DEFENSIVE_ACQUISITION_RADIUS * DEFENSIVE_ACQUISITION_RADIUS);
         return alreadyThreatening || nearbyHostile ? Decision.ALLOW : Decision.DENY_NOT_THREATENING;
