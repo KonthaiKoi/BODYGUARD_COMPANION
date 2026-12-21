@@ -1,5 +1,5 @@
 BODYGUARD_COMPANION — ARCHITECTURE V3 (DRAFT)
-Status: Draft for technical review; NOT approved for implementation
+Status: Active implementation contract; user-confirmed product decisions are authoritative; implementation and playability remain unverified until each acceptance gate passes
 Target: Minecraft 1.20.1 / Forge 47.4.5 / Java 17
 Repository: KonthaiKoi/BODYGUARD_COMPANION
 Supersedes for review purposes: ARCHITECTURE_V2.txt (preserve V2 as history)
@@ -46,20 +46,41 @@ When the owner changes dimension, the Companion follows to the destination.
 Preserve companionUuid and all record-backed state. Prevent two active
 entities during the transition.
 
-D3 — DEATH / DROP POLICY
-Death behavior is configurable per world/server. The selected policy is
-snapshotted into the death operation as appliedDropPolicy; later config changes
-do not alter an in-progress death transaction.
+D3 — PERMANENT CORPSE AND ITEM RECOVERY
+Every Companion death creates a permanent corpse recovery record associated with
+the exact death generation, dimension, and position. The corpse never expires:
+it remains recoverable across any amount of elapsed in-game or real time,
+chunk unloads, owner logout, and server restarts. Do not configure an expiry
+timer, automatic cleanup timer, or automatic item drop policy.
 
-KEEP_FOR_RECOVERY retains the record-owned inventory for recovery. DROP_ON_DEATH
-uses a durable DropPlan. SavedData and item-entity/chunk storage are not one
-atomic database, so mathematically exact once-only drops cannot be promised.
+Right-clicking the physical corpse opens its recovery GUI. It does not revive,
+respawn, recreate, or replace the Companion. The owner can withdraw stored
+items through the GUI. If the player's inventory has insufficient capacity,
+only the successfully transferred items are removed; every remainder stays
+in the corpse record and is available on the next interaction.
 
-Ambiguous SPAWN_REQUESTED recovery uses a no-loss bias: retain the item snapshot
-in quarantined escrow marked AMBIGUOUS, do not automatically spawn it again,
-expose an admin diagnostic and player-facing status, and require explicit
-resolution. If an administrator elects to replay an ambiguous snapshot,
-possible duplication is accepted and recorded. Never silently discard escrow.
+The corpse and the active Companion are different lifecycle objects. A dead
+generation remains DEAD permanently. Creating a replacement requires the
+separate explicit hiring/recruitment flow and must never be triggered by
+opening or using the corpse recovery GUI.
+
+The durable CorpseRecord is authoritative for the item snapshot and recovery
+state. A physical CorpseBlockEntity or corpse entity is only an interaction
+handle and stores corpseId plus bounded presentation metadata; it must not
+hold a second authoritative copy of the inventory. The corpse handle must be
+re-materializable from its durable record when its chunk is loaded, without
+force-loading chunks. If a server claim prevents handle placement or
+interaction, or the original dimension is unavailable, retain the durable
+record and expose a safe owner/admin recovery path. Never delete the snapshot,
+drop a duplicate copy, or silently convert the corpse into a generic item.
+
+Recovery is transaction-based. Each withdrawal has an operation ID and a
+durable record transition. Ambiguous cross-file outcomes are quarantined and
+never automatically replayed. Prefer retaining items in the corpse over
+risking loss or silent duplication. Only mark the corpse EMPTY after the
+record proves that every stored stack has been withdrawn. A tombstone/receipt
+must prevent a stale corpse handle from reopening or replaying recovered items.
+
 
 D4 — OWNERSHIP TRANSFER POLICY
 Server/world configuration selects:
@@ -220,10 +241,17 @@ Proposed fields:
 - entity-type dispositions
 - dialogue configuration
 - pending operation / transaction metadata
-- deathTransactionState: NONE, PREPARED, KEEP_COMMITTED, SPAWN_REQUESTED,
-  DROP_COMMITTED, AMBIGUOUS or RESOLVED
-- deathOperationId, dropPlanId and escrowSnapshotRef
-- appliedDropPolicy snapshot for the active death operation
+- deathTransactionState: NONE, PREPARED, CORPSE_COMMITTED,
+  RECOVERY_PENDING, AMBIGUOUS or RESOLVED
+- deathOperationId and corpseId
+- corpseGeneration, corpseDimension and corpsePosition
+- immutable corpse item snapshot and recovery revision
+- recovery operation IDs / receipts sufficient to reject duplicate withdrawals
+
+The death snapshot remains record-owned until each withdrawal is durably
+resolved. The physical corpse handle stores only corpseId and presentation
+metadata; it never owns a parallel inventory.
+
 
 5.2 Owner index and uniqueness
 SavedData may remain a map keyed by companionUuid. Add a derived ownerUuid
@@ -318,9 +346,12 @@ Lifecycle states:
 - ERROR
 
 Death transaction state is tracked separately from lifecycle state:
-NONE, PREPARED, KEEP_COMMITTED, SPAWN_REQUESTED, DROP_COMMITTED,
-AMBIGUOUS, RESOLVED. A Companion may be RECOVERING while its death transaction
-is AMBIGUOUS; do not overload lifecycle state with drop-plan progress.
+NONE, PREPARED, CORPSE_COMMITTED, RECOVERY_PENDING, AMBIGUOUS, RESOLVED.
+A Companion whose generation has died remains DEAD permanently. The corpse
+recovery lifecycle does not transition the Companion back to ACTIVE or create
+a new generation. Only the separate explicit hiring flow may create a new
+generation.
+
 
 6.1 Creation ordering
 1. Validate owner and configured ownership policy.
@@ -370,46 +401,50 @@ crash-skew candidate only after identity, lifecycle and duplicate checks; log
 and advance the record. Lower generations are stale. Never accept two active
 instances.
 
-6.4 Death and DropPlan
-Death transaction progress is separate from lifecycle state. The pre-death
-LivingDeathEvent hook is the gate: the Forge 1.20.1 source snapshot shows it is
-cancellable and is called at the start of LivingEntity.die before the rest of
-the death path.
+6.4 Death and Permanent Corpse Recovery
+The pre-death LivingDeathEvent hook is the gate. Snapshot the record-owned
+inventory and equipment for the exact Companion UUID and generation, then
+append and successfully flush a journal PREPARE containing the immutable
+snapshot, deathOperationId, corpseId, original dimension/position, and expected
+record revision before allowing irreversible death-side effects.
 
-Before allowing death/drop processing:
-1. Snapshot the record-authoritative inventory/equipment and appliedDropPolicy.
-2. Allocate deathOperationId and dropPlanId where applicable.
-3. Append and successfully flush a journal PREPARE containing the immutable
-   snapshot, appliedDropPolicy and expected record revision.
-4. Only then allow the death path to continue.
+If PREPARE cannot be flushed, fail closed: cancel the death event, keep the
+Companion alive in a safe state, pause its actions, and report a server-side
+persistence error. Do not clear inventory or spawn an item marker. The current
+code path that drops a loadout when the journal is unavailable is transitional
+and does not satisfy this production contract.
 
-If PREPARE cannot be flushed, fail closed: cancel LivingDeathEvent, restore a
-safe positive health value, pause Companion actions and report a server/admin
-persistence error. Do not spawn any DropPlan items. If another event listener
-interferes with cancellation, the item and XP drop hooks must still suppress
-vanilla drops and preserve the record-owned snapshot; default to recovery, not
-drop replay.
+After the durable death transaction commits:
+- Mark only the matching generation DEAD and clear its active entity identity.
+- Suppress vanilla equipment, inventory, item and XP drops that could create
+  another copy of record-owned contents.
+- Create a permanent physical corpse handle at the recorded death location
+  in the recorded dimension. Do not replace the body with a dropped
+  BODYGUARD_REMAINS marker item.
+- Keep the immutable inventory snapshot in the durable CorpseRecord. The
+  physical handle stores corpseId only.
+- Never attach a lifetime, despawn countdown, expiry timestamp, or automatic
+  corpse cleanup schedule. The corpse remains indefinitely, including while
+  its chunk is unloaded or the owner is offline.
+- Right-click opens a corpse recovery GUI. It is a withdrawal interface only:
+  it cannot revive or recreate the dead Companion generation.
+- Withdrawals are incremental. An inventory-full player receives only the
+  amount that fits; the remainder stays in the CorpseRecord.
+- Every withdrawal uses an operation ID and journal state. If the outcome is
+  ambiguous, quarantine that operation and retain the no-loss snapshot;
+  never automatically replay the grant.
+- Once the record proves every item has been withdrawn, mark the corpse EMPTY
+  and prevent stale handles from opening it as a second source.
+- If a physical handle is missing, blocked by a claim, or its dimension is
+  unavailable, keep the CorpseRecord untouched and make it accessible through
+  an authorized recovery fallback. Never force-load the old chunk forever.
 
-KEEP_FOR_RECOVERY: cancel LivingDropsEvent and LivingExperienceDropEvent.
-After the entity death is finalized, append COMMIT with
-deathTransactionState=KEEP_COMMITTED. The lifecycle state becomes RECOVERING
-and the record remains authoritative.
+The corpse's dimension and position are the exact death location, not the
+owner's current dimension or a later Companion spawn. A corpse remains in that
+dimension when the owner travels. Hiring a replacement is a separate action
+through the explicit hiring flow; neither death nor corpse interaction may
+invoke that flow.
 
-DROP_ON_DEATH: append and flush a PHASE_UPDATE with
-deathTransactionState=SPAWN_REQUESTED before creating any item entities. Spawn
-the immutable DropPlan, then append and flush COMMIT with
-deathTransactionState=DROP_COMMITTED. Retain the snapshot until this commit is
-validated. If a crash or write failure occurs after SPAWN_REQUESTED but before
-DROP_COMMITTED, mark the outcome AMBIGUOUS, retain escrow, notify the player
-and expose an admin diagnostic/resolution action. Never automatically replay
-an ambiguous plan. If an admin explicitly replays it, possible duplication is
-accepted and logged. No exactly-once guarantee is claimed across the journal,
-SavedData and world storage.
-
-XP is a separate event path from item drops. The default policy suppresses
-Companion XP drops for both death policies; XP is not part of the item DropPlan.
-Any future XP reward policy must be a separate, explicitly configured and
-tested transaction.
 
 6.5 Reconciliation
 - Entity without a record: discard safely and log.
@@ -504,8 +539,10 @@ OP with Companion ownership.
 9.1 OP Admin UI (server-wide)
 Visible and usable only to authorized administrators, validated server-side
 for every packet/action. P4 includes non-secret policy controls only:
-- Companion Policies: STRICT_SINGLE / ALLOW_MULTIPLE, death/drop policy,
-  transfer policy, autonomous engagement, default relations
+- Companion Policies: STRICT_SINGLE / ALLOW_MULTIPLE, transfer policy,
+  autonomous engagement, default relations
+- Permanent corpse diagnostics: CorpseRecord state, original dimension/position,
+  handle availability and recovery status (no expiry/drop-policy controls)
 - Dialogue defaults and privacy defaults
 - Diagnostics: sanitized status and configuration validation
 
@@ -541,7 +578,9 @@ Tabs:
 - Dialogue / Chat
 
 The Inventory menu/container applies only to the Inventory & Food tab; other
-tabs are ordinary screens, not separate inventory containers.
+tabs are ordinary screens, not separate inventory containers. Right-clicking a
+physical corpse opens its dedicated recovery container; this screen has no
+revive or hire action and uses the permanent CorpseRecord as its only item source.
 
 Buttons reflect the user's role, but server-side authorization remains final.
 Show clear disabled reasons and server-confirmed state. STOP remains prominent
@@ -634,8 +673,8 @@ Add unit tests for:
 - ownership policies and concurrent transfer attempts
 - role/action authorization matrix
 - TargetPolicy dispositions and engagement permission
-- inventory invariants and DropPlan recovery
-- schema serialization and migration
+- inventory invariants and corpse-recovery operation idempotency
+- bounded serialization and migration of legacy profiles containing ReviveAtGameTime
 - dialogue cooldown and deduplication
 - secret redaction and OP authorization
 
@@ -643,7 +682,16 @@ Add Forge GameTests / integration tests for:
 - first eligible join creates one record/entity
 - logout parks; login restores one same companionUuid
 - dimension change preserves state and never duplicates
-- death under each configured policy
+- death commits one permanent corpse handle in the death dimension and position
+- corpse remains available after chunk unload/reload, owner logout, and server restart
+- corpse has no expiry or despawn timer
+- right-click opens recovery GUI and never creates/revives a Companion
+- partial recovery leaves unclaimed stacks in the corpse when player inventory is full
+- repeated clicks, stale handles, reconnects and duplicate packets cannot duplicate items
+- empty corpse cannot be reopened as a source of recovered items
+- claim denial or missing dimension preserves the durable CorpseRecord and exposes fallback recovery
+- vanilla item/equipment/XP drop hooks do not duplicate CorpseRecord contents
+- death PREPARE failure does not clear the Companion's live inventory
 - lifecycle transition behavior within one server session
 - stale and duplicate entity cleanup
 - unloaded chunks do not trigger false MISSING
@@ -653,13 +701,14 @@ Add Forge GameTests / integration tests for:
 - API key never appears in client sync, logs, or diagnostics
 - sentinel-secret scan of server logs, crash reports, S2C payloads and
   forced-exception output after credential submission
-- foreign entity-drop listener does not duplicate record-owned inventory
 - dedicated-server startup and smoke test
 
 External process-level crash harness (not a GameTest): start Dedicated Server,
 run a deterministic scenario, force-kill the process at each persisted crash
 point, restart it, and assert record/entity/inventory invariants. Add pure-core
-crash-point exhaustion tests for every write/side-effect boundary.
+crash-point exhaustion tests for every write/side-effect boundary, especially
+corpse creation, one-item withdrawal, inventory-full remainder and stale-handle
+reconciliation.
 
 Manual multiplayer tests:
 - invitation, role changes, revocation while GUI open
@@ -667,6 +716,7 @@ Manual multiplayer tests:
 - owner and follow-target disconnect
 - OP and non-OP access to Admin UI
 - credential replacement/removal and sanitized test-connection results
+- corpse recovery by owner and any explicitly authorized inventory role
 
 CI currently builds the mod and launches a dedicated-server smoke test. This
 does not establish full gameplay correctness. Add unit/GameTest execution to
@@ -679,76 +729,78 @@ Acceptance invariants:
 4. PARKED Companion has no active world entity.
 5. Dimension transition does not leave two active entities.
 6. Companion inventory has one authoritative persistent owner.
-7. Death/drop recovery does not blindly replay ambiguous operations.
-8. Unauthorized requests cannot mutate records or server configuration.
-9. API keys never leave the server after submission and are never returned.
-10. Friendly players are not autonomous hostile targets.
-11. AI cannot bypass CommandService or STOP.
-12. OP Admin UI and Companion GUI remain separate permission surfaces.
+7. A dead Companion generation never automatically revives or respawns.
+8. Every death has a permanent corpse record; no expiry or timer exists.
+9. Right-clicking a corpse only opens recovery; it never creates a Companion.
+10. Unwithdrawn items remain in the corpse, including when player inventory is full.
+11. A withdrawal operation is never blindly replayed after an ambiguous outcome.
+12. Stale/missing corpse handles cannot erase or duplicate the authoritative record.
+13. Unauthorized requests cannot mutate records or server configuration.
+14. API keys never leave the server after submission and are never returned.
+15. Friendly players are not autonomous hostile targets.
+16. AI cannot bypass CommandService or STOP.
+17. OP Admin UI and Companion GUI remain separate permission surfaces.
+
 
 ======================================================================
-13. IMPLEMENTATION ROADMAP (PROPOSED)
+13. IMPLEMENTATION ROADMAP (ACTIVE)
 ======================================================================
 
-P-1 — Baseline and Source Verification (required before feature implementation)
+P-1 — Baseline and Source Verification
 - full source audit with file SHAs and line references
 - pure-core source set and JUnit test job in CI
-- mod-owned journal and validated snapshot storage design/tests before lifecycle side effects
-- fixtures from current build: SavedData plus chunk containing legacy entity
-- non-secret server/world config skeleton and documented precedence proposal
-- decide whether existing defensive goal is feature-gated until TargetPolicy
-- separate development run directories; exclude run/ and secrets from Git
-- tighten dependency version ranges only after compatibility review
+- production journal and validated snapshot storage gates
+- legacy migration fixtures and rollback coverage
+- server configuration skeleton and development run separation
 
 P0 — Identity, Record Authority, Migration, and Reconciliation
-- Add the minimum TargetPolicy chokepoint in P0 before any existing autonomous
-  target goal is allowed to run; full relationship controls remain P3.
 - CompanionRecord schema/versioning and idempotent legacy migration
-- back up existing SavedData before migration; dual-read legacy entity NBT keys
-  for one migration release, then remove legacy reads after fixture validation
+- back up existing SavedData before migration; dual-read legacy entity NBT
+  keys for one migration release, then remove legacy reads after validation
 - owner index and configured uniqueness policy
-- entity projection cleanup
-- create ordering, journal PREPARE/COMMIT records and explicit flush-before-add
-- unconditional owner-offline sweep and CREATING recovery
-- generation +1 reconciliation rule
-- minimal TargetPolicy chokepoint around every existing autonomous target goal
-- pure-core tests and fixture migration tests
+- entity projection cleanup and owner-offline reconciliation
+- create ordering, journal PREPARE/COMMIT and explicit flush-before-add
+- one TargetPolicy chokepoint before autonomous target behavior
+- pure-core lifecycle and migration tests
 
-P1 — Lifecycle and Core Commands
+P1 — Lifecycle, Core Commands, and Player-Facing Control
 - auto-spawn and loaded-chunk safe spawn
-- owner logout park / login restore and LEFT_BEHIND recovery exception
+- owner logout park / login restore
 - dimension follow through ensureActive(owner, reason)
 - snapshot entity-held equipment and required vitals/effects before park
-- CommandService, STOP, core movement
+- CommandService, STOP and core movement
+- GUI control hub for all normal player actions, usable in Survival without OP
+- status/reason reporting for every unavailable action
 - lifecycle GameTests
 
-P2 — Inventory and Death Transaction Foundation
-- record-owned inventory/equipment
-- vanilla equipment NBT and drop-event suppression
-- inventory transaction IDs
-- P2a retain-only path first
-- P2b DROP_ON_DEATH only after ambiguity semantics and player/admin UX are
-  approved; snapshot appliedDropPolicy and preserve ambiguous escrow
-- pure-core crash-point tests and external kill/restart harness
+P2 — Inventory, Death, Permanent Corpse, and Recovery GUI
+- record-owned inventory/equipment and single ownership
+- death PREPARE/COMMIT, vanilla drop suppression and permanent CorpseRecord
+- physical corpse handle with corpseId only; no duplicate inventory authority
+- right-click recovery GUI, per-operation IDs, partial transfer and full-inventory remainder
+- no expiry timer, no corpse despawn, no right-click revive or auto-respawn
+- record-only fallback when handle placement/interaction is blocked
+- crash/restart, stale-handle, duplicate-click and recovery idempotency tests
 
-P3 — TargetPolicy, Relations, and Membership
-- player/entity dispositions
-- central TargetPolicy before autonomous target behavior
+P3 — TargetPolicy, Relations, Membership, and Mod Compatibility
+- player/entity dispositions and team/friendly safety rules
+- hostile entity adapters and reviewed fallback classification
+- modded item/tool/weapon compatibility adapters and capability/tag integration
 - OWNER/MANAGER/MEMBER/VIEWER action matrix
-- invites/revocation and transfer policy
+- invites, revocation and transfer policy
+- multiplayer permission tests
 
-P4 — Companion GUI and OP Admin UI (non-secret controls only)
-- role-aware Companion GUI
+P4 — Complete GUI and OP Admin UI
+- role-aware Companion GUI and corpse recovery UI polish
 - OP-only Admin UI for non-secret server/world policies
 - server-side OP checks and revocation behavior
-- config precedence/reload behavior
+- configuration precedence/reload behavior
 - UI/network authorization tests
 
 P5 — Personality, Dialogue, and Approved Memory
-- authored contextual dialogue
+- authored contextual dialogue and configurable frequency
 - runtime cooldown/deduplication
-- personality settings and privacy controls
-- approved memory model
+- personality settings, privacy controls and approved memory model
 
 P6 — Optional AI Provider Adapter and Secret Management
 - provider abstraction and server-side client
@@ -759,8 +811,9 @@ P6 — Optional AI Provider Adapter and Secret Management
 - AI dialogue and constrained typed-intent proposals
 - timeout/cancellation/stale-response and sentinel-secret tests
 
-Roadmap order may be refined after implementation design, but P0/P2 data
-integrity and TargetPolicy prerequisites must not be bypassed for convenience.
+No later phase may bypass record integrity, role authorization, permanent corpse
+recovery, TargetPolicy, or the dedicated-server classloading gates.
+
 
 ======================================================================
 14. REPOSITORY AUDIT NOTES AND KNOWN GAPS
