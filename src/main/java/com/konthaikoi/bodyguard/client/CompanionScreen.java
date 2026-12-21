@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -346,15 +347,19 @@ public final class CompanionScreen extends Screen {
     }
 
     private void buildSettings(int left, int top) {
+        Tooltip followDistanceTooltip = Tooltip.create(
+                Component.translatable("bodyguard_companion.gui.follow_distance.tooltip"));
         Button closer = Button.builder(Component.translatable("bodyguard_companion.gui.follow_closer"),
                 button -> send("follow_distance",
                         Integer.toString(Math.max(3, companion.getFollowDistance() - 8))))
+                .tooltip(followDistanceTooltip)
                 .bounds(left + 12, top + 92, 150, 20).build();
         closer.active = isOwner();
         addRenderableWidget(closer);
         Button farther = Button.builder(Component.translatable("bodyguard_companion.gui.follow_farther"),
                 button -> send("follow_distance",
                         Integer.toString(Math.min(128, companion.getFollowDistance() + 8))))
+                .tooltip(followDistanceTooltip)
                 .bounds(left + 170, top + 92, 150, 20).build();
         farther.active = isOwner();
         addRenderableWidget(farther);
