@@ -19,23 +19,25 @@ public final class CorpseMenu extends AbstractContainerMenu {
     private static final int PLAYER_START = 36;
     private static final int PLAYER_END = 72;
 
+    private final UUID corpseId;
     private final UUID companionId;
     private final long generation;
     private final BlockPos corpsePos;
     private final net.minecraft.world.Container corpseInventory;
 
     public CorpseMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
-        this(containerId, playerInventory, data.readUUID(), data.readLong(), data.readBlockPos());
+        this(containerId, playerInventory, data.readUUID(), data.readUUID(), data.readLong(), data.readBlockPos());
     }
 
-    public CorpseMenu(int containerId, Inventory playerInventory, UUID companionId,
+    public CorpseMenu(int containerId, Inventory playerInventory, UUID corpseId, UUID companionId,
                       long generation, BlockPos corpsePos) {
         super(ModMenus.CORPSE.get(), containerId);
+        this.corpseId = corpseId;
         this.companionId = companionId;
         this.generation = generation;
         this.corpsePos = corpsePos;
         if (playerInventory.player instanceof ServerPlayer serverPlayer) {
-            this.corpseInventory = new CorpseRecoveryContainer(serverPlayer, companionId, generation);
+            this.corpseInventory = new CorpseRecoveryContainer(serverPlayer, corpseId, companionId, generation, corpsePos);
         } else {
             this.corpseInventory = new SimpleContainer(CORPSE_END);
         }
@@ -63,7 +65,7 @@ public final class CorpseMenu extends AbstractContainerMenu {
         if (corpseInventory instanceof CorpseRecoveryContainer container
                 && container.hasWriteFailed()) return false;
         return CompanionLifecycleService.canOpenCorpseAt(serverPlayer,
-                companionId, generation, corpsePos)
+                corpseId, companionId, generation, corpsePos)
                 && player.distanceToSqr(corpsePos.getX() + 0.5D,
                         corpsePos.getY() + 0.5D, corpsePos.getZ() + 0.5D) <= 64.0D;
     }
