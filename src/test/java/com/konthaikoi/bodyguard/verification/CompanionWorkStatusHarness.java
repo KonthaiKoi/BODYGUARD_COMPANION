@@ -115,7 +115,7 @@ public final class CompanionWorkStatusHarness {
                 "dedicated emergency stop packet");
         require(service, "stopWorkOrderForCompanion(ServerPlayer player, BodyguardEntity entity)",
                 "server-side stop implementation");
-        require(service, 'case "open_inventory", "sort_inventory", "mode", "stop", "work"',
+        require(service, "case \"open_inventory\", \"sort_inventory\", \"mode\", \"stop\", \"work\"",
                 "STOP is allow-listed for management roles");
         require(service, "candidate.setWorkOrder(CompanionWorkOrder.NONE);", "stop clears the assigned task");
         require(service, "candidate.setMode(CompanionMode.STAY_GUARD);",
