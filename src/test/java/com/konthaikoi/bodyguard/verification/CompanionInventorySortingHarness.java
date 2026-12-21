@@ -43,10 +43,10 @@ public final class CompanionInventorySortingHarness {
                 "sort only Companion storage, not player inventory or equipment");
         require(service, "bodyguard_companion.inventory.sorted", "report the number of newly freed slots");
         require(packet, "!\"sort_inventory\".equals(packet.action)", "avoid duplicate generic success message");
-        require(english, "\\"bodyguard_companion.inventory.sorted\\": \\"Storage sorted. Freed %s slots.\\"",
-        require(english, "\"bodyguard_companion.inventory.sorted\": \"Storage sorted. Freed %s slots.\"","
-        require(thai, "\\"bodyguard_companion.inventory.sorted\\": \\"จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง\\"",
-        require(thai, "\"bodyguard_companion.inventory.sorted\": \"จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง\"","
+        require(english, "\"bodyguard_companion.inventory.sorted\": \"Storage sorted. Freed %s slots.\"",
+                "English sorting result");
+        require(thai, "\"bodyguard_companion.inventory.sorted\": \"จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง\"",
+                "Thai sorting result");
         int ownerSort = access.indexOf("case \"open_inventory\", \"sort_inventory\"");
         int managerStart = access.indexOf("if (role == CompanionRole.MANAGER)");
         int managerSort = access.indexOf("case \"open_inventory\", \"sort_inventory\"", managerStart);
