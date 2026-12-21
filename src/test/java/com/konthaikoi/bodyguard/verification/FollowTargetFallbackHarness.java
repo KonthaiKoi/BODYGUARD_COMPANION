@@ -40,6 +40,16 @@ public final class FollowTargetFallbackHarness {
         require(service, "candidate.markError()", "fail closed if a prepared fallback cannot commit");
         require(service, "public static boolean trySafeRecall(ServerPlayer destination, BodyguardEntity companion)",
                 "shared safe recall entry point");
+        require(service, "public static void recordCompanionLocation(BodyguardEntity entity, ServerLevel level)",
+                "persist last location before a Companion leaves its level");
+        require(service, "findActiveEntityForRecall(owner.getServer(), profile)",
+                "resolve unloaded Companion from its saved location");
+        require(service, "ChunkStatus.FULL, true",
+                "load only the recorded entity chunk");
+        require(events, "EntityLeaveLevelEvent event",
+                "capture location when a Companion leaves a level");
+        require(events, "CompanionLifecycleService.recordCompanionLocation(companion, level)",
+                "persist location from the leave-level event");
         require(service, "findSafeSpawn(destination.serverLevel(), destination, companion)",
                 "safe recall uses the full safe-spawn resolver");
         require(events, "CompanionLifecycleService.onFollowTargetUnavailable(player)",
