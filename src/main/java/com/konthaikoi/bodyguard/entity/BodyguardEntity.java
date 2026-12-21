@@ -16,6 +16,8 @@ import com.konthaikoi.bodyguard.entity.ai.CompanionWorkGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionBuildPlatformGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
+import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -86,6 +88,9 @@ public class BodyguardEntity extends PathfinderMob {
     public BodyguardEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // Combat overrides follow/work only after a hostile creature is confirmed to be attacking its owner or the Companion.
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2D, true));
+        this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
         this.goalSelector.addGoal(1, new OwnerFollowGoal(this));
         this.goalSelector.addGoal(2, new CompanionWorkGoal(this));
         this.goalSelector.addGoal(2, new CompanionBuildPlatformGoal(this));
@@ -95,8 +100,7 @@ public class BodyguardEntity extends PathfinderMob {
         // the Companion notices nearby players and occasionally looks around.
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
-        // Threat handling is intentionally non-combat: this Companion warns and looks
-        // toward hostile creatures but never acquires an attack target on its own.
+        // OwnerDefenseTargetGoal ignores passive/neutral creatures and unrelated fights.
     }
 
     @Override
