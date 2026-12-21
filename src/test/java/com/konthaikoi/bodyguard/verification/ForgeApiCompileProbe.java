@@ -10,7 +10,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -40,7 +42,8 @@ final class ForgeApiCompileProbe {
             Player player,
             LivingEntity livingEntity,
             DamageSource damageSource,
-            Collection<ItemEntity> drops) {
+            Collection<ItemEntity> drops,
+            ServerLevel serverLevel) {
 
         // Vanilla world-data API used by the proposed snapshot adapter.
         dataStorage.save();
@@ -54,6 +57,11 @@ final class ForgeApiCompileProbe {
 
         // Loaded-chunk query used by safe-spawn/reconciliation code.
         boolean alreadyLoaded = level.hasChunkAt(BlockPos.ZERO);
+        serverLevel.getChunkSource().getChunk(0, 0, ChunkStatus.FULL, true);
+        ResourceKey<Level> overworldKey = ResourceKey.create(
+                net.minecraft.core.registries.Registries.DIMENSION,
+                new ResourceLocation("minecraft", "overworld"));
+        boolean dimensionExists = serverLevel.getServer().getLevel(overworldKey) != null;
 
         // Entity join event identity and load provenance.
         EntityJoinLevelEvent join = new EntityJoinLevelEvent(entity, level, true);
