@@ -25,6 +25,7 @@ public final class LifecycleSnapshotCodecHarness {
         customizationFieldsRoundTrip(); count++;
         profileNbtRoundTrip(); count++;
         deadProfileStaysDeadAfterSaveLoad(); count++;
+        corpseRecordsSurviveProfileAndJournalSnapshot(); count++;
         invalidDisplayNameRejected(); count++;
         invalidFollowDistanceRejected(); count++;
         maximumFollowDistancePersistsAcrossNbtAndJournal(); count++;
@@ -101,11 +102,37 @@ public final class LifecycleSnapshotCodecHarness {
         check(migrated.getSkinSourceId() == null, "legacy profiles must receive the default skin");
         check(migrated.getFollowDistance() == 5, "legacy profiles must receive the default follow distance");
     }
+    private static void corpseRecordsSurviveProfileAndJournalSnapshot() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 2, 70, 2);
+        profile.markActive();
+        UUID corpseId = profile.getCorpseId();
+        CompoundTag items = new CompoundTag();
+        items.putString("TestPayload", "kept-after-rehire");
+        CompoundTag corpse = new CompoundTag();
+        corpse.putUUID("CorpseId", corpseId);
+        corpse.putLong("DeathGeneration", profile.getEntityGeneration());
+        corpse.putString("State", "AVAILABLE");
+        corpse.put("Items", items);
+        profile.putCorpseRecord(corpseId, corpse);
+        profile.setLoadout(new CompoundTag());
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check("kept-after-rehire".equals(loaded.getCorpseRecord(corpseId)
+                .getCompound("Items").getString("TestPayload")),
+                "corpse snapshot must survive profile NBT independently of the active loadout");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check("kept-after-rehire".equals(decoded.corpseRecords().getCompound(corpseId.toString())
+                .getCompound("Items").getString("TestPayload")),
+                "corpse snapshot must survive the durable lifecycle journal payload");
+        check(decoded.loadout().isEmpty(),
+                "corpse items must not be reused as the replacement Companion's loadout");
+    }
+
     private static void deadProfileStaysDeadAfterSaveLoad() throws Exception {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
         profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 4, 70, 4);
         profile.markActive();
-        profile.markDead(-1L);
+        profile.markDead();
         check(profile.getLifecycleState() == CompanionLifecycleState.DEAD,
                 "death must be terminal, not treated as a parked companion");
         check(profile.getActiveEntityId() == null,
