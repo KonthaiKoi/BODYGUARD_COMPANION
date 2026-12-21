@@ -1286,6 +1286,15 @@ public final class CompanionLifecycleService {
             return;
         }
         bindRuntimeState(entity, profile);
+        String currentDimension = level.dimension().location().toString();
+        if (!currentDimension.equals(profile.getDimension())
+                || Math.abs(profile.getLastX() - entity.getX()) >= 0.01D
+                || Math.abs(profile.getLastY() - entity.getY()) >= 0.01D
+                || Math.abs(profile.getLastZ() - entity.getZ()) >= 0.01D) {
+            // Chunk/entity loads can reveal a newer position than the last
+            // confirmed unload record (for example after a dimension transfer).
+            recordCompanionLocation(entity, level);
+        }
     }
 
     private static long restoreLatestSnapshot(CompanionSavedData savedData,
@@ -1458,8 +1467,11 @@ public final class CompanionLifecycleService {
                 || !entity.getCompanionId().equals(previous.getCompanionId())) return;
 
         String dimension = level.dimension().location().toString();
-        // Even when the coordinates are unchanged, the saved inventory/loadout
-        // may have changed since the last location update.
+        if (dimension.equals(previous.getDimension())
+                && Math.abs(previous.getLastX() - entity.getX()) < 0.01D
+                && Math.abs(previous.getLastY() - entity.getY()) < 0.01D
+                && Math.abs(previous.getLastZ() - entity.getZ()) < 0.01D) return;
+
         CompanionProfile candidate = previous.copy();
         candidate.setLastLocation(dimension, entity.getX(), entity.getY(), entity.getZ());
         candidate.setLoadout(entity.saveLoadout());
