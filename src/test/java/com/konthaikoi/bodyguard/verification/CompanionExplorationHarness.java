@@ -34,6 +34,12 @@ public final class CompanionExplorationHarness {
         require(service, "removeRegionTicket(EXPLORATION_TICKET, old, 0, entityId, true)",
                 "remove tickets for departed chunks");
         require(service, "MAX_ITEMS_COLLECTED_PER_CHUNK = 32", "bounded item scan per chunk");
+        require(service, "companion.acceptsPickupItem(item.getItem())",
+                "only collect items matching the selected search filter");
+        require(service, "companion.getInventory().canAddItem(item.getItem())",
+                "do not collect items when the bodyguard inventory is full");
+        require(service, "level.getChunkSource().hasChunk(chunk.x, chunk.z)",
+                "scan only the route chunk after it has loaded");
         require(goal, "CHUNK_LOAD_TIMEOUT_TICKS = 240", "skip chunks that do not load");
         require(goal, "MAX_TICKS_PER_CHUNK = 400", "bound attempts to walk each chunk");
         forbid(goal, "teleportTo(", "exploration never teleports");
