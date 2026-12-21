@@ -3,6 +3,9 @@ package com.konthaikoi.bodyguard.data;
 import java.util.UUID;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.nbt.StringTag;
 import com.konthaikoi.bodyguard.data.CompanionFoodPolicy;
 import com.konthaikoi.bodyguard.persistence.LifecycleSnapshotCodec;
 import net.minecraft.nbt.CompoundTag;
@@ -13,6 +16,7 @@ public final class CompanionProfile {
     public static final String DEFAULT_DISPLAY_NAME = "Bodyguard";
     public static final int MAX_DISPLAY_NAME_LENGTH = 32;
     public static final int MAX_AUTHORIZED_MEMBERS = 24;
+    public static final int MAX_QUEUED_WORK_ORDERS = 8;
 
     private final UUID companionId;
     private UUID ownerId;
@@ -34,6 +38,7 @@ public final class CompanionProfile {
     private String pickupItemId = "";
     private CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
     private final Map<UUID, CompanionRole> authorizedMembers = new LinkedHashMap<>();
+    private final List<CompanionWorkOrder> queuedWorkOrders = new ArrayList<>();
     private CompoundTag loadout = new CompoundTag();
 
     public CompanionProfile(UUID companionId, UUID ownerId) {
@@ -67,6 +72,25 @@ public final class CompanionProfile {
     public int getFollowDistance() { return followDistance; }
     public int getWorkRadius() { return workRadius; }
     public CompanionWorkOrder getWorkOrder() { return workOrder; }
+    public List<CompanionWorkOrder> getQueuedWorkOrders() { return List.copyOf(queuedWorkOrders); }
+    public boolean enqueueWorkOrder(CompanionWorkOrder order) {
+        if (order == null || order == CompanionWorkOrder.NONE
+                || queuedWorkOrders.size() >= MAX_QUEUED_WORK_ORDERS) return false;
+        queuedWorkOrders.add(order);
+        return true;
+    }
+    public CompanionWorkOrder pollQueuedWorkOrder() {
+        return queuedWorkOrders.isEmpty() ? null : queuedWorkOrders.remove(0);
+    }
+    public void clearQueuedWorkOrders() { queuedWorkOrders.clear(); }
+    public void setQueuedWorkOrders(List<CompanionWorkOrder> orders) {
+        queuedWorkOrders.clear();
+        if (orders == null) return;
+        for (CompanionWorkOrder order : orders) {
+            if (queuedWorkOrders.size() >= MAX_QUEUED_WORK_ORDERS) break;
+            if (order != null && order != CompanionWorkOrder.NONE) queuedWorkOrders.add(order);
+        }
+    }
     public String getPickupItemId() { return pickupItemId; }
     public CompanionFoodPolicy getFoodPolicy() { return foodPolicy; }
     public void setFoodPolicy(CompanionFoodPolicy policy) {
@@ -182,7 +206,7 @@ public final class CompanionProfile {
         if (ownerId == null) throw new IllegalStateException("Ownerless legacy profile cannot enter lifecycle journal");
         return new LifecycleSnapshotCodec.Snapshot(companionId, ownerId, activeEntityId,
                 entityGeneration, lifecycleState, mode, followTargetId, dimension,
-                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout);
+                lastX, lastY, lastZ, displayName, skinSourceId, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout, queuedWorkOrders);
     }
 
     public void applySnapshot(LifecycleSnapshotCodec.Snapshot snapshot, boolean restoreBehavior) {
@@ -210,6 +234,7 @@ public final class CompanionProfile {
         authorizedMembers.clear();
         authorizedMembers.putAll(snapshot.authorizedMembers());
         loadout = snapshot.loadout();
+        setQueuedWorkOrders(snapshot.queuedWorkOrders());
         if (restoreBehavior) {
             mode = snapshot.mode();
             followTargetId = snapshot.followTargetId();
@@ -221,7 +246,7 @@ public final class CompanionProfile {
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("SchemaVersion", 10);
+        tag.putInt("SchemaVersion", 11);
         tag.putUUID("CompanionId", companionId);
         if (ownerId != null) tag.putUUID("OwnerId", ownerId);
         tag.putLong("EntityGeneration", entityGeneration);
@@ -250,6 +275,9 @@ public final class CompanionProfile {
         });
         tag.put("AuthorizedMembers", memberTags);
         tag.put("Loadout", loadout.copy());
+        net.minecraft.nbt.ListTag queued = new net.minecraft.nbt.ListTag();
+        for (CompanionWorkOrder order : queuedWorkOrders) queued.add(StringTag.valueOf(order.name()));
+        tag.put("QueuedWorkOrders", queued);
         return tag;
     }
 
@@ -302,6 +330,10 @@ public final class CompanionProfile {
             profile.pickupItemId = savedPickupItemId;
         }
         profile.loadout = tag.contains("Loadout", 10) ? tag.getCompound("Loadout").copy() : new CompoundTag();
+        net.minecraft.nbt.ListTag queued = tag.getList("QueuedWorkOrders", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = 0; i < queued.size() && profile.queuedWorkOrders.size() < MAX_QUEUED_WORK_ORDERS; i++) {
+            profile.enqueueWorkOrder(CompanionWorkOrder.fromId(queued.getString(i)));
+        }
         if (ownerId == null) profile.lifecycleState = CompanionLifecycleState.ERROR;
         return profile;
     }

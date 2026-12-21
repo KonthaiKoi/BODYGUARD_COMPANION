@@ -24,14 +24,14 @@ import java.util.UUID;
 /** Versioned binary payload codec for lifecycle transactions and persistent customization. */
 public final class LifecycleSnapshotCodec {
     private static final int MAGIC = 0x4247434C; // BGCL
-    private static final int VERSION = 9;
+    private static final int VERSION = 10;
     private static final int MAX_DIMENSION_LENGTH = 256;
     private static final int MAX_LOADOUT_BYTES = 900 * 1024;
 
     public record Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
                            CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
                            String dimension, double x, double y, double z,
-                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy, Map<UUID, CompanionRole> authorizedMembers, CompoundTag loadout) {
+                           String displayName, UUID skinSourceId, int followDistance, int workRadius, CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy, Map<UUID, CompanionRole> authorizedMembers, CompoundTag loadout, List<CompanionWorkOrder> queuedWorkOrders) {
         public Snapshot {
             if (companionId == null || ownerId == null || state == null || mode == null
                     || dimension == null || dimension.isBlank() || dimension.length() > MAX_DIMENSION_LENGTH
@@ -40,7 +40,8 @@ public final class LifecycleSnapshotCodec {
                     || pickupItemId == null || pickupItemId.length() > 256
                     || pickupItemId.chars().anyMatch(Character::isISOControl) || foodPolicy == null
                     || authorizedMembers == null || authorizedMembers.size() > CompanionProfile.MAX_AUTHORIZED_MEMBERS
-                    || loadout == null)
+                    || loadout == null || queuedWorkOrders == null
+                    || queuedWorkOrders.size() > CompanionProfile.MAX_QUEUED_WORK_ORDERS)
                 throw new IllegalArgumentException("Invalid lifecycle snapshot identity or state");
             Map<UUID, CompanionRole> validatedMembers = new LinkedHashMap<>();
             for (Map.Entry<UUID, CompanionRole> entry : authorizedMembers.entrySet()) {
@@ -52,6 +53,13 @@ public final class LifecycleSnapshotCodec {
             }
             authorizedMembers = Map.copyOf(validatedMembers);
             loadout = loadout.copy();
+            List<CompanionWorkOrder> validatedQueue = new ArrayList<>();
+            for (CompanionWorkOrder queuedOrder : queuedWorkOrders) {
+                if (queuedOrder == null || queuedOrder == CompanionWorkOrder.NONE)
+                    throw new IllegalArgumentException("Invalid queued work order");
+                validatedQueue.add(queuedOrder);
+            }
+            queuedWorkOrders = List.copyOf(validatedQueue);
             if (generation < 0 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
                 throw new IllegalArgumentException("Invalid lifecycle generation or coordinates");
             if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
@@ -60,6 +68,20 @@ public final class LifecycleSnapshotCodec {
         }
 
         @Override public CompoundTag loadout() { return loadout.copy(); }
+
+        @Override public List<CompanionWorkOrder> queuedWorkOrders() { return List.copyOf(queuedWorkOrders); }
+
+        /** Backward-compatible constructor for version-9 loadout snapshots. */
+        public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
+                        CompanionLifecycleState state, CompanionMode mode, UUID followTargetId,
+                        String dimension, double x, double y, double z,
+                        String displayName, UUID skinSourceId, int followDistance, int workRadius,
+                        CompanionWorkOrder workOrder, String pickupItemId, CompanionFoodPolicy foodPolicy,
+                        Map<UUID, CompanionRole> authorizedMembers, CompoundTag loadout) {
+            this(companionId, ownerId, entityId, generation, state, mode, followTargetId, dimension,
+                    x, y, z, displayName, skinSourceId, followDistance, workRadius, workOrder,
+                    pickupItemId, foodPolicy, authorizedMembers, loadout, List.of());
+        }
 
         /** Backward-compatible constructor for version-8 role snapshots. */
         public Snapshot(UUID companionId, UUID ownerId, UUID entityId, long generation,
@@ -184,6 +206,10 @@ public final class LifecycleSnapshotCodec {
                 throw new IOException("Companion loadout exceeds the lifecycle payload limit");
             output.writeInt(loadoutPayload.length);
             output.write(loadoutPayload);
+            output.writeInt(snapshot.queuedWorkOrders().size());
+            for (CompanionWorkOrder queuedOrder : snapshot.queuedWorkOrders()) {
+                output.writeUTF(queuedOrder.name());
+            }
         }
         return bytes.toByteArray();
     }
@@ -222,6 +248,7 @@ public final class LifecycleSnapshotCodec {
             CompanionFoodPolicy foodPolicy = CompanionFoodPolicy.AUTOMATIC;
             Map<UUID, CompanionRole> authorizedMembers = Map.of();
             CompoundTag loadout = new CompoundTag();
+            List<CompanionWorkOrder> queuedWorkOrders = List.of();
             if (version >= 2) {
                 displayName = input.readUTF();
                 skinSource = readNullableUuid(input);
@@ -266,10 +293,27 @@ public final class LifecycleSnapshotCodec {
                         throw new IOException("Trailing bytes in lifecycle loadout payload");
                 }
             }
+            if (version >= 10) {
+                int queuedCount = input.readInt();
+                if (queuedCount < 0 || queuedCount > CompanionProfile.MAX_QUEUED_WORK_ORDERS)
+                    throw new IOException("Queued work-order count outside limits");
+                List<CompanionWorkOrder> restoredQueue = new ArrayList<>();
+                try {
+                    for (int i = 0; i < queuedCount; i++) {
+                        CompanionWorkOrder queuedOrder = CompanionWorkOrder.valueOf(input.readUTF());
+                        if (queuedOrder == CompanionWorkOrder.NONE)
+                            throw new IOException("NONE is not a valid queued work order");
+                        restoredQueue.add(queuedOrder);
+                    }
+                } catch (IllegalArgumentException invalidOrder) {
+                    throw new IOException("Unknown queued work order", invalidOrder);
+                }
+                queuedWorkOrders = List.copyOf(restoredQueue);
+            }
             if (input.available() != 0) throw new IOException("Trailing lifecycle payload bytes");
             try {
                 return new Snapshot(companion, owner, entity, generation, state, mode,
-                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout);
+                        follow, dimension, x, y, z, displayName, skinSource, followDistance, workRadius, workOrder, pickupItemId, foodPolicy, authorizedMembers, loadout, queuedWorkOrders);
             } catch (IllegalArgumentException invalid) {
                 throw new IOException("Invalid lifecycle payload values", invalid);
             }
