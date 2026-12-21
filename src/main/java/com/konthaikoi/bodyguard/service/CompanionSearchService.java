@@ -111,9 +111,9 @@ public final class CompanionSearchService {
 
     private static ResourceLocation resolveStructureId(String input) {
         if (input == null || input.isBlank()) return null;
-        ResourceLocation exact = ResourceLocation.tryParse(input.toLowerCase(java.util.Locale.ROOT));
-        if (exact != null) return exact;
-        String query = normalizeSearchName(input);
+        String value = input.toLowerCase(java.util.Locale.ROOT);
+        if (value.contains(":")) return ResourceLocation.tryParse(value);
+        String query = normalizeSearchName(value);
         String[] common = {"village", "mineshaft", "stronghold", "monument", "mansion",
                 "desert_pyramid", "jungle_temple", "igloo", "shipwreck", "buried_treasure",
                 "ruined_portal", "ancient_city", "trail_ruins", "trial_chambers"};
@@ -130,11 +130,12 @@ public final class CompanionSearchService {
                 best = candidate;
             } else if (distance < secondDistance) secondDistance = distance;
         }
+        if (best != null && bestDistance == 0) return ResourceLocation.tryBuild("minecraft", best);
         int allowed = Math.max(2, Math.min(4, query.length() / 3));
-        if (best == null || bestDistance > allowed || (bestDistance == secondDistance && bestDistance > 0)) {
-            return null;
+        if (best != null && bestDistance <= allowed && bestDistance != secondDistance) {
+            return ResourceLocation.tryBuild("minecraft", best);
         }
-        return ResourceLocation.tryBuild("minecraft", best);
+        return null;
     }
 
     public static boolean findStructure(ServerPlayer owner, String rawTag) {
