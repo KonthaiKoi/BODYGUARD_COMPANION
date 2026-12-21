@@ -24,22 +24,29 @@ public final class CorpseMenu extends AbstractContainerMenu {
     private final UUID companionId;
     private final long generation;
     private final BlockPos corpsePos;
+    private final boolean fallback;
     private final net.minecraft.world.Container corpseInventory;
 
     public CorpseMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
-        this(containerId, playerInventory, data.readUUID(), data.readUUID(), data.readLong(), data.readBlockPos());
+        this(containerId, playerInventory, data.readUUID(), data.readUUID(), data.readLong(), data.readBlockPos(), data.readBoolean());
     }
 
     public CorpseMenu(int containerId, Inventory playerInventory, UUID corpseId, UUID companionId,
                       long generation, BlockPos corpsePos) {
+        this(containerId, playerInventory, corpseId, companionId, generation, corpsePos, false);
+    }
+
+    public CorpseMenu(int containerId, Inventory playerInventory, UUID corpseId, UUID companionId,
+                      long generation, BlockPos corpsePos, boolean fallback) {
         super(ModMenus.CORPSE.get(), containerId);
         this.corpseId = corpseId;
         this.companionId = companionId;
         this.generation = generation;
         this.corpsePos = corpsePos;
+        this.fallback = fallback;
         if (playerInventory.player instanceof ServerPlayer serverPlayer) {
             this.corpseInventory = new CorpseRecoveryContainer(serverPlayer, corpseId,
-                    companionId, generation, corpsePos);
+                    companionId, generation, corpsePos, fallback);
         } else {
             this.corpseInventory = new SimpleContainer(CORPSE_END);
         }
@@ -64,6 +71,10 @@ public final class CorpseMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) return true;
+        if (fallback) {
+            return CompanionLifecycleService.canOpenCorpseFallback(serverPlayer,
+                    corpseId, companionId, generation);
+        }
         return CompanionLifecycleService.canOpenCorpseAt(serverPlayer,
                 corpseId, companionId, generation, corpsePos)
                 && player.distanceToSqr(corpsePos.getX() + 0.5D,
