@@ -105,19 +105,30 @@ public final class CompanionLifecycleService {
         }
 
         BodyguardEntity active = profile == null ? null : findLoadedEntity(server, profile.getActiveEntityId());
-        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
-                && active == null
-                && owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) {
-            // Restore the existing UUID from its last confirmed chunk before
-            // creating a new generation; this prevents duplicate projections
-            // and preserves the entity's own saved state across server restarts.
-            active = findActiveEntityForRecall(server, profile);
-        }
-        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
-                && active != null && active.level() == owner.serverLevel()
-                && active.getEntityGeneration() == profile.getEntityGeneration()) {
-            bindRuntimeState(active, profile);
-            return active;
+        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE) {
+            if (active == null
+                    && owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) {
+                // Restore the existing UUID from its last confirmed chunk before
+                // considering any projection change. Never silently invent a second entity.
+                active = findActiveEntityForRecall(server, profile);
+            }
+            if (active == null || !active.isAlive()
+                    || active.getEntityGeneration() != profile.getEntityGeneration()
+                    || !profile.getCompanionId().equals(active.getCompanionId())
+                    || !profile.getOwnerId().equals(active.getOwnerId())) {
+                owner.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "bodyguard_companion.error.entity_missing"));
+                LOGGER.warn("Active Companion {} for owner {} could not be located; no replacement was spawned.",
+                        profile.getCompanionId(), profile.getOwnerId());
+                return null;
+            }
+            if (active.level() == owner.serverLevel()) {
+                bindRuntimeState(active, profile);
+                return active;
+            }
+            // A loaded, verified existing entity in another dimension can be
+            // migrated while preserving its stored inventory and identity.
+            return createOrRestore(owner, savedData, profile, active);
         }
 
         return createOrRestore(owner, savedData, profile, active);
