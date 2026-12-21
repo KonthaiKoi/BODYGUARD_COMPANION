@@ -37,7 +37,7 @@ public final class CompanionDeathEscrowHarness {
         require(service, "CORPSE_RECEIPTS_KEY", "player-save withdrawal receipt");
         require(service, "insertIntoPlayerInventory", "grant only after journal commit");
         require(service, "cleanupEmptyCorpseHandles", "remove handle only after claims settle");
-        require(service, "player.serverLevel().destroyBlock(handlePos, false)", "empty corpse handle cleanup");
+        require(service, "level.destroyBlock(pos, false)", "empty corpse handle cleanup");
         forbid(service, "BODYGUARD_REMAINS", "new death must not create a marker item");
         forbid(service, "dropCompanionLoadout()", "failed journal must not destroy the live loadout");
 
@@ -55,10 +55,10 @@ public final class CompanionDeathEscrowHarness {
         require(menu, "mayPlace(ItemStack stack) { return false; }", "recovery UI cannot deposit or duplicate items");
         require(container, "requestWithdrawal", "withdrawals use explicit transactional requests");
         require(container, "reloadFromRecord", "visual inventory reloads from authoritative record");
-        String menu = read("src/main/java/com/konthaikoi/bodyguard/menu/CorpseMenu.java");
-        require(menu, "public void clicked", "all click types are intercepted");
-        require(menu, "container.requestWithdrawal", "withdraw GUI calls transactional withdrawal");
-        require(menu, "return ItemStack.EMPTY", "vanilla quick-move cannot bypass transactions");
+        String menuSource = read("src/main/java/com/konthaikoi/bodyguard/menu/CorpseMenu.java");
+        require(menuSource, "public void clicked", "all click types are intercepted");
+        require(menuSource, "container.requestWithdrawal", "withdraw GUI calls transactional withdrawal");
+        require(menuSource, "return ItemStack.EMPTY", "vanilla quick-move cannot bypass transactions");
 
         System.out.println("CompanionDeathEscrowHarness: permanent corpse and recovery source gates passed.");
     }
