@@ -83,11 +83,11 @@ public final class LifecycleSnapshotCodecHarness {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), owner);
         profile.setDisplayName("\u0E19\u0E34\u0E27's Bodyguard");
         profile.setSkinSourceId(skinSource);
-        profile.setFollowDistance(11);
+        profile.setFollowDistance(128);
         CompanionProfile loaded = CompanionProfile.load(profile.save());
         check("\u0E19\u0E34\u0E27's Bodyguard".equals(loaded.getDisplayName()), "NBT save/load must retain Unicode names");
         check(skinSource.equals(loaded.getSkinSourceId()), "NBT save/load must retain selected skin source");
-        check(loaded.getFollowDistance() == 11, "NBT save/load must retain follow distance");
+        check(loaded.getFollowDistance() == 128, "NBT save/load must retain expanded follow distance");
         check(loaded.getWorkRadius() == 12, "legacy profiles must default to the standard work radius");
 
         var legacy = new net.minecraft.nbt.CompoundTag();
@@ -260,8 +260,8 @@ public final class LifecycleSnapshotCodecHarness {
     private static void invalidFollowDistanceRejected() {
         CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
         try {
-            profile.setFollowDistance(99);
-            throw new AssertionError("Out-of-range follow distance must be rejected");
+            profile.setFollowDistance(129);
+            throw new AssertionError("Follow distance above 128 must be rejected");
         } catch (IllegalArgumentException expected) {
             check(profile.getFollowDistance() == 5, "invalid setting must not mutate the profile");
         }
