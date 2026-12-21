@@ -221,5 +221,6 @@
   "bodyguard_companion.gui.inventory.sort": "จัดเรียงและรวมกองไอเทม",
   "bodyguard_companion.inventory.sorted": "จัดเรียงคลังแล้ว พื้นที่ว่างเพิ่มขึ้น %s ช่อง",
   "bodyguard_companion.search.structure.unknown": "ไม่รู้จักชื่อโครงสร้าง %s ลองพิมพ์ Village, Shipwreck หรือ Ancient City",
-  "bodyguard_companion.search.structure.matched": "ไม่พบ %1$s ตรงตัว จึงเลือกชื่อที่ใกล้เคียงให้: %2$s"
+  "bodyguard_companion.search.structure.matched": "ไม่พบ %1$s ตรงตัว จึงเลือกชื่อที่ใกล้เคียงให้: %2$s",
+  "bodyguard_companion.recall.tooltip": "เป่านกหวีดเพื่อเรียกบอดี้การ์ดของคุณกลับมา (ไม่ใช้ไอเทม)"
 }
