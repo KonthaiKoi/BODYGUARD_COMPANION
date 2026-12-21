@@ -161,7 +161,9 @@ public final class CompanionProfile {
 
     public void setLastLocation(String dimension, double x, double y, double z) {
         if (dimension != null && !dimension.isBlank()) this.dimension = dimension;
-        if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) {
+        if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= 30_000_000.0D && Math.abs(z) <= 30_000_000.0D
+                && y >= -2048.0D && y <= 4096.0D) {
             this.lastX = x;
             this.lastY = y;
             this.lastZ = z;
