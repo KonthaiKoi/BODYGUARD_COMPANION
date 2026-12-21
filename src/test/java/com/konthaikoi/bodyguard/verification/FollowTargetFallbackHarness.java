@@ -14,6 +14,7 @@ public final class FollowTargetFallbackHarness {
         String service = read(root + "service/CompanionLifecycleService.java");
         String events = read(root + "service/CompanionLifecycleEvents.java");
         String follow = read(root + "entity/ai/OwnerFollowGoal.java");
+        String screen = read(root + "client/CompanionScreen.java");
         String en = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/en_us.json"),
                 StandardCharsets.UTF_8);
         String th = Files.readString(Path.of("src/main/resources/assets/bodyguard_companion/lang/th_th.json"),
@@ -76,6 +77,12 @@ public final class FollowTargetFallbackHarness {
         }
         require(follow, "CompanionLifecycleService.trySafeRecall(serverOwner, companion)",
                 "follow recovery uses shared safe recall");
+        require(follow, "STUCK_RECALL_DISTANCE_SQR = 24.0D * 24.0D",
+                "recover a stranded Companion from a moderate distance");
+        require(screen, "Tooltip.create(", "follow-spacing help tooltip");
+        require(screen, ".tooltip(followDistanceTooltip)", "show spacing help on both adjustment controls");
+        require(en, "This does not limit whistle recall.", "English spacing-vs-recall clarification");
+        require(th, "ไม่จำกัดระยะเรียกด้วยนกหวีด", "Thai spacing-vs-recall clarification");
         forbid(follow, "private boolean isHazard(", "duplicate local hazard policy");
         forbid(follow, "level.noCollision(companion)", "duplicate partial recall collision check");
         require(en, "bodyguard_companion.follow.target_unavailable", "English fallback notification");
