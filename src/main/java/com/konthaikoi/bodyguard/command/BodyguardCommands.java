@@ -25,6 +25,40 @@ public final class BodyguardCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(
                 Commands.literal("bodyguard")
+                        .then(Commands.literal("corpse")
+                                .then(Commands.literal("list")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            java.util.List<String> missingHandles =
+                                                    CompanionLifecycleService.getRecoverableCorpseFallbacks(player);
+                                            if (missingHandles.isEmpty()) {
+                                                context.getSource().sendFailure(Component.translatable(
+                                                        "bodyguard_companion.corpse.fallback.none"));
+                                                return 0;
+                                            }
+                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                    "bodyguard_companion.corpse.fallback.header"), false);
+                                            for (String entry : missingHandles) {
+                                                context.getSource().sendSuccess(() -> Component.literal(entry), false);
+                                            }
+                                            return missingHandles.size();
+                                        }))
+                                .then(Commands.literal("recover")
+                                        .then(Commands.argument("corpse", StringArgumentType.word())
+                                                .executes(context -> {
+                                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                                    try {
+                                                        UUID corpseId = UUID.fromString(
+                                                                StringArgumentType.getString(context, "corpse"));
+                                                        if (CompanionLifecycleService.openCorpseRecoveryFallback(
+                                                                player, corpseId)) {
+                                                            return 1;
+                                                        }
+                                                    } catch (IllegalArgumentException ignored) { }
+                                                    context.getSource().sendFailure(Component.translatable(
+                                                            "bodyguard_companion.corpse.fallback.failed"));
+                                                    return 0;
+                                                }))))
                         .then(Commands.literal("accept")
                                 .then(Commands.argument("invitation", StringArgumentType.word())
                                         .executes(context -> {
