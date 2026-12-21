@@ -40,6 +40,17 @@ public final class CompanionInvitationPersistenceHarness {
         check(decoded.getProfiles().size() == 1, "malformed profile IDs must not create a zero-UUID profile");
         check("Stable Companion".equals(decoded.getProfile(profileId).getDisplayName()),
                 "duplicate profile IDs must not overwrite the first valid record");
+        CompoundTag damagedLocation = stableProfile.save();
+        damagedLocation.putString("Dimension", "not a valid dimension id");
+        damagedLocation.putDouble("LastX", Double.NaN);
+        damagedLocation.putDouble("LastY", Double.POSITIVE_INFINITY);
+        damagedLocation.putDouble("LastZ", Double.NEGATIVE_INFINITY);
+        CompanionProfile sanitized = CompanionProfile.load(damagedLocation);
+        check("minecraft:overworld".equals(sanitized.getDimension()),
+                "invalid dimension IDs must fall back to the safe default");
+        check(Double.isFinite(sanitized.getLastX()) && Double.isFinite(sanitized.getLastY())
+                        && Double.isFinite(sanitized.getLastZ()),
+                "non-finite saved coordinates must never reach spawn logic");
         check(roleInvite.equals(decoded.getInvitation(inviteId)),
                 "role invitations must survive SavedData serialization");
         check(transferInvite.equals(decoded.getInvitation(transferId)),
