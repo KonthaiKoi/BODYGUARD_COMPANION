@@ -74,6 +74,9 @@ public final class CompanionLifecycleService {
     }
 
     public static void onServerStopping(MinecraftServer server) {
+        // Persist each loaded Companion's latest confirmed location while the
+        // lifecycle journal is still writable, then close persistence resources.
+        persistLoadedCompanionLocations(server);
         SNAPSHOTS.remove(server);
         CompanionJournal journal = JOURNALS.remove(server);
         if (journal != null) journal.close();
@@ -102,6 +105,14 @@ public final class CompanionLifecycleService {
         }
 
         BodyguardEntity active = profile == null ? null : findLoadedEntity(server, profile.getActiveEntityId());
+        if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
+                && active == null
+                && owner.serverLevel().dimension().location().toString().equals(profile.getDimension())) {
+            // Restore the existing UUID from its last confirmed chunk before
+            // creating a new generation; this prevents duplicate projections
+            // and preserves the entity's own saved state across server restarts.
+            active = findActiveEntityForRecall(server, profile);
+        }
         if (profile != null && profile.getLifecycleState() == CompanionLifecycleState.ACTIVE
                 && active != null && active.level() == owner.serverLevel()
                 && active.getEntityGeneration() == profile.getEntityGeneration()) {
@@ -1352,6 +1363,17 @@ public final class CompanionLifecycleService {
         }
     }
 
+    private static void persistLoadedCompanionLocations(MinecraftServer server) {
+        if (server == null || !JOURNALS.containsKey(server)) return;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof BodyguardEntity companion) {
+                    recordCompanionLocation(companion, level);
+                }
+            }
+        }
+    }
+
     private static void reconcileLoadedEntities(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             CompanionSavedData data = CompanionSavedData.get(level);
@@ -1425,11 +1447,8 @@ public final class CompanionLifecycleService {
                 || !entity.getCompanionId().equals(previous.getCompanionId())) return;
 
         String dimension = level.dimension().location().toString();
-        if (dimension.equals(previous.getDimension())
-                && Math.abs(previous.getLastX() - entity.getX()) < 0.01D
-                && Math.abs(previous.getLastY() - entity.getY()) < 0.01D
-                && Math.abs(previous.getLastZ() - entity.getZ()) < 0.01D) return;
-
+        // Even when the coordinates are unchanged, the saved inventory/loadout
+        // may have changed since the last location update.
         CompanionProfile candidate = previous.copy();
         candidate.setLastLocation(dimension, entity.getX(), entity.getY(), entity.getZ());
         candidate.setLoadout(entity.saveLoadout());
