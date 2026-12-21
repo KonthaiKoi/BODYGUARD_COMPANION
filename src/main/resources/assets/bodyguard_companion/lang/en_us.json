@@ -78,6 +78,8 @@
   "bodyguard_companion.gui.language_hint": "Language follows Minecraft Options > Language (Thai / English).",
   "bodyguard_companion.gui.ai_hint": "AI is optional. Built-in behavior and dialogue work offline.",
   "bodyguard_companion.gui.stop": "STOP",
+  "bodyguard_companion.gui.queue_mode_disabled": "Queue mode: OFF (click to add tasks)",
+  "bodyguard_companion.gui.queue_mode_enabled": "Queue mode: ON (click tasks to enqueue)",
   "bodyguard_companion.gui.saved": "Companion settings updated.",
   "bodyguard_companion.death.awaiting_rehire": "Your bodyguard has died permanently. A replacement must be hired.",
   "item.bodyguard_companion.hiring_contract": "Bodyguard Hiring Contract",

@@ -26,6 +26,7 @@ public final class CompanionScreen extends Screen {
 
     private final BodyguardEntity companion;
     private Tab tab = Tab.OVERVIEW;
+    private boolean queueMode;
     private EditBox nameInput;
     private EditBox playerInput;
     private EditBox ownerInput;
@@ -191,6 +192,7 @@ public final class CompanionScreen extends Screen {
     private void buildBuilding(int left, int top) {
         addWorkButton(left + 12, top + 88, "build_platform");
         addWorkButton(left + 170, top + 88, "build_wall");
+        addQueueModeToggle(left + 12, top + 166, 308);
     }
 
     private void buildWork(int left, int top) {
@@ -200,15 +202,23 @@ public final class CompanionScreen extends Screen {
         addWorkButton(left + 170, top + 114, "farming");
         addWorkButton(left + 12, top + 140, "planting");
         addWorkButton(left + 170, top + 140, "collect_items");
-        Button stop = Button.builder(Component.translatable("bodyguard_companion.gui.stop"),
-                button -> send("stop", "")).bounds(left + 12, top + 166, 308, 20).build();
-        stop.active = isOwner();
-        addRenderableWidget(stop);
+        addQueueModeToggle(left + 12, top + 166, 308);
+    }
+
+    private void addQueueModeToggle(int x, int y, int buttonWidth) {
+        String key = queueMode ? "bodyguard_companion.gui.queue_mode_enabled"
+                : "bodyguard_companion.gui.queue_mode_disabled";
+        Button toggle = Button.builder(Component.translatable(key), button -> {
+            queueMode = !queueMode;
+            buildWidgets();
+        }).bounds(x, y, buttonWidth, 20).build();
+        toggle.active = isOwner();
+        addRenderableWidget(toggle);
     }
 
     private void addWorkButton(int x, int y, String order) {
         Button button = Button.builder(Component.translatable("bodyguard_companion.work_order." + order),
-                ignored -> send("work", order.toUpperCase(Locale.ROOT)))
+                ignored -> send(queueMode ? "queue_work" : "work", order.toUpperCase(Locale.ROOT)))
                 .bounds(x, y, 150, 20).build();
         button.active = isOwner();
         addRenderableWidget(button);

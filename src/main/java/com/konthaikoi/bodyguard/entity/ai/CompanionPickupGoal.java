@@ -45,9 +45,12 @@ public final class CompanionPickupGoal extends Goal {
         pruneExpiredUnreachableItems();
         target = findNearestItem();
         if (target == null) {
-            companion.setWorkStatus(hasMatchingDropWithoutSpace()
-                    ? CompanionWorkStatus.INVENTORY_FULL
-                    : hasUnreachableItem() ? CompanionWorkStatus.UNREACHABLE : CompanionWorkStatus.NO_TARGET);
+            boolean inventoryFull = hasMatchingDropWithoutSpace();
+            boolean unreachable = !inventoryFull && hasUnreachableItem();
+            companion.setWorkStatus(inventoryFull ? CompanionWorkStatus.INVENTORY_FULL
+                    : unreachable ? CompanionWorkStatus.UNREACHABLE : CompanionWorkStatus.NO_TARGET);
+            if (!inventoryFull && !unreachable)
+                com.konthaikoi.bodyguard.service.CompanionLifecycleService.advanceWorkOrderForCompanion(companion);
             return false;
         }
         companion.setWorkStatus(CompanionWorkStatus.MOVING);

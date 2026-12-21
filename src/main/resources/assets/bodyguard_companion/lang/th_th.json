@@ -78,6 +78,8 @@
   "bodyguard_companion.gui.language_hint": "ภาษาอ้างอิงตาม Options > Language ของ Minecraft (ไทย / English)",
   "bodyguard_companion.gui.ai_hint": "AI เป็นระบบเสริม พฤติกรรมและบทสนทนาพื้นฐานใช้งานแบบออฟไลน์ได้",
   "bodyguard_companion.gui.stop": "หยุดงาน",
+  "bodyguard_companion.gui.queue_mode_disabled": "โหมดคิว: ปิด (กดเพื่อเพิ่มงาน)",
+  "bodyguard_companion.gui.queue_mode_enabled": "โหมดคิว: เปิด (กดงานเพื่อเข้าคิว)",
   "bodyguard_companion.gui.saved": "อัปเดตการตั้งค่าบอดี้การ์ดแล้ว",
   "bodyguard_companion.death.awaiting_rehire": "บอดี้การ์ดเสียชีวิตถาวรแล้ว เก็บซากของเขาและคราฟสัญญาจ้างเพื่อจ้างคนใหม่",
   "item.bodyguard_companion.hiring_contract": "สัญญาจ้างบอดี้การ์ด",

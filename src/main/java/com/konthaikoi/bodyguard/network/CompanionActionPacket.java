@@ -83,6 +83,14 @@ public final class CompanionActionPacket {
                         success = false;
                     }
                 }
+                case "queue_work" -> {
+                    try {
+                        CompanionWorkOrder order = CompanionWorkOrder.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = CompanionLifecycleService.queueWorkOrderForCompanion(player, companion, order);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
+                }
                 case "stop" -> success = CompanionLifecycleService.stopWorkOrderForCompanion(player, companion);
                 case "unequip" -> {
                     try {

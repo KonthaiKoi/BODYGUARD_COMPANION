@@ -23,6 +23,8 @@ public final class CompanionWorkStatusHarness {
         String workOrder = read("com/konthaikoi/bodyguard/data/CompanionWorkOrder.java");
         String service = read("com/konthaikoi/bodyguard/service/CompanionLifecycleService.java");
         String screen = read("com/konthaikoi/bodyguard/client/CompanionScreen.java");
+        String packet = read("com/konthaikoi/bodyguard/network/CompanionActionPacket.java");
+        String profile = read("com/konthaikoi/bodyguard/data/CompanionProfile.java");
         List<String> statuses = List.of("idle", "searching", "moving", "working",
                 "waiting_for_supplies", "no_target", "blocked_by_rules", "unreachable", "inventory_full");
 
@@ -31,6 +33,7 @@ public final class CompanionWorkStatusHarness {
         require(entity, "setWorkStatus(CompanionWorkStatus status)", "server status setter");
         require(workOrder, "BUILD_PLATFORM", "platform construction order");
         require(workOrder, "BUILD_WALL", "short wall construction order");
+        require(profile, "MAX_QUEUED_WORK_ORDERS", "bounded persistent work queue");
         require(buildGoal, "BlockTags.PLANKS", "approved plank materials");
         require(buildGoal, "CompanionWorkOrder.BUILD_WALL", "wall order shape selection");
         require(buildGoal, "int height = wall ? 2 : 1", "bounded two-layer wall shape");
@@ -58,6 +61,10 @@ public final class CompanionWorkStatusHarness {
         require(screen, "addWorkButton(left + 12, top + 88, \"build_platform\")", "platform task GUI action");
         require(screen, "addWorkButton(left + 170, top + 88, \"build_wall\")", "wall task GUI action");
         require(service, "completeWorkOrderForCompanion(BodyguardEntity entity)", "journaled construction completion");
+        require(service, "queueWorkOrderForCompanion", "server-authoritative queue insertion");
+        require(service, "advanceWorkOrderForCompanion", "server-authoritative queue advancement");
+        require(screen, "queueMode ? \"queue_work\" : \"work\"", "GUI queue mode switches task requests");
+        require(packet, "case \"queue_work\"", "bounded queue packet action");
         require(workGoal, "CompanionWorkStatus.BLOCKED_BY_RULES", "mob-griefing blocker status");
         require(workGoal, "CompanionWorkStatus.WAITING_FOR_SUPPLIES", "missing supplies status");
         require(workGoal, "isMiningCandidate(order, state)", "nearby mining candidate validation");

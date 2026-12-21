@@ -38,6 +38,8 @@ public final class LifecycleSnapshotCodecHarness {
         legacyVersionEightSnapshotDefaultsLoadout(); count++;
         legacyVersionSevenSnapshotDefaultsMembers(); count++;
         pickupItemFilterPersistsAcrossNbtAndJournal(); count++;
+        queuedWorkOrdersPersistAcrossNbtAndJournal(); count++;
+        legacyVersionNineSnapshotDefaultsQueue(); count++;
         ownershipTransferPreservesProfileIdentity(); count++;
         badMagicRejected(); count++;
         truncatedPayloadRejected(); count++;
@@ -114,6 +116,65 @@ public final class LifecycleSnapshotCodecHarness {
                 LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
         check(snapshot.state() == CompanionLifecycleState.DEAD,
                 "terminal death state must survive journal snapshot encoding");
+    }
+
+    private static void queuedWorkOrdersPersistAcrossNbtAndJournal() throws Exception {
+        CompanionProfile profile = new CompanionProfile(UUID.randomUUID(), UUID.randomUUID());
+        profile.beginNewEntityGeneration(UUID.randomUUID(), "minecraft:overworld", 8, 70, 8);
+        profile.markActive();
+        profile.setWorkOrder(CompanionWorkOrder.WOODCUTTING);
+        check(profile.enqueueWorkOrder(CompanionWorkOrder.ORE_MINING), "first queued task should be accepted");
+        check(profile.enqueueWorkOrder(CompanionWorkOrder.BUILD_WALL), "second queued task should be accepted");
+        check(!profile.enqueueWorkOrder(CompanionWorkOrder.NONE), "NONE must not enter the work queue");
+        CompanionProfile loaded = CompanionProfile.load(profile.save());
+        check(loaded.getQueuedWorkOrders().equals(java.util.List.of(
+                CompanionWorkOrder.ORE_MINING, CompanionWorkOrder.BUILD_WALL)),
+                "queue order must survive profile NBT");
+        var decoded = LifecycleSnapshotCodec.decode(LifecycleSnapshotCodec.encode(loaded.toSnapshot()));
+        check(decoded.queuedWorkOrders().equals(loaded.getQueuedWorkOrders()),
+                "queue order must survive the lifecycle journal snapshot");
+        check(loaded.pollQueuedWorkOrder() == CompanionWorkOrder.ORE_MINING,
+                "queue must preserve FIFO order when advancing");
+        check(loaded.getQueuedWorkOrders().equals(java.util.List.of(CompanionWorkOrder.BUILD_WALL)),
+                "advancing removes exactly one queued order");
+        for (int i = loaded.getQueuedWorkOrders().size(); i < CompanionProfile.MAX_QUEUED_WORK_ORDERS; i++)
+            check(loaded.enqueueWorkOrder(CompanionWorkOrder.FARMING), "queue accepts entries up to its bound");
+        check(!loaded.enqueueWorkOrder(CompanionWorkOrder.PLANTING), "queue rejects entries beyond its bound");
+    }
+
+    private static void legacyVersionNineSnapshotDefaultsQueue() throws Exception {
+        ByteArrayOutputStream nbtBytes = new ByteArrayOutputStream();
+        try (DataOutputStream nbtOutput = new DataOutputStream(nbtBytes)) {
+            net.minecraft.nbt.NbtIo.write(new CompoundTag(), nbtOutput);
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeInt(0x4247434C);
+            output.writeInt(9);
+            writeUuid(output, UUID.randomUUID());
+            writeUuid(output, UUID.randomUUID());
+            output.writeBoolean(false);
+            output.writeLong(2L);
+            output.writeUTF(CompanionLifecycleState.ACTIVE.name());
+            output.writeUTF(CompanionMode.STAY_GUARD.name());
+            output.writeBoolean(false);
+            output.writeUTF("minecraft:overworld");
+            output.writeDouble(10.0D);
+            output.writeDouble(70.0D);
+            output.writeDouble(-4.0D);
+            output.writeUTF(CompanionProfile.DEFAULT_DISPLAY_NAME);
+            output.writeBoolean(false);
+            output.writeInt(7);
+            output.writeInt(12);
+            output.writeUTF(CompanionWorkOrder.NONE.name());
+            output.writeUTF("");
+            output.writeUTF(CompanionFoodPolicy.AUTOMATIC.name());
+            output.writeInt(0);
+            output.writeInt(nbtBytes.size());
+            output.write(nbtBytes.toByteArray());
+        }
+        var decoded = LifecycleSnapshotCodec.decode(bytes.toByteArray());
+        check(decoded.queuedWorkOrders().isEmpty(), "version-9 snapshots must default to an empty work queue");
     }
 
     private static void ownershipTransferPreservesProfileIdentity() throws Exception {

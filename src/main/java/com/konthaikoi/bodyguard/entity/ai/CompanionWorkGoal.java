@@ -101,6 +101,7 @@ public final class CompanionWorkGoal extends Goal {
             TreeWorkPlan plan = findTreePlan();
             if (plan == null) {
                 companion.setWorkStatus(CompanionWorkStatus.NO_TARGET);
+                CompanionLifecycleService.advanceWorkOrderForCompanion(companion);
                 return false;
             }
             target = plan.anchor();
@@ -119,8 +120,10 @@ public final class CompanionWorkGoal extends Goal {
         clearTreePlan();
         target = findTarget();
         if (target == null) {
-            companion.setWorkStatus(hasRequiredSupplies(order)
+            boolean hasSupplies = hasRequiredSupplies(order);
+            companion.setWorkStatus(hasSupplies
                     ? CompanionWorkStatus.NO_TARGET : CompanionWorkStatus.WAITING_FOR_SUPPLIES);
+            if (hasSupplies) CompanionLifecycleService.advanceWorkOrderForCompanion(companion);
             return false;
         }
         // findTarget() already selected and validated the approach position.
