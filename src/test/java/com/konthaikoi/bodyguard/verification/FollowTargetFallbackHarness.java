@@ -74,6 +74,10 @@ public final class FollowTargetFallbackHarness {
                 "capture location when a Companion leaves a level");
         require(events, "CompanionLifecycleService.recordCompanionLocation(companion, level)",
                 "persist location from the leave-level event");
+        require(service, "if (!currentDimension.equals(profile.getDimension())",
+                "refresh persisted dimension when a loaded entity is found in a newer dimension");
+        require(service, "recordCompanionLocation(entity, level)",
+                "journal the entity's actual loaded position for the next whistle recall");
         require(service, "companion.level() != owner.serverLevel()",
                 "refuse cross-dimension recall without silently replacing the active generation");
         require(service, "findSafeSpawn(destination.serverLevel(), destination, companion)",
