@@ -395,32 +395,105 @@ public final class CompanionLifecycleService {
         return true;
     }
 
-    private static BlockPos findCorpseHandlePosition(ServerLevel level, BlockPos deathPos) {
-        for (BlockPos candidate : List.of(deathPos, deathPos.above(), deathPos.above(2))) {
-            if (!level.hasChunkAt(candidate)) continue;
-            var state = level.getBlockState(candidate);
-            if (state.isAir() || state.canBeReplaced()) return candidate.immutable();
+    private static List<BlockPos> findCorpseHandlePositions(ServerLevel level, BlockPos deathPos,
+                                                               ChunkPos requiredChunk) {
+        List<BlockPos> positions = new ArrayList<>();
+        if (deathPos == null) return positions;
+        for (int dy = 0; dy <= 2; dy++) {
+            BlockPos direct = deathPos.above(dy);
+            addCorpseCandidate(level, direct, requiredChunk, positions);
         }
-        return null;
+        for (int radius = 1; radius <= 3; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    for (int dy = 0; dy <= 2; dy++) {
+                        addCorpseCandidate(level, deathPos.offset(dx, dy, dz), requiredChunk, positions);
+                    }
+                }
+            }
+        }
+        return positions;
     }
 
-    private static boolean placeCorpseHandle(ServerLevel level, CompanionProfile profile,
-                                              UUID corpseId, CompoundTag corpseRecord) {
-        int[] packed = corpseRecord.getIntArray("HandlePosition");
-        BlockPos pos = packed.length == 3 ? new BlockPos(packed[0], packed[1], packed[2])
-                : BlockPos.containing(profile.getLastX(), profile.getLastY(), profile.getLastZ());
-        if (!level.hasChunkAt(pos)) return false;
-        BlockEntity existing = level.getBlockEntity(pos);
-        if (existing instanceof CorpseBlockEntity corpse
-                && corpse.matches(corpseId, profile.getCompanionId(), profile.getEntityGeneration())) return true;
-        var state = level.getBlockState(pos);
-        if (!state.isAir() && !state.canBeReplaced()) return false;
-        if (!level.setBlock(pos, ModBlocks.BODYGUARD_CORPSE.get().defaultBlockState(), 3)) return false;
-        BlockEntity placed = level.getBlockEntity(pos);
-        if (!(placed instanceof CorpseBlockEntity corpse)) return false;
-        corpse.setCorpseIdentity(corpseId, profile.getCompanionId(), profile.getEntityGeneration());
-        corpseRecord.putBoolean("HandlePending", false);
-        return true;
+    private static void addCorpseCandidate(ServerLevel level, BlockPos candidate,
+                                           ChunkPos requiredChunk, List<BlockPos> output) {
+        if (!level.hasChunkAt(candidate)) return;
+        if (requiredChunk != null && !new ChunkPos(candidate).equals(requiredChunk)) return;
+        var state = level.getBlockState(candidate);
+        if ((!state.isAir() && !state.canBeReplaced())
+                || !state.getFluidState().isEmpty()
+                || state.hasBlockEntity()
+                || level.getBlockEntity(candidate) != null) return;
+        output.add(candidate.immutable());
+    }
+
+    private static boolean placeCorpseHandle(ServerLevel level, CompanionProfile startingProfile,
+                                              UUID corpseId, CompoundTag originalRecord) {
+        int[] death = originalRecord.getIntArray("DeathPosition");
+        BlockPos deathPos = death.length == 3 ? new BlockPos(death[0], death[1], death[2])
+                : BlockPos.containing(startingProfile.getLastX(),
+                        startingProfile.getLastY(), startingProfile.getLastZ());
+        MinecraftServer server = level.getServer();
+        CompanionJournal journal = server == null ? null : JOURNALS.get(server);
+        CompanionSavedData data = server == null ? null : CompanionSavedData.get(server.overworld());
+        CompanionProfile profile = startingProfile;
+
+        int[] storedHandle = originalRecord.getIntArray("HandlePosition");
+        BlockPos preferred = storedHandle.length == 3
+                ? new BlockPos(storedHandle[0], storedHandle[1], storedHandle[2]) : deathPos;
+        List<BlockPos> candidates = new ArrayList<>();
+        if (level.hasChunkAt(preferred)) candidates.add(preferred);
+        for (BlockPos candidate : findCorpseHandlePositions(level, deathPos,
+                new ChunkPos(preferred))) {
+            if (!candidates.contains(candidate)) candidates.add(candidate);
+        }
+
+        for (BlockPos pos : candidates) {
+            BlockEntity existing = level.getBlockEntity(pos);
+            if (existing instanceof CorpseBlockEntity corpse
+                    && corpse.matches(corpseId, profile.getCompanionId(),
+                            originalRecord.getLong("DeathGeneration"))) return true;
+
+            var state = level.getBlockState(pos);
+            if ((!state.isAir() && !state.canBeReplaced())
+                    || !state.getFluidState().isEmpty()
+                    || state.hasBlockEntity()
+                    || existing != null) continue;
+
+            CompoundTag updatedRecord = profile.getCorpseRecord(corpseId);
+            if (updatedRecord == null) return false;
+            updatedRecord.putIntArray("HandlePosition",
+                    new int[] {pos.getX(), pos.getY(), pos.getZ()});
+            updatedRecord.putBoolean("HandlePending", false);
+            if (data == null || journal == null || journal.isReadOnly()) return false;
+            CompanionProfile candidateProfile = profile.copy();
+            candidateProfile.putCorpseRecord(corpseId, updatedRecord);
+            if (!commitProfileMutation(server, data, journal, candidateProfile)) return false;
+            profile = candidateProfile;
+
+            if (!level.setBlock(pos, ModBlocks.BODYGUARD_CORPSE.get().defaultBlockState(), 3)) {
+                continue;
+            }
+            BlockEntity placed = level.getBlockEntity(pos);
+            if (placed instanceof CorpseBlockEntity corpse) {
+                corpse.setCorpseIdentity(corpseId, profile.getCompanionId(),
+                        updatedRecord.getLong("DeathGeneration"));
+                return true;
+            }
+            level.removeBlock(pos, false);
+        }
+
+        CompoundTag pendingRecord = profile.getCorpseRecord(corpseId);
+        if (pendingRecord != null) {
+            pendingRecord.putBoolean("HandlePending", true);
+            CompanionProfile pendingProfile = profile.copy();
+            pendingProfile.putCorpseRecord(corpseId, pendingRecord);
+            if (data != null && journal != null && !journal.isReadOnly()) {
+                commitProfileMutation(server, data, journal, pendingProfile);
+            }
+        }
+        return false;
     }
 
     /** Re-materializes corpse handles only when their original chunks are already loading. */
@@ -455,23 +528,6 @@ public final class CompanionLifecycleService {
                         && !"RECOVERING".equals(record.getString("State"))) continue;
                 if (existing instanceof CorpseBlockEntity corpse
                         && corpse.matches(corpseId, profile.getCompanionId(), record.getLong("DeathGeneration"))) continue;
-                if (record.getBoolean("HandlePending")) {
-                    BlockPos available = findCorpseHandlePosition(level,
-                            death.length == 3 ? new BlockPos(death[0], death[1], death[2]) : pos);
-                    if (available != null) {
-                        record.putIntArray("HandlePosition", new int[] {
-                                available.getX(), available.getY(), available.getZ()
-                        });
-                        record.putBoolean("HandlePending", false);
-                        CompanionProfile candidate = profile.copy();
-                        candidate.putCorpseRecord(corpseId, record);
-                        if (!commitProfileMutation(server, data, journal, candidate)) continue;
-                        profile = candidate;
-                        pos = available;
-                    } else {
-                        continue;
-                    }
-                }
                 placeCorpseHandle(level, profile, corpseId, record);
             }
         }
