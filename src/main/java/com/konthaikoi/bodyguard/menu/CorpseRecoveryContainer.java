@@ -9,7 +9,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import java.util.UUID;
 
-/** Server-backed view of one durable CorpseRecord's item payload. */
+/** Read-only visual mirror of the journal-owned CorpseRecord; withdrawals use explicit transactions. */
 public final class CorpseRecoveryContainer extends SimpleContainer {
     public static final int SIZE = 36;
     private static final int MAIN_HAND = 27;
@@ -24,9 +24,6 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
     private final UUID companionId;
     private final long generation;
     private final BlockPos handlePos;
-    private boolean loading = true;
-    private boolean writeFailed;
-    private CompoundTag sourceItems = new CompoundTag();
 
     public CorpseRecoveryContainer(ServerPlayer owner, UUID corpseId, UUID companionId,
                                    long generation, BlockPos handlePos) {
@@ -36,69 +33,34 @@ public final class CorpseRecoveryContainer extends SimpleContainer {
         this.companionId = companionId;
         this.generation = generation;
         this.handlePos = handlePos;
-        this.sourceItems = CompanionLifecycleService.getCorpseItems(
+        reloadFromRecord();
+    }
+
+    public void reloadFromRecord() {
+        super.clearContent();
+        CompoundTag items = CompanionLifecycleService.getCorpseItems(
                 owner, corpseId, companionId, generation);
-        loadFromRecord();
-        loading = false;
-    }
-
-    private void loadFromRecord() {
-        ListTag items = sourceItems.getList("CompanionInventory", 10);
-        for (int i = 0; i < items.size(); i++) {
-            CompoundTag itemTag = items.getCompound(i);
-            int slot = itemTag.getByte("Slot") & 255;
-            if (slot < 27) setItem(slot, ItemStack.of(itemTag));
+        ListTag stored = items.getList("CompanionInventory", 10);
+        for (int i = 0; i < stored.size(); i++) {
+            CompoundTag entry = stored.getCompound(i);
+            int slot = entry.getByte("Slot") & 255;
+            if (slot < 27) super.setItem(slot, ItemStack.of(entry));
         }
-        loadEquipment("Equipment_MAINHAND", MAIN_HAND);
-        loadEquipment("Equipment_OFFHAND", OFF_HAND);
-        loadEquipment("Equipment_HEAD", HEAD);
-        loadEquipment("Equipment_CHEST", CHEST);
-        loadEquipment("Equipment_LEGS", LEGS);
-        loadEquipment("Equipment_FEET", FEET);
-    }
-
-    private void loadEquipment(String key, int slot) {
-        if (sourceItems.contains(key, 10)) setItem(slot, ItemStack.of(sourceItems.getCompound(key)));
-    }
-
-    private CompoundTag toItems() {
-        CompoundTag result = sourceItems.copy();
-        ListTag stored = new ListTag();
-        for (int slot = 0; slot < 27; slot++) {
-            ItemStack stack = getItem(slot);
-            if (!stack.isEmpty()) {
-                CompoundTag item = stack.save(new CompoundTag());
-                item.putByte("Slot", (byte) slot);
-                stored.add(item);
-            }
-        }
-        result.put("CompanionInventory", stored);
-        putEquipment(result, "Equipment_MAINHAND", MAIN_HAND);
-        putEquipment(result, "Equipment_OFFHAND", OFF_HAND);
-        putEquipment(result, "Equipment_HEAD", HEAD);
-        putEquipment(result, "Equipment_CHEST", CHEST);
-        putEquipment(result, "Equipment_LEGS", LEGS);
-        putEquipment(result, "Equipment_FEET", FEET);
-        return result;
-    }
-
-    private void putEquipment(CompoundTag result, String key, int slot) {
-        ItemStack stack = getItem(slot);
-        if (stack.isEmpty()) result.remove(key);
-        else result.put(key, stack.save(new CompoundTag()));
-    }
-
-    @Override
-    public void setChanged() {
+        loadEquipment(items, "Equipment_MAINHAND", MAIN_HAND);
+        loadEquipment(items, "Equipment_OFFHAND", OFF_HAND);
+        loadEquipment(items, "Equipment_HEAD", HEAD);
+        loadEquipment(items, "Equipment_CHEST", CHEST);
+        loadEquipment(items, "Equipment_LEGS", LEGS);
+        loadEquipment(items, "Equipment_FEET", FEET);
         super.setChanged();
-        if (loading || writeFailed || owner == null) return;
-        if (!CompanionLifecycleService.commitCorpseItems(
-                owner, corpseId, companionId, generation, handlePos, toItems())) {
-            writeFailed = true;
-            owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                    "bodyguard_companion.corpse.save_failed"), true);
-        }
     }
 
-    public boolean hasWriteFailed() { return writeFailed; }
+    private void loadEquipment(CompoundTag items, String key, int slot) {
+        if (items.contains(key, 10)) super.setItem(slot, ItemStack.of(items.getCompound(key)));
+    }
+
+    public boolean requestWithdrawal(int slot, int amount) {
+        return CompanionLifecycleService.withdrawCorpseStack(owner, corpseId, companionId,
+                generation, handlePos, slot, amount);
+    }
 }
