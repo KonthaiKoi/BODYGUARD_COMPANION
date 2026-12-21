@@ -268,5 +268,8 @@
   "bodyguard_companion.corpse.no_access": "Only the owner can recover items from this body.",
   "bodyguard_companion.corpse.save_failed": "Recovery is temporarily unavailable. Unclaimed items remain in the body.",
   "bodyguard_companion.corpse.inventory_full": "Your inventory has no room for these items.",
-  "bodyguard_companion.corpse.claim_pending": "This slot is being reconciled. Try again after reconnecting."
+  "bodyguard_companion.corpse.claim_pending": "This slot is being reconciled. Try again after reconnecting.",
+  "bodyguard_companion.corpse.fallback.none": "No recoverable body records are missing a world handle.",
+  "bodyguard_companion.corpse.fallback.header": "These body records can be recovered through the fallback screen:",
+  "bodyguard_companion.corpse.fallback.failed": "This body record is unavailable or is not owned by you."
 }
