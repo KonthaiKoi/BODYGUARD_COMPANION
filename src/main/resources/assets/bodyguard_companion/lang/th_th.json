@@ -261,5 +261,6 @@
   "bodyguard_companion.gui.explore.view.route": "สำรวจพื้นที่",
   "bodyguard_companion.gui.management.view.members": "สมาชิก",
   "bodyguard_companion.gui.management.view.transfer": "โอนเจ้าของ",
-  "bodyguard_companion.gui.work.current_status": "งานปัจจุบัน: %1$s — %2$s"
+  "bodyguard_companion.gui.work.current_status": "งานปัจจุบัน: %1$s — %2$s",
+  "bodyguard_companion.access.member.offline": "ผู้เล่นออฟไลน์ (%s)"
 }

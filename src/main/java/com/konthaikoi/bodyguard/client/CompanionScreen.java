@@ -745,7 +745,16 @@ public final class CompanionScreen extends Screen {
             CompanionRole currentRole = entry.getValue();
             int y = top + 140 + i * 17;
             String shortId = playerId.toString().substring(0, 8);
-            Button identity = Button.builder(Component.literal(shortId), button -> {})
+            String memberName = shortId;
+            if (minecraft != null && minecraft.getConnection() != null) {
+                var playerInfo = minecraft.getConnection().getPlayerInfo(playerId);
+                if (playerInfo != null && playerInfo.getProfile() != null) {
+                    memberName = playerInfo.getProfile().getName();
+                }
+            }
+            Component memberLabel = Component.literal(font.plainSubstrByWidth(memberName, 76));
+            Button identity = Button.builder(memberLabel, button -> {})
+                    .tooltip(Tooltip.create(Component.literal(memberName + "\n" + playerId)))
                     .bounds(left + 12, y, 82, 16).build();
             identity.active = false;
             addRenderableWidget(identity);

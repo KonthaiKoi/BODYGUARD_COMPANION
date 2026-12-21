@@ -261,5 +261,6 @@
   "bodyguard_companion.gui.explore.view.route": "Area route",
   "bodyguard_companion.gui.management.view.members": "Members",
   "bodyguard_companion.gui.management.view.transfer": "Transfer owner",
-  "bodyguard_companion.gui.work.current_status": "Current: %1$s — %2$s"
+  "bodyguard_companion.gui.work.current_status": "Current: %1$s — %2$s",
+  "bodyguard_companion.access.member.offline": "Offline player (%s)"
 }
