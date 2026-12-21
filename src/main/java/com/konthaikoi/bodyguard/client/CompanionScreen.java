@@ -57,7 +57,7 @@ public final class CompanionScreen extends Screen {
     private final List<Button> searchResultButtons = new ArrayList<>();
     private Button searchPreviousButton;
     private Button searchNextButton;
-    private int searchPage;
+    private int searchScrollOffset;
     private double searchDrawerTop;
     private double searchDrawerBottom;
     private double searchDrawerLeft;
@@ -414,7 +414,7 @@ public final class CompanionScreen extends Screen {
                             + selected.name().toLowerCase(Locale.ROOT)),
                     button -> {
                         searchCategory = selected;
-                        searchPage = 0;
+                        searchScrollOffset = 0;
                         searchQueryDraft = "";
                         searchCatalogCache = List.of();
                         cachedSearchCategory = null;
@@ -432,7 +432,7 @@ public final class CompanionScreen extends Screen {
         searchQueryInput.active = isOwner();
         searchQueryInput.setResponder(value -> {
             searchQueryDraft = value;
-            searchPage = 0;
+            searchScrollOffset = 0;
             refreshSearchRows();
         });
         addRenderableWidget(searchQueryInput);
@@ -449,10 +449,10 @@ public final class CompanionScreen extends Screen {
         }
 
         searchPreviousButton = Button.builder(Component.literal("<"),
-                button -> changeSearchPage(-1))
+                button -> scrollSearchResults(-3))
                 .bounds(left + 12, top + 184, 82, 18).build();
         searchNextButton = Button.builder(Component.literal(">"),
-                button -> changeSearchPage(1))
+                button -> scrollSearchResults(3))
                 .bounds(left + 238, top + 184, 82, 18).build();
         searchPreviousButton.active = false;
         searchNextButton.active = false;
@@ -555,14 +555,14 @@ public final class CompanionScreen extends Screen {
                         .filter(entry -> entry.id().toLowerCase(Locale.ROOT).contains(query)
                                 || entry.label().toLowerCase(Locale.ROOT).contains(query))
                         .toList();
-        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
-        searchPage = Math.max(0, Math.min(searchPage, pages - 1));
+        int maxOffset = Math.max(0, filteredSearchEntries.size() - 3);
+        searchScrollOffset = Math.max(0, Math.min(searchScrollOffset, maxOffset));
     }
 
     private void refreshSearchRows() {
         ensureSearchCatalog();
         filterSearchCatalog();
-        int startIndex = searchPage * 3;
+        int startIndex = searchScrollOffset;
         for (int row = 0; row < searchResultButtons.size(); row++) {
             Button button = searchResultButtons.get(row);
             int index = startIndex + row;
@@ -576,19 +576,19 @@ public final class CompanionScreen extends Screen {
                 button.active = false;
             }
         }
-        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
-        if (searchPreviousButton != null) searchPreviousButton.active = isOwner() && searchPage > 0;
-        if (searchNextButton != null) searchNextButton.active = isOwner() && searchPage + 1 < pages;
+        int maxOffset = Math.max(0, filteredSearchEntries.size() - 3);
+        if (searchPreviousButton != null) searchPreviousButton.active = isOwner() && searchScrollOffset > 0;
+        if (searchNextButton != null) searchNextButton.active = isOwner() && searchScrollOffset < maxOffset;
     }
 
-    private void changeSearchPage(int amount) {
-        int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
-        searchPage = Math.max(0, Math.min(pages - 1, searchPage + amount));
+    private void scrollSearchResults(int amount) {
+        int maxOffset = Math.max(0, filteredSearchEntries.size() - 3);
+        searchScrollOffset = Math.max(0, Math.min(maxOffset, searchScrollOffset + amount));
         refreshSearchRows();
     }
 
     private void selectSearchEntry(int row) {
-        int index = searchPage * 3 + row;
+        int index = searchScrollOffset + row;
         if (index < 0 || index >= filteredSearchEntries.size()) return;
         SearchEntry entry = filteredSearchEntries.get(index);
         switch (searchCategory) {
@@ -823,9 +823,10 @@ public final class CompanionScreen extends Screen {
                         transferTargetDraft), left + 12, top + 186, 0xFFFFCC66, false);
             }
         } else if (tab == Tab.SEARCH) {
-            int pages = Math.max(1, (filteredSearchEntries.size() + 2) / 3);
-            Component page = Component.translatable("bodyguard_companion.gui.search.page",
-                    searchPage + 1, pages, filteredSearchEntries.size());
+            int first = filteredSearchEntries.isEmpty() ? 0 : searchScrollOffset + 1;
+            int last = Math.min(filteredSearchEntries.size(), searchScrollOffset + 3);
+            Component page = Component.translatable("bodyguard_companion.gui.search.range",
+                    first, last, filteredSearchEntries.size());
             graphics.drawCenteredString(font, page, left + 184, top + 218, 0xFFFFFF);
             if (!searchStatus.getString().isBlank()) {
                 graphics.drawString(font, font.split(searchStatus, 300).get(0),
@@ -872,7 +873,7 @@ public final class CompanionScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (tab == Tab.SEARCH && mouseX >= searchDrawerLeft && mouseX <= searchDrawerLeft + 308
                 && mouseY >= searchDrawerTop && mouseY <= searchDrawerBottom) {
-            changeSearchPage(delta > 0.0D ? -1 : 1);
+            scrollSearchResults(delta > 0.0D ? -1 : 1);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
