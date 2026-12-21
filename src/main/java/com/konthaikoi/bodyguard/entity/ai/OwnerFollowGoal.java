@@ -17,11 +17,13 @@ public final class OwnerFollowGoal extends Goal {
     // If a path remains blocked, recover from a moderate separation instead
     // of letting the Companion look stranded for too long.
     private static final double STUCK_RECALL_DISTANCE_SQR = 24.0D * 24.0D;
+    private static final int LONG_RECALL_RETRY_TICKS = 20;
 
     private final BodyguardEntity companion;
     private Player owner;
     private int navigationCooldown;
     private int stuckRecallCooldown;
+    private int longRecallCooldown;
     private int noProgressTicks;
     private double progressX;
     private double progressY;
@@ -59,6 +61,7 @@ public final class OwnerFollowGoal extends Goal {
     public void start() {
         navigationCooldown = 0;
         stuckRecallCooldown = 0;
+        longRecallCooldown = 0;
         resetProgressTracking();
         updateNavigation();
     }
@@ -73,11 +76,16 @@ public final class OwnerFollowGoal extends Goal {
 
         // The whistle/follow recovery uses a safe nearby landing spot for extreme
         // separation rather than relying on an impossible long-distance path.
-        if (distance > RECALL_DISTANCE_SQR && trySafeRecall()) {
-            navigationCooldown = 10;
-            stuckRecallCooldown = 40;
-            resetProgressTracking();
-            return;
+        if (longRecallCooldown > 0) longRecallCooldown--;
+        if (distance > RECALL_DISTANCE_SQR && longRecallCooldown <= 0) {
+            boolean recalled = trySafeRecall();
+            longRecallCooldown = LONG_RECALL_RETRY_TICKS;
+            if (recalled) {
+                navigationCooldown = 10;
+                stuckRecallCooldown = 40;
+                resetProgressTracking();
+                return;
+            }
         }
 
         // Track actual displacement, not only Navigation.isDone(). A path can
