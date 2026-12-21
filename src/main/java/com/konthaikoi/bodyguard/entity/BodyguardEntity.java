@@ -19,7 +19,7 @@ import com.konthaikoi.bodyguard.entity.ai.CompanionBuildPlatformGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionPickupGoal;
 import com.konthaikoi.bodyguard.entity.ai.CompanionItemPickup;
 import com.konthaikoi.bodyguard.entity.ai.OwnerDefenseTargetGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import com.konthaikoi.bodyguard.entity.ai.CompanionMeleeAttackGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -100,7 +100,7 @@ public class BodyguardEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         // Combat has a strictly higher priority than follow/work so it can interrupt
         // an already-running task immediately when the owner or Companion is attacked.
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2D, true));
+        this.goalSelector.addGoal(1, new CompanionMeleeAttackGoal(this, 1.2D, true));
         this.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(this));
         this.goalSelector.addGoal(2, new CompanionExploreGoal(this));
         this.goalSelector.addGoal(2, new OwnerFollowGoal(this));

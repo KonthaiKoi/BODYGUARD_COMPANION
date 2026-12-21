@@ -4,13 +4,15 @@ A persistent, customizable player companion mod for Minecraft Java Edition 1.20.
 
 ## Current playable feature set
 
+Current development version: **0.3.0**. The artifact name follows `bodyguard_companion-<version>.jar`; bump `mod_version` for every new downloadable build.
+
 - Creates exactly one owner-bound Companion profile automatically when each eligible player first joins; one player's Companion is never shared as another player's Companion.
 - Keeps the Companion active while its owner is online; parks it on logout and restores it on login.
 - Recreates the Companion after dimension changes while retaining its persistent identity.
 - A Companion death is permanent for that generation: it drops a collectible Bodyguard Remains item and is not silently revived on login.
 - A player can craft one Bodyguard Hiring Contract (2 paper, 1 iron ingot, 1 emerald) and use it after their Companion dies to hire exactly one replacement. The contract is not consumed if the player already has a living Companion or has no dead Companion profile.
 - Automatically creates the owner's Companion when the owner first joins a world. Initial spawn and whistle recall place the Companion directly at the owner's current position without scanning terrain or waiting for a nearby safe spot.
-- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. In every non-PASSIVE mode, the Companion defends its owner and itself against hostile Monster entities only when those creatures are already targeting the owner or Companion. It ignores neutral/passive creatures, hostile mobs targeting unrelated entities, and all players. A dedicated melee goal takes priority over following and work while defending; PASSIVE disables target acquisition and combat.
+- Supports FOLLOW_OWNER, FOLLOW_PLAYER, STAY_GUARD, WANDER, and PASSIVE movement modes. Owners can adjust follow distance from 3 to 12 blocks in the GUI. In every non-PASSIVE mode, the Companion defends its owner and itself against hostile Monster entities only when those creatures are already targeting the owner or Companion. It ignores neutral/passive creatures, hostile mobs targeting unrelated entities, and all players. A dedicated melee goal takes priority over following and work while defending; `CombatTargetPolicy` centrally gates target acquisition, melee retention, and owner-threat redirection; PASSIVE disables combat.
 - Uses low-priority idle gaze goals so the Companion looks toward nearby players and occasionally looks around when no higher-priority task is controlling its attention; follow behavior still looks toward its current follow target.
 - Work tasks are managed from the in-game GUI: gather wood, mine stone, mine ores, harvest mature vanilla crops, Forge-tagged compatible modded crops, and the upper segments of sugar cane, cactus, and bamboo. Compatible modded crops with an integer `age`, `growth`, or `stage` property are harvested only at their maximum value. The Companion can replant supported vanilla or modded `IPlantable` crops when a matching seed is in its own storage and the soil accepts it. Work respects the `mobGriefing` game rule.
 - Persists the Companion display name and skin-source profile in server-owned profile data and lifecycle snapshots.
@@ -76,7 +78,7 @@ The current GUI can change behavior modes, follow an online player, adjust follo
 1. Install Minecraft Java Edition 1.20.1.
 2. Install Minecraft Forge 47.4.5 (Forge 47.x may work, but 47.4.5 is the tested target).
 3. Use Java 17.
-4. Put bodyguard_companion-0.2.0.jar in the mods folder.
+4. Put bodyguard_companion-0.3.0.jar in the mods folder.
 5. For multiplayer, install the mod on the server and on each client that joins it.
 6. Back up important worlds before testing a new mod build.
 
@@ -92,4 +94,4 @@ The AI integration is intentionally optional and is not included in this baselin
 
 Features still outside this implementation include AI provider/model configuration, API-key storage/rotation and AI dialogue/intent handling; invite/friend roles and permission-based sharing; cross-world/pathing trips to remote search results; a full needs/hunger system; a non-graphic recovery marker with friend-looting consent workflow; broader modded-crop integration; and configurable work-radius/task queues. The current death flow records the location and drops the existing remains item, but does not provide a prone body entity or a friend-looting permission interface. The current remains item is a collectible memorial drop; it does not restore the old entity.
 
-See docs/ARCHITECTURE_V3_DRAFT.txt, docs/CUSTOMIZATION_LOCALIZATION_OPTIONAL_AI_SPEC.md, and the verification documents in docs/ for implementation decisions and remaining work.
+See `docs/ARCHITECTURE.md`, `docs/API_CONTRACTS.md`, `docs/ARCHITECTURE_V3_DRAFT.txt`, and the verification documents in `docs/` for implementation decisions and remaining work.

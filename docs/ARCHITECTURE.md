@@ -1,59 +1,74 @@
-# Architecture Boundaries
+# BODYGUARD_COMPANION Architecture
 
-**Status:** Current implementation summary and development boundaries. The authoritative proposed architecture is [Architecture V3](ARCHITECTURE_V3_DRAFT.txt); V3 remains unsigned and does not authorize production lifecycle/persistence implementation.
+**Target:** Minecraft 1.20.1 · Forge 47.4.5 · Java 17  
+**Mod ID:** `bodyguard_companion` · **Java namespace:** `com.konthaikoi.bodyguard`  
+**Current version:** `0.3.0`
 
-## Current implementation versus target architecture
+## Naming rules
+- `bodyguard_companion` is the only mod/resource namespace for `@Mod`, registry IDs, ResourceLocations, assets, data, translations, configs and network channel.
+- `com.konthaikoi.bodyguard` is only the Java package namespace. Never derive resource IDs from package names.
+- Keep both identifiers stable; renaming requires a migration plan.
+- Packet IDs are append-only. Incompatible wire changes require a protocol increment.
+- New SavedData/entity fields need defaults and backward-compatible migration tests.
 
-- Current storage is a basic Overworld SavedData profile map keyed by Companion UUID. It is not the proposed versioned CompanionRecord and is not a durable transaction journal.
-- Current entity NBT persists Companion ID, owner UUID, entity generation, behavior mode and follow-target UUID. The V3 target is stricter: the entity should be only a runtime projection carrying stable Companion identity and generation; record-backed state should be authoritative.
-- Entity creation currently inserts the entity into the level before storing the profile. This ordering is not crash-safe and must be replaced by an intent-first journaled lifecycle only after architecture signoff.
-- The current command creates a Companion only when requested; automatic first-join spawn, logout park, login restore, cross-dimension following and duplicate reconciliation are not implemented.
-- The current implementation is an early foundation, not the full Companion lifecycle.
+## Authority boundaries
+1. Server profile/lifecycle services own identity, owner, roles, modes, inventory persistence and lifecycle state.
+2. `BodyguardEntity` is a server-authoritative runtime projection, never a Player/ServerPlayer.
+3. AI Goals propose actions but cannot grant permissions or bypass policy.
+4. `CombatTargetPolicy` is the single authority for defensive target acquisition, retention and redirection.
+5. GUI/renderer are presentation layers; requests are validated on the server.
+6. Optional integrations must be isolated and absent-mod safe.
 
-## Authority and networking
+## Combat (0.3.0)
+- `CombatTargetPolicy` centralizes defensive eligibility.
+- Only a live Mob already targeting the owner or Companion can be acquired. Nearby mobs do not become targets merely due to proximity.
+- Players, allies, passive mode, dead entities, cross-level targets, and mobs no longer targeting the owner/Companion are rejected.
+- `OwnerDefenseTargetGoal`, `CompanionMeleeAttackGoal`, and Forge `LivingChangeTargetEvent` redirection share this policy.
+- This is a Forge-native baseline, not universal player-aggro compatibility. Mods that hard-code Player-only targeting require a dedicated tested adapter; never fake/subclass ServerPlayer.
 
-- Existing commands execute on the logical server.
-- No Companion packet/network layer or role-based permission system is implemented yet.
-- Future packets must validate sender, ownership, role, parameters, lifecycle state and rate limits on the server.
-- Future AI or UI requests are request sources, never authorities over world state.
-- Emergency stop is a target architecture requirement; it is not yet implemented.
+## Optional mod compatibility
+- Base compatibility uses public Forge/Minecraft Mob, LivingEntity, attribute, damage and target-change APIs.
+- A mod-specific adapter must check `ModList.get().isLoaded(modid)` before referencing optional classes.
+- Never globally scan or rewrite every entity's private AI goals.
+- Unsupported custom mobs retain native behavior. Do not claim compatibility until tested with the exact mod/version.
 
-## Persistence and recovery boundary
+## Locomotion and animation
+- Server entity state is authoritative. Prefer vanilla synchronized pose, sprint, navigation, look and swing APIs when semantics match.
+- Crouching must use a real server pose if hitbox/eye height changes; renderer-only crouch is cosmetic.
+- Swimming uses vanilla water navigation/pose; never teleport out of water to simulate swimming.
+- Head/body yaw updates must avoid jitter; attack animation uses the server-side swing API.
+- Add typed locomotion intent only with a real consumer and tests for follow/work/combat/water. Do not add unused state or duplicate vanilla packets.
 
-- Existing SavedData stores a small profile and marks it dirty after mutation.
-- The proposed mod-owned journal and validated snapshot layer are specified in [Persistence Journal Specification](PERSISTENCE_JOURNAL_SPEC.md), but production journal code does not exist.
-- The reference harnesses in src/test/java test a format contract and selected filesystem/restart simulations only. They do not test production Companion state, Minecraft world saves or actual power-loss behavior.
-- Do not treat SavedData.save() return or a successful dedicated-server startup as transaction durability.
-- Architecture signoff remains withheld until the technical verification gates in [V3 Technical Verification Matrix](V3_TECHNICAL_VERIFICATION_MATRIX.md) are satisfied.
+## Equipment and modded item safety
+- Existing supported tools/armor remain on the validated equipment path.
+- Never invoke `ItemStack#use` indiscriminately.
+- Before automated use, validate server side, permission, slot bounds, stack state, lock state and behavior classification.
+- Standard equipment/food use public Forge/Minecraft APIs. Status-effect foods require explicit opt-in.
+- Unsupported modded weapons/gadgets stay inert; no adapter means no consumption and no crash.
+- Optional adapters must be allow-listed and isolated.
 
-## Implemented movement and modes
+## Lifecycle / anti-duplicate generation
+- Identity is the profile UUID + active entity UUID + generation + owner UUID tuple.
+- Create/restore runs on the logical server thread through lifecycle authority.
+- Never create a second entity while a valid active UUID/generation exists in any loaded level.
+- Only the recorded FULL chunk may be loaded for missing-entity reconciliation; do not radius-scan or force-load arbitrary regions.
+- Recreate only after that exact chunk is loaded and the active UUID is confirmed absent. Unknown dimension/chunk means fail closed.
+- Add a per-owner in-flight creation guard with cleanup in `finally`; never hold a global lock during chunk loads or disk I/O.
+- Journal PREPARE/COMMIT ordering remains inside lifecycle service.
 
-- FOLLOW_OWNER: navigates toward the bound owner while in the same dimension and within the current tracking range.
-- FOLLOW_PLAYER: navigates toward the selected online player while in the same dimension and within the current tracking range. The current command path does not provide the future membership/role permission model.
-- STAY_GUARD: stops owner-follow navigation and holds position.
-- WANDER: enables local water-avoiding random stroll.
-- PASSIVE: currently still runs OwnerFollowGoal and therefore follows the owner UUID; it does not currently mean 'stay still'. Its precise product meaning needs to be reconciled before expanding behavior.
+## Networking and threading
+- Packet handlers enqueue work onto the server main thread.
+- Validate sender, owner, role, distance, lifecycle state, payload length, enum values and request rate on the server.
+- Keep packet IDs stable; increment protocol for incompatible wire changes.
+- No blocking API calls, unbounded scans or disk work in packet handlers/server tick.
+- Client-only classes must not load on dedicated servers.
 
-Commands currently present:
-- /bodyguard summon
-- /bodyguard mode follow
-- /bodyguard mode follow_player <player>
-- /bodyguard mode stay
-- /bodyguard mode wander
-- /bodyguard mode passive
-- /bodyguard status
+## Version and artifact policy
+- `gradle.properties:mod_version` is the single source of truth.
+- The JAR filename is `bodyguard_companion-<mod_version>.jar`.
+- Patch: bug fixes (0.3.1); minor: compatible features (0.4.0); major: breaking save/network changes (1.0.0) with migration notes.
+- Never overwrite an older release. Verify JAR filename, manifest and embedded `mods.toml` version before sharing.
+- CI artifact names must include version and commit SHA.
 
-Autonomous attack and target goals are not registered by BodyguardEntity. The legacy target-goal class is dormant. No TargetPolicy exists; do not re-enable any autonomous target/attack behavior without a separate reviewed policy and approval.
-
-## Roadmap and validation
-
-1. **Foundation:** entity registration, current profile store, basic commands and renderer are present. Dedicated-server startup is CI-validated; in-game client testing remains pending.
-2. **P0/P1 lifecycle and persistence:** CompanionRecord, migration, journal, idempotent creation, loaded-chunk safe spawn, park/restore, and dimension reconciliation are not implemented.
-3. **Movement and commands:** basic same-dimension follow/stay/wander modes exist; the full CommandService, STOP, cross-dimension lifecycle and safe left-behind recovery do not.
-4. **Inventory, needs and recovery:** not implemented.
-5. **Membership, roles and ownership transfer:** not implemented.
-6. **Companion GUI and OP Admin UI:** not implemented.
-7. **Personality, dialogue and approved memory:** not implemented.
-8. **Optional AI adapter and server-only credential management:** not implemented.
-
-CI currently runs seven test-only verification harnesses and dedicated-server startup smoke tests on Ubuntu and Windows. The Ubuntu job also builds/reobfuscates and uploads the mod JAR. This proves compilation, the bounded harnesses and server startup only; it does not prove gameplay correctness, world lifecycle behavior, client rendering, permission security, production persistence durability or full classloading safety.
+## Validation gates
+A compile is not a gameplay pass. Run Gradle build/harnesses and dedicated-server smoke test; then test combat policy, client pose/yaw/swing/water, multiplayer sync, world upgrade and optional-mod absence/presence before claiming those features complete.
