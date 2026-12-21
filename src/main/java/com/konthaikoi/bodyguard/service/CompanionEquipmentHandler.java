@@ -9,7 +9,6 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -46,7 +45,6 @@ public final class CompanionEquipmentHandler {
     public static boolean isEquipable(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         return stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
-                || stack.getItem() instanceof HoeItem || stack.getItem() instanceof SwordItem
-                || stack.getItem() instanceof ArmorItem;
+                || stack.getItem() instanceof HoeItem || stack.getItem() instanceof ArmorItem;
     }
 }
