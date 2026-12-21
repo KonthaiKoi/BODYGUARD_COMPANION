@@ -73,8 +73,13 @@ public final class CompanionActionPacket {
                     }
                 }
                 case "work" -> {
-                    CompanionWorkOrder order = CompanionWorkOrder.fromId(packet.value);
-                    success = CompanionLifecycleService.setWorkOrderForCompanion(player, companion, order);
+                    try {
+                        // Unknown values must not silently become NONE and cancel a valid active task.
+                        CompanionWorkOrder order = CompanionWorkOrder.valueOf(packet.value.toUpperCase(Locale.ROOT));
+                        success = CompanionLifecycleService.setWorkOrderForCompanion(player, companion, order);
+                    } catch (IllegalArgumentException ignored) {
+                        success = false;
+                    }
                 }
                 case "unequip" -> {
                     try {
