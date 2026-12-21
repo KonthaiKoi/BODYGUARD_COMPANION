@@ -480,7 +480,8 @@ public final class CompanionScreen extends Screen {
         Button pause = Button.builder(Component.translatable("bodyguard_companion.gui.explore.pause"),
                 button -> send("explore_pause", ""))
                 .bounds(left + 12, top + 140, 96, 20).build();
-        pause.active = isOwner() && companion.getExplorationState() == 1;
+        pause.active = isOwner() && (companion.getExplorationState() == 1
+                || companion.getExplorationState() == 4);
         addRenderableWidget(pause);
 
         Button resume = Button.builder(Component.translatable("bodyguard_companion.gui.explore.resume"),
@@ -493,7 +494,7 @@ public final class CompanionScreen extends Screen {
                 button -> send("explore_stop", ""))
                 .bounds(left + 220, top + 140, 100, 20).build();
         stop.active = isOwner() && (companion.getExplorationState() == 1
-                || companion.getExplorationState() == 2);
+                || companion.getExplorationState() == 2 || companion.getExplorationState() == 4);
         addRenderableWidget(stop);
     }
 
@@ -840,6 +841,7 @@ public final class CompanionScreen extends Screen {
                 case 1 -> "bodyguard_companion.gui.explore.status.active";
                 case 2 -> "bodyguard_companion.gui.explore.status.paused";
                 case 3 -> "bodyguard_companion.gui.explore.status.complete";
+                case 4 -> "bodyguard_companion.gui.explore.status.travelling";
                 default -> "bodyguard_companion.gui.explore.status.idle";
             });
             graphics.drawString(font, status, left + 12, top + 190, 0xFFFFFF, false);
