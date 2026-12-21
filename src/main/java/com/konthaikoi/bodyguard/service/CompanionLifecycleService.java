@@ -28,17 +28,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -1523,7 +1518,6 @@ public final class CompanionLifecycleService {
         return companion;
     }
 
-    /** Recall an already active companion without creating a replacement generation. */
     /**
      * The whistle activates a missing/parked Companion or recalls the current one.
      * DEAD generations still require a Hiring Contract; ERROR profiles stay locked.
@@ -1577,11 +1571,4 @@ public final class CompanionLifecycleService {
         return recordedChunk != null && entityLevel.getEntity(profile.getActiveEntityId()) == null;
     }
 
-    private static boolean isHazard(BlockState state) {
-        return state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
-                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
-                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
-                || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE)
-                || state.is(Blocks.POWDER_SNOW);
-    }
 }

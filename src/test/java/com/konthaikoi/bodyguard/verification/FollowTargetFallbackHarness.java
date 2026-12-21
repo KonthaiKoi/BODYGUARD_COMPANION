@@ -50,7 +50,7 @@ public final class FollowTargetFallbackHarness {
                 "shared safe recall entry point");
         require(service, "public static void recordCompanionLocation(BodyguardEntity entity, ServerLevel level)",
                 "persist last location before a Companion leaves its level");
-        require(service, "findActiveEntityForRecall(owner.getServer(), profile)",
+        require(service, "findActiveEntityForRecall(server, profile)",
                 "resolve unloaded Companion from its saved location");
         require(service, "active = findActiveEntityForRecall(server, profile)",
                 "restore the existing entity UUID before creating a new generation");
