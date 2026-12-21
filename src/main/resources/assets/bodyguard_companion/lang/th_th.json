@@ -252,5 +252,6 @@
   "bodyguard_companion.explore.paused": "พักการสำรวจแล้ว",
   "bodyguard_companion.explore.resumed": "สำรวจต่อแล้ว",
   "bodyguard_companion.explore.stopped": "หยุดสำรวจแล้ว ความคืบหน้าถูกบันทึกไว้",
-  "bodyguard_companion.explore.completed": "สำรวจเสร็จแล้ว: ผ่าน %s ชังก์ ข้าม %s ชังก์"
+  "bodyguard_companion.explore.completed": "สำรวจเสร็จแล้ว: ผ่าน %s ชังก์ ข้าม %s ชังก์",
+  "bodyguard_companion.gui.explore.status.travelling": "กำลังเดินทางไปยังตำแหน่งที่ค้นพบ"
 }
