@@ -35,8 +35,8 @@ public final class CompanionJournal implements AutoCloseable {
     private static final int SEGMENT_HEADER_BYTES = 16;
     private static final int RECORD_HEADER_BYTES = 60;
     private static final int RECORD_TRAILER_BYTES = 4;
-    private static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
-    private static final long MAX_SEGMENT_BYTES = 8L * 1024L * 1024L;
+    private static final int MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
+    private static final long MAX_SEGMENT_BYTES = 64L * 1024L * 1024L;
 
     public enum RecordType {
         PREPARE(1), PHASE_UPDATE(2), COMMIT(3), ABORT(4), RECOVERY_RESOLUTION(5);
